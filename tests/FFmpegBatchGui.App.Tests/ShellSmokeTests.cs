@@ -328,11 +328,13 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Point Inside(JobViewModel row, double fraction) =>
                     Container(row).TransformToAncestor(list).Transform(new Point(40, Container(row).ActualHeight * fraction));
 
-                // İmleç satırın üst yarısındaysa önüne, alt yarısındaysa arkasına; listenin altındaki boşluk "en sona"
+                // İmleç satırın üst yarısındaysa önüne, alt yarısındaysa arkasına; son satırın altındaki boşluk "en sona"
                 Assert.Equal((Container(rows[2]), false), view.DropTargetAt(Inside(rows[2], 0.25)));
                 Assert.Equal((Container(rows[2]), true), view.DropTargetAt(Inside(rows[2], 0.75)));
                 Assert.Equal((Container(rows[0]), false), view.DropTargetAt(Inside(rows[0], 0.1)));
-                Assert.Equal((Container(rows[4]), true), view.DropTargetAt(new Point(40, list.ActualHeight - 2)));
+                // Listenin alt kenarı değil, son satırın altı: pencere küçükse son satır liste kenarından taşar.
+                var below = Inside(rows[4], 1);
+                Assert.Equal((Container(rows[4]), true), view.DropTargetAt(new Point(below.X, below.Y + 6)));
 
                 // Tek satır en başa
                 Assert.True(main.Queue.MoveRows([rows[4]], rows[0], after: false));
