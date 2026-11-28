@@ -275,7 +275,8 @@ public class QualitySearchTests
         var a = TestData.Join(ArgumentBuilder.Build(sample));
 
         Assert.StartsWith("-ss 733.5 -i film.mkv -t 8 -map 0:1 ", a);
-        Assert.Contains("-vf scale=-2:720:flags=lanczos,hqdn3d=1.5:1.5:6:6 ", a);     // karartma yok
+        // Karartma yok. Kareler sıfırdan başlayan sabit ızgaraya oturtulur; ölçümde kaynak da aynı ızgaraya oturur.
+        Assert.Contains("-vf setpts=PTS-STARTPTS,scale=-2:720:flags=lanczos,hqdn3d=1.5:1.5:6:6,fps=24 ", a);
         Assert.Contains("-c:v libx264 -preset medium -crf 27 -tune film -g 48 -pix_fmt yuv420p", a);
         Assert.Contains(" -an -sn ", a);
         Assert.DoesNotContain("0:0", a);          // ses eşlenmez
@@ -303,6 +304,33 @@ public class QualitySearchTests
     }
 
     [Fact]
+    public void Only_samples_are_put_on_the_frame_grid_and_a_speed_change_does_not_repeat_it()
+    {
+        var request = Request(Clip(600), s => s.Speed = 2);
+
+        var job = TestData.Join(ArgumentBuilder.Build(request));
+        var sample = TestData.Join(ArgumentBuilder.Build(QualitySearch.SampleRequest(request, new SampleWindow(0, 8), 20, "ornek.mp4")));
+
+        // Asıl kodlamanın zaman damgalarına dokunulmaz.
+        Assert.Contains("-vf setpts=PTS/2,fps=24 ", job);
+        Assert.DoesNotContain("STARTPTS", job);
+        // Hız değişikliği zaten aynı kare hızına oturtur; ikinci bir fps eklenmez.
+        Assert.Contains("-vf setpts=PTS-STARTPTS,setpts=PTS/2,fps=24 ", sample);
+    }
+
+    [Theory]
+    [InlineData(30, "30")]
+    [InlineData(25, "25")]
+    [InlineData(29.97002997, "30000/1001")]
+    [InlineData(23.976, "24000/1001")]
+    [InlineData(59.94, "60000/1001")]
+    [InlineData(12.5, "12.5")]
+    [InlineData(29.83, "29.83")]
+    [InlineData(0, "30")]
+    public void Frame_rates_are_written_so_that_broadcast_rates_stay_exact(double fps, string expected) =>
+        Assert.Equal(expected, ArgumentBuilder.RateText(fps));
+
+    [Fact]
     public void Measurement_runs_the_source_through_the_same_filters_and_compares_at_full_hd()
     {
         var request = Request(Clip(3600), s => { s.Picture.MaxHeight = 720; s.Picture.CropAspect = "4:3"; });
@@ -313,8 +341,8 @@ public class QualitySearchTests
 
         Assert.Equal(["-i", "ornek.mp4", "-ss", "733.5", "-t", "8", "-i", "film.mkv", "-filter_complex"], args.Take(9));
         // 1440×1080'e kırpılıp 960×720'ye küçültülen görüntü, 1080p ekranda izlenir gibi 1440×1080'de karşılaştırılır.
-        Assert.Equal("[0:v]setpts=PTS-STARTPTS,scale=1440:1080:flags=bicubic,format=yuv420p[d];"
-                     + "[1:1]crop=1440:1080:240:0,scale=-2:720:flags=lanczos,setpts=PTS-STARTPTS,scale=1440:1080:flags=bicubic,format=yuv420p[r];"
+        Assert.Equal("[0:v]setpts=PTS-STARTPTS,fps=24,scale=1440:1080:flags=bicubic,format=yuv420p[d];"
+                     + "[1:1]setpts=PTS-STARTPTS,crop=1440:1080:240:0,scale=-2:720:flags=lanczos,fps=24,scale=1440:1080:flags=bicubic,format=yuv420p[r];"
                      + "[d][r]libvmaf=shortest=1:n_threads=8", args[9]);
         Assert.Equal(["-an", "-sn", "-f", "null", "-"], args.Skip(10));
     }
@@ -329,8 +357,8 @@ public class QualitySearchTests
         var args = QualitySearch.MeasureArgs(sample, window, "ornek.mkv", QualityMetric.Vmaf(4));
 
         Assert.DoesNotContain("-ss", args);
-        Assert.Equal("[0:v]setpts=PTS-STARTPTS,scale=3840:2160:flags=bicubic,format=yuv420p10le[d];"
-                     + "[1:1]setpts=PTS-STARTPTS,scale=3840:2160:flags=bicubic,format=yuv420p10le[r];"
+        Assert.Equal("[0:v]setpts=PTS-STARTPTS,fps=24,scale=3840:2160:flags=bicubic,format=yuv420p10le[d];"
+                     + "[1:1]setpts=PTS-STARTPTS,fps=24,scale=3840:2160:flags=bicubic,format=yuv420p10le[r];"
                      + "[d][r]libvmaf=shortest=1:n_threads=4", args[args.IndexOf("-filter_complex") + 1]);
     }
 
@@ -343,7 +371,7 @@ public class QualitySearchTests
 
         var graph = QualitySearch.MeasureArgs(sample, window, "ornek.mp4", QualityMetric.Ssim)[9];
 
-        Assert.Contains(";movie='logo.png',scale=288:-1,format=rgba[wm];[1:1][wm]overlay=W-w-38:H-h-38:format=auto,setpts=PTS-STARTPTS,", graph);
+        Assert.Contains(";[1:1]setpts=PTS-STARTPTS[base];movie='logo.png',scale=288:-1,format=rgba[wm];[base][wm]overlay=W-w-38:H-h-38:format=auto,fps=24,scale=", graph);
         Assert.EndsWith("[r];[d][r]ssim=shortest=1", graph);
     }
 

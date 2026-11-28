@@ -149,14 +149,21 @@ public static class QualitySearch
             Pass = 0,
             PassLogFile = null,
             Loudness = null,
-            SidecarSubtitle = s.Subtitles.Mode == SubtitleMode.BurnIn ? job.SidecarSubtitle : null
+            SidecarSubtitle = s.Subtitles.Mode == SubtitleMode.BurnIn ? job.SidecarSubtitle : null,
+            FrameGrid = job.Media.PrimaryVideo is { } v ? ArgumentBuilder.OutputFps(s, v) : null
         };
     }
 
     /// <summary>
     /// Kodlanmış örneği kaynağın aynı bölümüyle karşılaştıran komut. Kaynak, örnekle aynı filtrelerden (kırpma, ölçek,
     /// gürültü azaltma…) geçirilir; böylece puan yalnızca kodlayıcının kaybını ölçer, ölçeklemenin ya da kırpmanın
-    /// farkını değil. Kareler zaman damgasıyla değil sırayla eşleşsin diye iki tarafın zamanı sıfırlanır.
+    /// farkını değil.
+    /// <para>
+    /// Kareler zaman damgasıyla eşleşir ve kapsayıcılar damgayı farklı yuvarlar: MKV milisaniyeye yuvarlar (33, 67, 100),
+    /// MP4 tam değeri saklar (33,33 · 66,67). Olduğu gibi karşılaştırılırsa her üç kareden biri bir önceki kareyle
+    /// eşleşir ve puan olduğundan çok düşük çıkar. Bu yüzden iki taraf da sıfırdan başlayan aynı kare ızgarasına
+    /// (<see cref="BuildRequest.FrameGrid"/>) oturtulur; örnek zaten o ızgarada kodlanmıştır.
+    /// </para>
     /// </summary>
     /// <param name="sample"><see cref="SampleRequest"/>'in ürettiği iş.</param>
     public static List<string> MeasureArgs(BuildRequest sample, SampleWindow window, string distorted, QualityMetric metric)
@@ -173,13 +180,17 @@ public static class QualitySearch
 
         var geo = PictureGeometry.Compute(s, v, sample.Crop);
         var (w, h) = ComparisonSize(geo.Width, geo.Height);
+        var grid = "setpts=PTS-STARTPTS,fps=" + ArgumentBuilder.RateText(sample.FrameGrid ?? ArgumentBuilder.OutputFps(s, v));
         // İki girişin boyutu ve piksel biçimi aynı olmak zorundadır; kodlayıcı kaynağı 8-bit'e indirmiş olabilir.
-        var common = string.Create(CultureInfo.InvariantCulture,
-            $"setpts=PTS-STARTPTS,scale={w}:{h}:flags=bicubic,format={(s.Video.TenBit ? "yuv420p10le" : "yuv420p")}");
+        var size = string.Create(CultureInfo.InvariantCulture,
+            $"scale={w}:{h}:flags=bicubic,format={(s.Video.TenBit ? "yuv420p10le" : "yuv420p")}");
         var source = $"1:{v.Index.ToString(CultureInfo.InvariantCulture)}";
-        var reference = ArgumentBuilder.VideoFilterChain(sample, source) is { } chain ? chain + "," + common : $"[{source}]" + common;
+        // Örnek isteğinin zinciri ızgarayı kendisi kurar (başta sıfırlama, sonda fps); başka bir istek gelirse burada kurulur.
+        var reference = ArgumentBuilder.VideoFilterChain(sample, source) is { } chain
+            ? (sample.FrameGrid is null ? chain + "," + grid : chain)
+            : $"[{source}]" + grid;
 
-        a.AddRange(["-filter_complex", $"[0:v]{common}[d];{reference}[r];[d][r]{metric.Filter}", "-an", "-sn", "-f", "null", "-"]);
+        a.AddRange(["-filter_complex", $"[0:v]{grid},{size}[d];{reference},{size}[r];[d][r]{metric.Filter}", "-an", "-sn", "-f", "null", "-"]);
         return a;
     }
 

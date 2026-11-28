@@ -21,6 +21,12 @@ public sealed record BuildRequest
     /// Önizlemede henüz yazılmamıştır; o zaman yerine anlaşılır bir ad gösterilir.
     /// </summary>
     public string? ConcatList { get; init; }
+    /// <summary>
+    /// Yalnızca kalite ölçümünün örnek kodlamalarında dolu (<see cref="QualitySearch.SampleRequest"/>): kareler sıfırdan
+    /// başlayan, saniyede bu kadar karelik sabit bir ızgaraya oturtulur. Ölçümde kaynak da aynı ızgaraya oturtulduğundan
+    /// her kare kendi karşılığıyla eşleşir; kapsayıcıların zaman damgasını farklı yuvarlaması eşleşmeyi kaydıramaz.
+    /// </summary>
+    public double? FrameGrid { get; init; }
 }
 
 /// <summary>
@@ -219,6 +225,8 @@ public static class ArgumentBuilder
         var f = new List<string>();      // filigrandan önce
         var after = new List<string>();  // filigrandan sonra
 
+        if (r.FrameGrid is not null) f.Add("setpts=PTS-STARTPTS");
+
         switch (s.Picture.Deinterlace)
         {
             case DeinterlaceMode.Auto when v.IsInterlaced:
@@ -231,7 +239,7 @@ public static class ArgumentBuilder
         if (geo.ScaleFilter is not null) f.Add(geo.ScaleFilter);
 
         if (s.Picture.MaxFps is double maxFps && v.FrameRate > maxFps + 0.01)
-            f.Add($"fps={F(maxFps)}");
+            f.Add($"fps={RateText(maxFps)}");
 
         if (s.Color.ToneMapToSdr && v.IsHdr)
             f.Add($"zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap={s.Color.ToneMapAlgorithm}:desat=0,zscale=t=bt709:m=bt709:r=tv");
@@ -281,7 +289,7 @@ public static class ArgumentBuilder
             after.Add($"setpts=PTS/{F(speed)}");
             // Kare hızı kaynaktaki gibi kalır: hızlandırınca fazla kareler atılır, yavaşlatınca aradakiler yinelenir.
             // Açıkça yazılmazsa sonuç ffmpeg sürümüne ve kapsayıcıya göre değişir.
-            after.Add($"fps={F(OutputFps(s, v))}");
+            after.Add($"fps={RateText(OutputFps(s, v))}");
         }
 
         // Karartma en sondadır: süreler çıktının (kırpılmış, hızı değişmiş) zamanına göre verilir.
@@ -289,6 +297,9 @@ public static class ArgumentBuilder
         if (s.FadeIn > 0) after.Add($"fade=t=in:st=0:d={F(s.FadeIn)}");
         if (s.FadeOut > 0 && r.Media.Duration > TimeSpan.Zero)
             after.Add($"fade=t=out:st={F(Math.Max(0, total - s.FadeOut))}:d={F(s.FadeOut)}");
+
+        if (r.FrameGrid is { } grid && (after.Count == 0 || after[^1] != $"fps={RateText(grid)}"))
+            after.Add($"fps={RateText(grid)}");
 
         string? graph;
         var wm = s.Picture.Watermark;
@@ -338,8 +349,23 @@ public static class ArgumentBuilder
     }
 
     /// <summary>Çıktının kare hızı: kaynağınki, "en fazla" sınırıyla kırpılmış.</summary>
-    private static double OutputFps(EncodeSettings s, VideoStreamInfo v) =>
+    public static double OutputFps(EncodeSettings s, VideoStreamInfo v) =>
         Math.Min(v.FrameRate > 0 ? v.FrameRate : 30, s.Picture.MaxFps ?? double.MaxValue);
+
+    /// <summary>
+    /// Kare hızını <c>fps</c> filtresinin anlayacağı biçimde yazar. Yayın hızları (23,976 · 29,97 · 59,94) kesir olarak
+    /// verilir: "29.97" yazmak 2997/100 demektir ve dosyayı standart dışı bir hıza çevirir.
+    /// </summary>
+    public static string RateText(double fps)
+    {
+        if (!(fps > 0) || double.IsInfinity(fps)) return "30";
+        var whole = Math.Round(fps);
+        if (Math.Abs(fps - whole) < 0.0005) return whole.ToString("0", CultureInfo.InvariantCulture);
+        var broadcast = Math.Round(fps * 1.001);
+        if (broadcast > 0 && Math.Abs(fps - broadcast * 1000 / 1001) < 0.0005)
+            return broadcast.ToString("0", CultureInfo.InvariantCulture) + "000/1001";
+        return fps.ToString("0.######", CultureInfo.InvariantCulture);
+    }
 
     private static IEnumerable<string> VideoCodecArgs(BuildRequest r)
     {

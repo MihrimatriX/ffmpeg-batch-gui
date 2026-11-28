@@ -187,6 +187,61 @@ public sealed partial class QualityIntegrationTests : IAsyncLifetime
         Assert.True(fine.Bytes > coarse.Bytes);
     }
 
+    /// <summary>
+    /// Her kare kendi karşılığıyla karşılaştırılmalıdır. Kaynak ile örnek farklı kapsayıcıdaysa zaman damgaları farklı
+    /// yuvarlanır (MKV milisaniyeye, MP4 tam değere); damgalar olduğu gibi eşleştirilirse karelerin bir bölümü bir
+    /// önceki kareyle karşılaştırılır ve puan çöker. Buradaki klipte her kare bambaşka bir kumla kaplıdır: hiza
+    /// doğruysa neredeyse kayıpsız kodlamada puan 98 dolayındadır, kareler kaydığında 40 ile 92 arasına düşer
+    /// (düzeltmeden önce bu 30 durumun 13'ünde öyleydi).
+    /// </summary>
+    [FactIfFFmpeg]
+    public async Task Every_frame_is_compared_with_its_own_counterpart()
+    {
+        const string picture = "testsrc2=s=320x180:d=3,noise=alls=25:allf=t";
+        string[] encode = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "6", "-pix_fmt", "yuv420p"];
+        var mkv = Path.Combine(_dir, "hiza.mkv");
+        var broadcast = Path.Combine(_dir, "hiza 29,97.mp4");
+        var late = Path.Combine(_dir, "hiza geç başlayan.mp4");
+        await Gen(["-f", "lavfi", "-i", picture.Replace(":d=3", ":r=30:d=3"), .. encode, mkv]);
+        await Gen(["-f", "lavfi", "-i", picture.Replace(":d=3", ":r=30000/1001:d=3"), .. encode, broadcast]);
+        // Görüntü sesten 20 ms (0,6 kare) sonra başlar: telefon ve ekran kayıtlarında sık görülür.
+        await Gen(["-itsoffset", "0.02", "-f", "lavfi", "-i", picture.Replace(":d=3", ":r=30:d=3"), "-f", "lavfi", "-i", "sine=f=440:d=3",
+                   .. encode, "-c:a", "aac", late]);
+
+        var probe = new MediaProbe(_locator);
+        var catalog = await EncoderCatalog.DetectAsync(_locator.FFmpeg!, CancellationToken.None);
+        var work = Directory.CreateDirectory(Path.Combine(_dir, "hiza")).FullName;
+        var scores = new List<string>();
+
+        foreach (var source in new[] { mkv, broadcast, late })
+        {
+            var media = await probe.ProbeAsync(source, CancellationToken.None);
+            foreach (var container in new[] { Container.Mp4, Container.Mkv })
+            {
+                var cases = new (string Name, Action<EncodeSettings> Configure)[]
+                {
+                    ("baştan sona", _ => { }),
+                    // Kesim iki karenin arasına düşer: ilk kare kesim anından 0,15 ve 0,85 kare sonradır.
+                    ("kare arasından kesik", s => { s.TrimStart = 1.005; s.TrimEnd = 2.8; }),
+                    ("kareden hemen önce kesik", s => { s.TrimStart = 0.995; s.TrimEnd = 2.8; }),
+                    ("iki kat hızlı", s => s.Speed = 2),
+                    ("kare hızı yarıya", s => s.Picture.MaxFps = 15),
+                };
+                foreach (var (name, configure) in cases)
+                {
+                    var request = Request(media, Settings(s => { s.Container = container; configure(s); }), catalog);
+                    var samples = QualitySearch.PlanSamples(request.Settings, media);
+                    var log = new List<string>();
+                    var result = await QualitySearch.ProbeAsync(request, samples, 12, QualityMetric.Ssim, work, Run, CancellationToken.None, log.Add);
+                    var label = $"{Path.GetFileName(source)} → {container}, {name}";
+                    Assert.True(result is not null, $"{label}: {string.Join(" | ", log)}");
+                    scores.Add(string.Create(CultureInfo.InvariantCulture, $"{label}: {result.Score:0.0}"));
+                    Assert.True(result.Score > 95, string.Join("\n", scores));
+                }
+            }
+        }
+    }
+
     [FactIfFFmpeg]
     public async Task Target_quality_searches_first_and_then_encodes_with_the_value_it_found()
     {
