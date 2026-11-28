@@ -220,11 +220,12 @@
                                                         </LinearGradientBrush>
                                                     </Border.Background>
                                                 </Border>
-                                                <Border CornerRadius="8">
-                                                    <Border.Background>
-                                                        <ImageBrush ImageSource="{Binding ThumbnailPath, TargetNullValue={x:Null}}" Stretch="UniformToFill" />
-                                                    </Border.Background>
-                                                </Border>
+                                                <!-- Fırça (ImageBrush) yerine Image: fırçadaki bağlama, satır yeniden kullanılırken veri bağlamını kaybediyordu -->
+                                                <Image Source="{Binding ThumbnailPath, TargetNullValue={x:Null}}" Stretch="UniformToFill" Width="64" Height="40">
+                                                    <Image.Clip>
+                                                        <RectangleGeometry Rect="0,0,64,40" RadiusX="8" RadiusY="8" />
+                                                    </Image.Clip>
+                                                </Image>
                                             </Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding SourcePath}" />

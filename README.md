@@ -22,7 +22,7 @@ FFmpeg tabanlı, Windows için toplu video / ses dönüştürücü. Sade bir kuy
 | Toplu işlem | Ekran kartı ve işlemci için **ayrı paralel iş sınırı** (çalışırken değiştirilebilir), sıra, hata politikası (işlemciyle yeniden dene), disk alanı kontrolü, düşük öncelik, duraklat/devam |
 | Hatalar | FFmpeg hataları Türkçe açıklanır; çoğu için **tek tıkla düzeltme** (işlemci kodlayıcıya geç, MKV yap, 8-bit'e geç, stereo'ya indir, altyazıyı çıkar, özel argümanları temizle) |
 | Geçmiş | Biten, iptal edilen ve sorunlu işler komutu ve günlüğüyle **kalıcı** tutulur (`history.json`); çıktıyı göster, yeniden kuyruğa ekle |
-| Güvenlik | Çıktı önce `.part` olarak yazılır, ffprobe ile doğrulanır, sonra adlandırılır; takılan FFmpeg 2 dk sonra durdurulur; Windows Job Object ile uygulama çökse bile FFmpeg arkada kalmaz |
+| Güvenlik | Çıktı önce `.part` olarak yazılır, ffprobe ile doğrulanır, sonra adlandırılır; takılan FFmpeg 2 dk sonra durdurulur; Windows Job Object ile uygulama çökse bile FFmpeg arkada kalmaz. Duraklatma ve düşük öncelik bütün süreç ağacına uygulanır; böylece FFmpeg Chocolatey ya da Scoop ile (aracı program üzerinden) kurulu olsa da çalışır |
 | Bitince | Ses + görev çubuğu bildirimi, görev çubuğunda ilerleme, çıktı klasörünü aç, CSV rapor, kaynağı arşive taşı / Geri Dönüşüm Kutusu, uyku / kapat |
 | İzlenen klasörler | Klasöre düşen yeni video, kopyalanması bitince kendiliğinden kuyruğa eklenip dönüştürülür |
 
@@ -67,7 +67,7 @@ src/
     Views/                      # XAML ekranları
     Infrastructure/             # WindowHelper (Mica, Snap Layouts), dönüştürücüler
 tests/
-  FFmpegBatchGui.Core.Tests/    # 90 test: birim + gerçek FFmpeg ile uçtan uca (kuyruk motoru dahil)
+  FFmpegBatchGui.Core.Tests/    # 91 test: birim + gerçek FFmpeg ile uçtan uca (kuyruk motoru dahil)
   FFmpegBatchGui.App.Tests/     # Arayüz duman testleri: pencere açılır, her sayfa gezilir (yalnızca Windows)
 tools/get-ffmpeg.ps1
 ```
@@ -82,7 +82,7 @@ tools/get-ffmpeg.ps1
 dotnet test
 ```
 
-**Çekirdek (90 test, her platformda).** `IntegrationTests`, PATH'te FFmpeg varsa gerçek dosyalar üretip 9 ön ayarla kuyruğu çalıştırır (iki geçişli loudnorm, altyazı yakma, yanındaki .srt'yi MKV'ye ekleme, klasör yapısını koruma + Türkçe karakter çevirisi, CSV rapor, VP9 iki geçişli hedef boyut, otomatik kırpma, iptal). `QueueEngineTests` kuyruk motorunu yine gerçek FFmpeg ile sınar: çalışırken ekleme, sıra değiştirme, tek işi durdurma, duraklatma, bekleyen işin ayarını değiştirme. FFmpeg yoksa bu testler atlanır.
+**Çekirdek (91 test, her platformda).** `IntegrationTests`, PATH'te FFmpeg varsa gerçek dosyalar üretip 9 ön ayarla kuyruğu çalıştırır (iki geçişli loudnorm, altyazı yakma, yanındaki .srt'yi MKV'ye ekleme, klasör yapısını koruma + Türkçe karakter çevirisi, CSV rapor, VP9 iki geçişli hedef boyut, otomatik kırpma, iptal). `QueueEngineTests` kuyruk motorunu yine gerçek FFmpeg ile sınar: çalışırken ekleme, sıra değiştirme, tek işi durdurma, duraklatma, bekleyen işin ayarını değiştirme. FFmpeg yoksa bu testler atlanır.
 
 **Arayüz (yalnızca Windows).** `FFmpegBatchGui.App.Tests` ana pencereyi ekran dışında gerçekten açar, her sayfayı örnek veriyle gezer ve tek bir bağlama hatasında ya da istisnada düşer. XAML'deki eksik kaynak ya da adı değişmiş komut derlemede yakalanmadığı için vardır. Linux/macOS'ta proje derlenir, `dotnet test` onu atlar.
 

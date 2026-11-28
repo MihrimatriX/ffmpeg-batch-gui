@@ -173,9 +173,14 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     visited.Add(key);
                 }
 
+                void Go(string key)
+                {
+                    main.SelectedNav = main.NavItems.First(n => n.Key == key);
+                    WpfHost.Pump();
+                }
+
                 // Geçmiş: kayıtlar listelenir, her biri seçilince ayrıntı paneli dolar
-                main.SelectedNav = main.NavItems.First(n => n.Key == "history");
-                WpfHost.Pump();
+                Go("history");
                 Assert.Equal(3, main.History.Items.Count);
                 foreach (var item in main.History.Items)
                 {
@@ -183,9 +188,21 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     WpfHost.Pump();
                 }
 
-                // Ön ayar düzenleme (yerleşik ön ayarın kopyası açılır)
-                main.SelectedNav = main.NavItems.First(n => n.Key == "presets");
+                // Başka sayfaya gidip dönünce seçimler yerinde durmalı (eskiden sayfa değişimi seçimi siliyordu)
+                var historyPick = main.History.Items[1];
+                main.History.Selected = historyPick;
+                Go("queue");
+                main.Queue.SelectedJob = rows[1];
                 WpfHost.Pump();
+                Go("settings");
+                Go("queue");
+                Assert.Same(rows[1], main.Queue.SelectedJob);
+                Go("history");
+                Assert.Equal(historyPick.Entry.Id, main.History.Selected?.Entry.Id);
+
+                // Ön ayar düzenleme (yerleşik ön ayarın kopyası açılır)
+                Go("presets");
+                Assert.NotNull(main.Presets.Selected);
                 main.Presets.EditCommand.Execute(null);
                 WpfHost.Pump();
                 Assert.NotNull(Find<SettingsView>(window));

@@ -24,12 +24,8 @@
     </Window.InputBindings>
 
     <Window.Resources>
-        <DataTemplate DataType="{x:Type vm:QueueViewModel}"><views:QueueView /></DataTemplate>
-        <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><views:SettingsView /></DataTemplate>
-        <DataTemplate DataType="{x:Type vm:ExportViewModel}"><views:ExportView /></DataTemplate>
-        <DataTemplate DataType="{x:Type vm:PresetsViewModel}"><views:PresetsView /></DataTemplate>
-        <DataTemplate DataType="{x:Type vm:HistoryViewModel}"><views:HistoryView /></DataTemplate>
-        <DataTemplate DataType="{x:Type vm:AppSettingsViewModel}"><views:AppSettingsView /></DataTemplate>
+        <!-- Her sayfanın görünümü bir kez oluşturulur ve saklanır; bkz. PageViewConverter -->
+        <views:PageViewConverter x:Key="PageView" />
     </Window.Resources>
 
     <Grid x:Name="Root" Background="{StaticResource ShellBrush}">
@@ -135,7 +131,7 @@
 
             <Border Grid.Column="1" Background="{StaticResource ContentBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,1,0,0" CornerRadius="14,0,0,0" ClipToBounds="True">
                 <Grid>
-                    <ContentControl Content="{Binding CurrentPage}" Focusable="False" />
+                    <ContentControl Content="{Binding CurrentPage, Converter={StaticResource PageView}}" Focusable="False" />
 
                     <!-- Bildirim bandı -->
                     <Border x:Name="Banner" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,14,0,0" Padding="16,10" CornerRadius="12" MaxWidth="820"

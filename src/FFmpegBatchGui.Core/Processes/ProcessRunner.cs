@@ -45,11 +45,19 @@ public static class ProcessRunner
         var tail = new Queue<string>();
         var tailLock = new object();
         long lastActivity = Environment.TickCount64;
+        var treePriorityPending = options.LowPriority ? 1 : 0;
+
+        // İlk çıktı geldiğinde asıl ffmpeg kesinlikle çalışıyordur: araya bir "shim" girdiyse önceliği ona da uygula.
+        void OnFirstOutput()
+        {
+            if (Interlocked.Exchange(ref treePriorityPending, 0) == 1) ProcessTree.LowerPriority(proc);
+        }
 
         proc.ErrorDataReceived += (_, e) =>
         {
             if (e.Data is null) return;
             Interlocked.Exchange(ref lastActivity, Environment.TickCount64);
+            OnFirstOutput();
             lock (tailLock)
             {
                 tail.Enqueue(e.Data);
@@ -61,6 +69,7 @@ public static class ProcessRunner
         {
             if (e.Data is null) return;
             Interlocked.Exchange(ref lastActivity, Environment.TickCount64);
+            OnFirstOutput();
             options.OnStdout?.Invoke(e.Data);
         };
 
