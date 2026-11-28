@@ -1,0 +1,111 @@
+namespace FFmpegBatchGui.Core.Models;
+
+/// <summary>ffprobe çıktısından üretilen, dosyanın değişmez analiz sonucu.</summary>
+public sealed record MediaInfo
+{
+    public required string Path { get; init; }
+    public TimeSpan Duration { get; init; }
+    public long SizeBytes { get; init; }
+    public string FormatName { get; init; } = "";
+    public long BitRate { get; init; }
+    public int ChapterCount { get; init; }
+    public IReadOnlyList<VideoStreamInfo> Video { get; init; } = [];
+    public IReadOnlyList<AudioStreamInfo> Audio { get; init; } = [];
+    public IReadOnlyList<SubtitleStreamInfo> Subtitles { get; init; } = [];
+
+    public VideoStreamInfo? PrimaryVideo => Video.FirstOrDefault(v => !v.IsAttachedPicture) ?? Video.FirstOrDefault();
+    public bool HasVideo => PrimaryVideo is not null;
+    public bool HasAudio => Audio.Count > 0;
+
+    /// <summary>"ProRes 4K", "H.264 1080p" gibi kısa, okunur özet.</summary>
+    public string ShortDescription
+    {
+        get
+        {
+            if (PrimaryVideo is { } v) return $"{CodecNames.Pretty(v.Codec)} {v.ResolutionLabel}";
+            if (Audio.FirstOrDefault() is { } a) return $"{CodecNames.Pretty(a.Codec)} ses";
+            return FormatName;
+        }
+    }
+}
+
+public sealed record VideoStreamInfo
+{
+    public int Index { get; init; }
+    public string Codec { get; init; } = "";
+    public string? Profile { get; init; }
+    public int Width { get; init; }
+    public int Height { get; init; }
+    public double FrameRate { get; init; }
+    public string PixelFormat { get; init; } = "";
+    public int BitDepth { get; init; } = 8;
+    public string? ColorPrimaries { get; init; }
+    public string? ColorTransfer { get; init; }
+    public string? ColorSpace { get; init; }
+    public string? ColorRange { get; init; }
+    public string? FieldOrder { get; init; }
+    public bool IsAttachedPicture { get; init; }
+    public long FrameCount { get; init; }
+
+    public bool IsHdr => ColorTransfer is "smpte2084" or "arib-std-b67";
+    public bool IsInterlaced => FieldOrder is "tt" or "bb" or "tb" or "bt";
+
+    public string ResolutionLabel => (Width, Height) switch
+    {
+        (>= 3800, _) or (_, >= 2100) => "4K",
+        (_, >= 1400) => "1440p",
+        (_, >= 1000) => "1080p",
+        (_, >= 700) => "720p",
+        (_, >= 470) => "480p",
+        _ => $"{Width}×{Height}"
+    };
+}
+
+public sealed record AudioStreamInfo
+{
+    public int Index { get; init; }
+    public string Codec { get; init; } = "";
+    public int Channels { get; init; }
+    public string? ChannelLayout { get; init; }
+    public int SampleRate { get; init; }
+    public long BitRate { get; init; }
+    public string? Language { get; init; }
+    public string? Title { get; init; }
+}
+
+public sealed record SubtitleStreamInfo
+{
+    public int Index { get; init; }
+    public string Codec { get; init; } = "";
+    public string? Language { get; init; }
+    public string? Title { get; init; }
+
+    /// <summary>Metin tabanlı mı (srt/ass/mov_text/webvtt)? PGS/DVD gibi resim altyazılar MP4'e yazılamaz.</summary>
+    public bool IsText => Codec is "subrip" or "srt" or "ass" or "ssa" or "mov_text" or "webvtt" or "text";
+}
+
+public static class CodecNames
+{
+    public static string Pretty(string codec) => codec switch
+    {
+        "h264" => "H.264",
+        "hevc" => "HEVC",
+        "av1" => "AV1",
+        "vp9" => "VP9",
+        "vp8" => "VP8",
+        "prores" => "ProRes",
+        "dnxhd" => "DNxHD",
+        "ffv1" => "FFV1",
+        "mpeg2video" => "MPEG-2",
+        "mpeg4" => "MPEG-4",
+        "aac" => "AAC",
+        "opus" => "Opus",
+        "flac" => "FLAC",
+        "mp3" => "MP3",
+        "ac3" => "AC-3",
+        "eac3" => "E-AC-3",
+        "dts" => "DTS",
+        _ when codec.StartsWith("pcm_", StringComparison.Ordinal) => "PCM",
+        _ => codec.ToUpperInvariant()
+    };
+}

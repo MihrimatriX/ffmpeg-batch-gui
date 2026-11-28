@@ -1,0 +1,63 @@
+using System.Globalization;
+using FFmpegBatchGui.Core.Models;
+using FFmpegBatchGui.Core.Processes;
+
+namespace FFmpegBatchGui.Core.Probing;
+
+/// <summary>ffprobe ile analiz, küçük resim ve çıktı doğrulaması.</summary>
+public sealed class MediaProbe(FFmpegLocator locator)
+{
+    public static readonly HashSet<string> MediaExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mp4", ".mkv", ".mov", ".avi", ".wmv", ".webm", ".m4v", ".mpg", ".mpeg", ".ts", ".m2ts", ".mts",
+        ".flv", ".mxf", ".3gp", ".ogv", ".vob", ".mp3", ".m4a", ".aac", ".flac", ".wav", ".ogg", ".opus", ".wma"
+    };
+
+    public static bool IsMediaFile(string path) => MediaExtensions.Contains(Path.GetExtension(path));
+
+    public async Task<MediaInfo> ProbeAsync(string path, CancellationToken ct)
+    {
+        var ffprobe = locator.FFprobe ?? throw new FileNotFoundException("ffprobe bulunamadı. Ayarlar'dan FFmpeg klasörünü seçin.");
+        var (code, stdout, stderr) = await ProcessRunner.CaptureAsync(ffprobe,
+            ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", path], ct).ConfigureAwait(false);
+        if (code != 0 || string.IsNullOrWhiteSpace(stdout))
+            throw new InvalidDataException(string.IsNullOrWhiteSpace(stderr) ? "Dosya okunamadı." : stderr.Trim());
+        return FFprobeParser.Parse(path, stdout);
+    }
+
+    /// <summary>Videonun %15'inden 160 px genişlikte bir kare alır.</summary>
+    public async Task<string?> CreateThumbnailAsync(MediaInfo media, string cacheDir, CancellationToken ct)
+    {
+        var ffmpeg = locator.FFmpeg;
+        if (ffmpeg is null || media.PrimaryVideo is null) return null;
+        Directory.CreateDirectory(cacheDir);
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(media.Path + media.SizeBytes)))[..16];
+        var output = Path.Combine(cacheDir, hash + ".jpg");
+        if (File.Exists(output)) return output;
+
+        var at = media.Duration.TotalSeconds > 4 ? media.Duration.TotalSeconds * 0.15 : 0;
+        var (code, _, _) = await ProcessRunner.CaptureAsync(ffmpeg,
+            ["-hide_banner", "-loglevel", "error", "-ss", at.ToString("0.##", CultureInfo.InvariantCulture), "-i", media.Path,
+             "-frames:v", "1", "-vf", "scale=160:-2", "-q:v", "4", "-y", output], ct, TimeSpan.FromSeconds(30)).ConfigureAwait(false);
+        return code == 0 && File.Exists(output) ? output : null;
+    }
+
+    public sealed record VerificationResult(bool Ok, string Message);
+
+    /// <summary>Çıktının süresi ve akış sayısı beklenenle eşleşiyor mu?</summary>
+    public async Task<VerificationResult> VerifyAsync(string output, TimeSpan expectedDuration, bool expectVideo, int expectedAudio, CancellationToken ct)
+    {
+        MediaInfo info;
+        try { info = await ProbeAsync(output, ct).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return new(false, "Çıktı okunamadı: " + ex.Message); }
+
+        if (expectVideo && info.PrimaryVideo is null) return new(false, "Çıktıda video akışı yok.");
+        if (info.Audio.Count < expectedAudio) return new(false, $"Çıktıda {expectedAudio} ses akışı bekleniyordu, {info.Audio.Count} bulundu.");
+
+        var tolerance = Math.Max(1.0, expectedDuration.TotalSeconds * 0.02);
+        if (expectedDuration > TimeSpan.Zero && Math.Abs(info.Duration.TotalSeconds - expectedDuration.TotalSeconds) > tolerance)
+            return new(false, $"Süre uyuşmuyor: beklenen {expectedDuration:hh\\:mm\\:ss}, çıktı {info.Duration:hh\\:mm\\:ss}.");
+
+        return new(true, $"Doğrulandı: {info.Duration:hh\\:mm\\:ss}, {info.Video.Count} video, {info.Audio.Count} ses akışı.");
+    }
+}

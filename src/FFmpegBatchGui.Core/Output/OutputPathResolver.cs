@@ -1,0 +1,168 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using FFmpegBatchGui.Core.Models;
+
+namespace FFmpegBatchGui.Core.Output;
+
+public sealed record OutputRequest
+{
+    public required string SourcePath { get; init; }
+    /// <summary>Dosya bir klasörle eklendiyse o klasör (yapıyı koru modunda göreli yol buna göre hesaplanır).</summary>
+    public string? SourceRoot { get; init; }
+    public required Preset Preset { get; init; }
+    public required EncodeSettings Settings { get; init; }
+    public MediaInfo? Media { get; init; }
+    public int Counter { get; init; } = 1;
+    public DateTime Now { get; init; } = DateTime.Now;
+}
+
+/// <summary>
+/// Çıktı yolunu üretir: hedef klasör modu, ad şablonu, Türkçe karakter çevirisi, geçersiz karakter
+/// temizliği ve ad çakışması. Dosya sistemine yalnızca <paramref name="exists"/> üzerinden bakar (test edilebilir).
+/// </summary>
+public static partial class OutputPathResolver
+{
+    public static string? Resolve(OutputRequest r, BatchOptions o, Func<string, bool>? exists = null, ISet<string>? reserved = null)
+    {
+        exists ??= File.Exists;
+        var dir = ResolveDirectory(r, o);
+        var ext = EncodeSettings.ExtensionFor(r.Settings.Container);
+        var name = RenderName(o.NameTemplate, r, o);
+        if (string.IsNullOrWhiteSpace(name)) name = Path.GetFileNameWithoutExtension(r.SourcePath);
+
+        var candidate = Path.Combine(dir, name + ext);
+
+        // Kaynağın üzerine yazmak asla seçenek değildir
+        if (PathEquals(candidate, r.SourcePath))
+            candidate = Path.Combine(dir, name + "_1" + ext);
+
+        bool Taken(string p) => exists(p) || (reserved?.Contains(p) ?? false);
+
+        if (!Taken(candidate)) { reserved?.Add(candidate); return candidate; }
+
+        switch (o.Conflict)
+        {
+            case ConflictPolicy.Overwrite:
+                reserved?.Add(candidate);
+                return candidate;
+            case ConflictPolicy.Skip:
+                return null;
+            default:
+                for (var i = 2; i < 10_000; i++)
+                {
+                    var numbered = Path.Combine(dir, $"{name}_{i}{ext}");
+                    if (!Taken(numbered) && !PathEquals(numbered, r.SourcePath)) { reserved?.Add(numbered); return numbered; }
+                }
+                return null;
+        }
+    }
+
+    public static string ResolveDirectory(OutputRequest r, BatchOptions o)
+    {
+        var sourceDir = Path.GetDirectoryName(r.SourcePath) ?? "";
+        var presetDir = o.PresetSubfolder ? SanitizeSegment(Clean(r.Preset.Name, o)) : null;
+        var root = string.IsNullOrWhiteSpace(o.OutputRoot) ? sourceDir : o.OutputRoot;
+
+        string dir = o.Destination switch
+        {
+            DestinationMode.BesideSource => Path.Combine(sourceDir, SanitizeSegment(Clean(o.BesideSourceFolderName, o))),
+            DestinationMode.SingleFolder => root,
+            DestinationMode.MirrorStructure => Path.Combine(root, RelativeSourceDir(r, sourceDir, o)),
+            _ => sourceDir
+        };
+        if (presetDir is not null)
+        {
+            dir = o.Destination == DestinationMode.MirrorStructure
+                ? Path.Combine(root, presetDir, RelativeSourceDir(r, sourceDir, o))
+                : Path.Combine(dir, presetDir);
+        }
+        return dir;
+    }
+
+    private static string RelativeSourceDir(OutputRequest r, string sourceDir, BatchOptions o)
+    {
+        if (string.IsNullOrEmpty(r.SourceRoot)) return "";
+        var rel = Path.GetRelativePath(r.SourceRoot, sourceDir);
+        if (rel == "." || rel.StartsWith("..", StringComparison.Ordinal)) return "";
+        var parts = rel.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries)
+                       .Select(p => SanitizeSegment(Clean(p, o)));
+        return Path.Combine(parts.ToArray());
+    }
+
+    [GeneratedRegex(@"\{(?<key>[^{}:]+)(?::(?<fmt>[^{}]+))?\}")]
+    private static partial Regex TokenRegex();
+
+    public static string RenderName(string template, OutputRequest r, BatchOptions o)
+    {
+        var baseName = Path.GetFileNameWithoutExtension(r.SourcePath);
+        var v = r.Media?.PrimaryVideo;
+        var outHeight = v is null ? 0 : Math.Min(v.Height, r.Settings.Picture.MaxHeight ?? v.Height);
+
+        var rendered = TokenRegex().Replace(template, m =>
+        {
+            var key = m.Groups["key"].Value.Trim().ToLowerInvariant();
+            var fmt = m.Groups["fmt"].Success ? m.Groups["fmt"].Value : null;
+            return key switch
+            {
+                "ad" or "name" => baseName,
+                "önayar" or "onayar" or "preset" => r.Preset.Tag,
+                "codec" => r.Settings.Video.Codec == VideoCodec.None ? r.Settings.Audio.Codec.ToString().ToLowerInvariant() : r.Settings.Video.Codec.ToString().ToLowerInvariant(),
+                "çözünürlük" or "cozunurluk" or "resolution" => outHeight > 0 ? $"{outHeight}p" : "",
+                "tarih" or "date" => r.Now.ToString(fmt ?? "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                "saat" or "time" => r.Now.ToString(fmt ?? "HH-mm", CultureInfo.InvariantCulture),
+                "sayaç" or "sayac" or "counter" => r.Counter.ToString(fmt ?? "0", CultureInfo.InvariantCulture),
+                "uzantı" or "uzanti" or "ext" => "",
+                _ => m.Value
+            };
+        });
+        // Boş etiketlerin bıraktığı "__" ve uçtaki ayırıcıları temizle
+        rendered = Regex.Replace(rendered, @"[_\-\s]{2,}", m => m.Value[0].ToString()).Trim(' ', '_', '-', '.');
+        return SanitizeFileName(Clean(rendered, o));
+    }
+
+    private static string Clean(string s, BatchOptions o)
+    {
+        if (o.TransliterateTurkish) s = Transliterate(s);
+        if (o.SpacesToUnderscore) s = s.Replace(' ', '_');
+        return s;
+    }
+
+    public static string Transliterate(string s)
+    {
+        var sb = new StringBuilder(s.Length);
+        foreach (var c in s)
+        {
+            sb.Append(c switch
+            {
+                'ı' => 'i', 'İ' => 'I', 'ş' => 's', 'Ş' => 'S', 'ğ' => 'g', 'Ğ' => 'G',
+                'ü' => 'u', 'Ü' => 'U', 'ö' => 'o', 'Ö' => 'O', 'ç' => 'c', 'Ç' => 'C',
+                'â' => 'a', 'Â' => 'A', 'î' => 'i', 'Î' => 'I', 'û' => 'u', 'Û' => 'U',
+                _ => c
+            });
+        }
+        return sb.ToString();
+    }
+
+    private static readonly char[] InvalidFileChars = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+    private static readonly HashSet<string> ReservedNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+    };
+
+    /// <summary>Windows'ta geçersiz karakterleri ve ayrılmış adları (CON, NUL…) temizler.</summary>
+    public static string SanitizeFileName(string name)
+    {
+        var sb = new StringBuilder(name.Length);
+        foreach (var c in name) sb.Append(c < 32 || InvalidFileChars.Contains(c) ? '_' : c);
+        var result = sb.ToString().TrimEnd(' ', '.');
+        if (ReservedNames.Contains(result)) result += "_";
+        return result.Length > 200 ? result[..200] : result;
+    }
+
+    private static string SanitizeSegment(string segment) => SanitizeFileName(segment);
+
+    private static bool PathEquals(string a, string b) =>
+        string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+}

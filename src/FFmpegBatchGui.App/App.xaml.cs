@@ -1,0 +1,59 @@
+﻿using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using FFmpegBatchGui.App.Services;
+using FFmpegBatchGui.App.ViewModels;
+using FFmpegBatchGui.App.Views;
+
+namespace FFmpegBatchGui.App;
+
+public partial class App : Application
+{
+    private AppServices? _services;
+    private MainViewModel? _main;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        DispatcherUnhandledException += OnUnhandled;
+
+        _services = new AppServices();
+        _main = new MainViewModel(_services);
+        var window = new MainWindow { DataContext = _main };
+        MainWindow = window;
+        window.Show();
+
+        // Komut satırından ya da "Birlikte aç" ile gelen dosyalar
+        var startupFiles = e.Args.Where(a => File.Exists(a) || Directory.Exists(a)).ToList();
+
+        await _main.Queue.RestoreQueueAsync();
+        if (startupFiles.Count > 0) await _main.Queue.AddPathsAsync(startupFiles);
+        _services.Watch.Apply(_services.Settings.WatchFolders);
+
+        if (!_services.Locator.IsAvailable)
+            _main.ShowBanner("FFmpeg bulunamadı. ffmpeg.exe ve ffprobe.exe'yi seçmek için Ayarlar'a gidin.", BannerKind.Warning, "Ayarlar'a git",
+                () => _main.Navigate(_main.AppSettings));
+        else
+            await _services.DetectEncodersAsync();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try
+        {
+            _services?.Engine.CancelAll();
+            _main?.Queue.SaveQueue();
+            _services?.Dispose();
+        }
+        catch (IOException) { }
+        base.OnExit(e);
+    }
+
+    private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        var log = Path.Combine(_services?.Store.Folder ?? Path.GetTempPath(), "hata.log");
+        try { File.AppendAllText(log, $"[{DateTime.Now:u}] {e.Exception}\n\n"); } catch (IOException) { }
+        _main?.ShowBanner("Beklenmeyen bir hata oldu: " + e.Exception.Message, BannerKind.Warning);
+        e.Handled = true;
+    }
+}

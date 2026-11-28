@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FFmpegBatchGui.App/FFmpegBatchGui.App.csproj" />
+    <Project Path="src/FFmpegBatchGui.Core/FFmpegBatchGui.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FFmpegBatchGui.Core.Tests/FFmpegBatchGui.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <Company>side project GAMES</Company>
+    <Product>FFmpeg Batch GUI</Product>
+    <Version>0.1.0</Version>
+    <!-- Linux/macOS'ta da derlenebilsin (çalıştırma yalnızca Windows'ta) -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+</Project>

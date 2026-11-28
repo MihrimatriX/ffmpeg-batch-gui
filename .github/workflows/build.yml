@@ -1,0 +1,25 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: FFmpeg (entegrasyon testleri için)
+        run: choco install ffmpeg -y --no-progress
+      - run: dotnet build -c Release
+      - run: dotnet test -c Release --no-build
+      - name: Yayınla (tek dosya, win-x64)
+        run: dotnet publish src/FFmpegBatchGui.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FFmpegBatchGui-win-x64
+          path: publish

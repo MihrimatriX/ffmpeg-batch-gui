@@ -1,0 +1,211 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using FFmpegBatchGui.App.Infrastructure;
+using FFmpegBatchGui.App.Services;
+using FFmpegBatchGui.Core.Models;
+using FFmpegBatchGui.Core.Output;
+using FFmpegBatchGui.Core.Transcoding;
+using Microsoft.Win32;
+
+namespace FFmpegBatchGui.App.ViewModels;
+
+public sealed record PathPreview(string Source, string Output);
+
+public sealed partial class WatchRuleViewModel : ObservableObject
+{
+    public WatchRuleViewModel(WatchFolderRule rule, IReadOnlyList<Preset> presets)
+    {
+        Rule = rule;
+        Presets = presets;
+        _preset = presets.FirstOrDefault(p => p.Id == rule.PresetId) ?? presets.FirstOrDefault();
+        _enabled = rule.Enabled;
+    }
+
+    public WatchFolderRule Rule { get; }
+    public IReadOnlyList<Preset> Presets { get; }
+    public string Folder => Rule.Folder;
+    public string OutputText => string.IsNullOrWhiteSpace(Rule.OutputFolder) ? "genel dışa aktarma ayarı" : Rule.OutputFolder;
+
+    [ObservableProperty] private Preset? _preset;
+    [ObservableProperty] private bool _enabled;
+
+    partial void OnPresetChanged(Preset? value) { if (value is not null) Rule.PresetId = value.Id; }
+    partial void OnEnabledChanged(bool value) => Rule.Enabled = value;
+}
+
+/// <summary>Kuyruğun tamamı için dışa aktarma ve toplu işlem ayarları, canlı yol önizlemesiyle.</summary>
+public sealed partial class ExportViewModel : ObservableObject
+{
+    private readonly AppServices _services;
+    private readonly INavigator _nav;
+    private readonly Func<IReadOnlyList<JobViewModel>> _jobs;
+
+    public ExportViewModel(AppServices services, INavigator nav, Func<IReadOnlyList<JobViewModel>> jobs)
+    {
+        _services = services;
+        _nav = nav;
+        _jobs = jobs;
+        foreach (var r in services.Settings.WatchFolders) WatchRules.Add(new WatchRuleViewModel(r, services.Presets.All));
+    }
+
+    public BatchOptions O => _services.Settings.Batch;
+
+    public IReadOnlyList<OptionItem> DestinationOptions { get; } =
+    [
+        new("Kaynağın yanına", DestinationMode.BesideSource, "Her dosyanın kendi klasöründe alt klasör"),
+        new("Tek bir klasöre", DestinationMode.SingleFolder, "Hepsi aynı yere; alt klasörler düzleştirilir"),
+        new("Klasör yapısını koru", DestinationMode.MirrorStructure, "Eklenen klasörün iç düzeni hedefte aynen kurulur")
+    ];
+    public IReadOnlyList<OptionItem> ConflictOptions { get; } =
+        [new("Numara ekle (_2)", ConflictPolicy.AddNumber), new("Üzerine yaz", ConflictPolicy.Overwrite), new("Atla", ConflictPolicy.Skip)];
+    public IReadOnlyList<OptionItem> OrderOptions { get; } =
+        [new("Eklendiği sıra", QueueOrder.AsAdded), new("Kısa olan önce", QueueOrder.ShortestFirst), new("Küçük olan önce", QueueOrder.SmallestFirst)];
+    public IReadOnlyList<OptionItem> ErrorOptions { get; } =
+        [new("Atla, devam et", ErrorPolicy.SkipAndContinue), new("1 kez yeniden dene", ErrorPolicy.RetryOnce), new("Kuyruğu durdur", ErrorPolicy.StopQueue)];
+    public IReadOnlyList<OptionItem> SourceOptions { get; } =
+        [new("Olduğu gibi bırak", SourceAction.Keep), new("Arşiv klasörüne taşı", SourceAction.MoveToArchive), new("Geri Dönüşüm Kutusu’na gönder", SourceAction.RecycleBin)];
+    public IReadOnlyList<OptionItem> PowerOptions { get; } =
+        [new("Hiçbir şey yapma", PowerAction.None), new("Uyku moduna al", PowerAction.Sleep), new("Kapat (60 sn sonra)", PowerAction.Shutdown)];
+    public IReadOnlyList<OptionItem> PriorityOptions { get; } =
+        [new("Düşük (bilgisayar rahat kullanılır)", ProcessPriorityMode.Low), new("Normal", ProcessPriorityMode.Normal)];
+    public IReadOnlyList<string> Tokens { get; } = ["{ad}", "{önayar}", "{codec}", "{çözünürlük}", "{tarih}", "{sayaç:000}"];
+
+    private static OptionItem Pick(IReadOnlyList<OptionItem> options, object value) => options.First(o => Equals(o.Value, value));
+
+    public OptionItem SelectedDestination
+    {
+        get => Pick(DestinationOptions, O.Destination);
+        set { O.Destination = (DestinationMode)value.Value!; Changed(); OnPropertyChanged(nameof(NeedsRoot)); }
+    }
+    public OptionItem SelectedConflict { get => Pick(ConflictOptions, O.Conflict); set { O.Conflict = (ConflictPolicy)value.Value!; Changed(); } }
+    public OptionItem SelectedOrder { get => Pick(OrderOptions, O.Order); set { O.Order = (QueueOrder)value.Value!; Changed(); } }
+    public OptionItem SelectedError { get => Pick(ErrorOptions, O.OnError); set { O.OnError = (ErrorPolicy)value.Value!; Changed(); } }
+    public OptionItem SelectedSource { get => Pick(SourceOptions, O.Source); set { O.Source = (SourceAction)value.Value!; Changed(); OnPropertyChanged(nameof(NeedsArchive)); } }
+    public OptionItem SelectedPower { get => Pick(PowerOptions, O.Power); set { O.Power = (PowerAction)value.Value!; Changed(); } }
+    public OptionItem SelectedPriority { get => Pick(PriorityOptions, O.Priority); set { O.Priority = (ProcessPriorityMode)value.Value!; Changed(); } }
+
+    public bool NeedsRoot => O.Destination != DestinationMode.BesideSource;
+    public bool NeedsArchive => O.Source == SourceAction.MoveToArchive;
+
+    public string OutputRoot { get => O.OutputRoot; set { O.OutputRoot = value; Changed(); } }
+    public string BesideFolder { get => O.BesideSourceFolderName; set { O.BesideSourceFolderName = value; Changed(); } }
+    public string NameTemplate { get => O.NameTemplate; set { O.NameTemplate = value; Changed(); } }
+    public string ArchiveFolder { get => O.ArchiveFolder; set { O.ArchiveFolder = value; Changed(); } }
+    public bool PresetSubfolder { get => O.PresetSubfolder; set { O.PresetSubfolder = value; Changed(); } }
+    public bool Transliterate { get => O.TransliterateTurkish; set { O.TransliterateTurkish = value; Changed(); } }
+    public bool Underscore { get => O.SpacesToUnderscore; set { O.SpacesToUnderscore = value; Changed(); } }
+    public bool CheckDisk { get => O.CheckDiskSpace; set { O.CheckDiskSpace = value; Changed(); } }
+    public bool Verify { get => O.Verify; set { O.Verify = value; Changed(); } }
+    public bool PreserveDates { get => O.PreserveFileDates; set { O.PreserveFileDates = value; Changed(); } }
+    public bool Notify { get => O.Notify; set { O.Notify = value; Changed(); } }
+    public bool OpenFolder { get => O.OpenOutputFolder; set { O.OpenOutputFolder = value; Changed(); } }
+    public bool WriteReport { get => O.WriteReport; set { O.WriteReport = value; Changed(); } }
+    public int GpuParallel { get => O.GpuParallel; set { O.GpuParallel = Math.Clamp(value, 1, 8); Changed(); } }
+    public int CpuParallel { get => O.CpuParallel; set { O.CpuParallel = Math.Clamp(value, 1, 8); Changed(); } }
+
+    public ObservableCollection<PathPreview> Preview { get; } = [];
+    public ObservableCollection<WatchRuleViewModel> WatchRules { get; } = [];
+    [ObservableProperty] private string _summaryFiles = "";
+    [ObservableProperty] private string _summarySpace = "";
+    [ObservableProperty] private string _summaryDrive = "";
+    [ObservableProperty] private bool _spaceOk = true;
+
+    private void Changed()
+    {
+        OnPropertyChanged(string.Empty);
+        RefreshPreview();
+        _services.SaveSettings();
+    }
+
+    public void RefreshPreview()
+    {
+        Preview.Clear();
+        var jobs = _jobs();
+        var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var counter = 1;
+        foreach (var j in jobs.Take(3))
+        {
+            var s = SettingsNormalizer.Normalize(j.Job.Settings, j.Job.Media).Settings;
+            var output = OutputPathResolver.Resolve(new OutputRequest
+            {
+                SourcePath = j.SourcePath,
+                SourceRoot = j.Job.SourceRoot,
+                Preset = j.Job.Preset,
+                Settings = s,
+                Media = j.Job.Media,
+                Counter = counter++
+            }, O, reserved: reserved);
+            Preview.Add(new PathPreview(j.SourcePath, output ?? "(atlanacak: aynı adlı dosya var)"));
+        }
+        if (Preview.Count == 0)
+            Preview.Add(new PathPreview(@"C:\Videolar\Drone\Klip.mov", "Kuyruğa dosya ekleyince gerçek çıktı yolları burada görünür."));
+
+        var pending = jobs.Where(j => j.Job.CanStart && j.Job.Media is not null).ToList();
+        var failed = jobs.Count(j => j.Job.Status == JobStatus.Failed && j.Job.Media is null);
+        SummaryFiles = $"{pending.Count} dosya" + (failed > 0 ? $" · {failed} tanesi okunamadı" : "");
+        var needed = pending.Sum(j => j.EstimatedBytes);
+        SummarySpace = "≈ " + Format.Bytes(needed);
+
+        try
+        {
+            var root = NeedsRoot && !string.IsNullOrWhiteSpace(O.OutputRoot) ? O.OutputRoot : pending.FirstOrDefault()?.SourcePath;
+            if (root is not null && Path.GetPathRoot(Path.GetFullPath(root)) is { Length: > 0 } drive)
+            {
+                var info = new DriveInfo(drive);
+                SpaceOk = info.AvailableFreeSpace > needed * 1.2;
+                SummaryDrive = $"{info.Name.TrimEnd('\\')} sürücüsünde {Format.Bytes(info.AvailableFreeSpace)} boş";
+            }
+            else SummaryDrive = "";
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException) { SummaryDrive = ""; }
+    }
+
+    [RelayCommand]
+    private void BrowseRoot()
+    {
+        var dlg = new OpenFolderDialog { Title = "Hedef klasörü seçin" };
+        if (dlg.ShowDialog() == true) OutputRoot = dlg.FolderName;
+    }
+
+    [RelayCommand]
+    private void BrowseArchive()
+    {
+        var dlg = new OpenFolderDialog { Title = "Arşiv klasörünü seçin" };
+        if (dlg.ShowDialog() == true) ArchiveFolder = dlg.FolderName;
+    }
+
+    [RelayCommand] private void InsertToken(string token) => NameTemplate = (NameTemplate.TrimEnd('_') + "_" + token).TrimStart('_');
+    [RelayCommand] private void Gpu(string d) => GpuParallel += d == "+" ? 1 : -1;
+    [RelayCommand] private void Cpu(string d) => CpuParallel += d == "+" ? 1 : -1;
+
+    [RelayCommand]
+    private void AddWatchFolder()
+    {
+        var dlg = new OpenFolderDialog { Title = "İzlenecek klasörü seçin" };
+        if (dlg.ShowDialog() != true) return;
+        var rule = new WatchFolderRule { Folder = dlg.FolderName, PresetId = _services.Settings.DefaultPresetId };
+        _services.Settings.WatchFolders.Add(rule);
+        WatchRules.Add(new WatchRuleViewModel(rule, _services.Presets.All));
+        ApplyWatch();
+    }
+
+    [RelayCommand]
+    private void RemoveWatchFolder(WatchRuleViewModel? rule)
+    {
+        if (rule is null) return;
+        _services.Settings.WatchFolders.Remove(rule.Rule);
+        WatchRules.Remove(rule);
+        ApplyWatch();
+    }
+
+    [RelayCommand]
+    private void ApplyWatch()
+    {
+        _services.Watch.Apply(_services.Settings.WatchFolders);
+        _services.SaveSettings();
+        var active = _services.Settings.WatchFolders.Count(r => r.Enabled);
+        _nav.ShowBanner(active == 0 ? "Klasör izleme kapalı." : $"{active} klasör izleniyor.", BannerKind.Success);
+    }
+}

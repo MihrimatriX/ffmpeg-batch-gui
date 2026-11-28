@@ -1,0 +1,109 @@
+using FFmpegBatchGui.Core.Models;
+
+namespace FFmpegBatchGui.Core.Presets;
+
+public static class BuiltInPresets
+{
+    public static IReadOnlyList<Preset> All { get; } = Create();
+
+    private static List<Preset> Create() =>
+    [
+        P("youtube-4k-av1", "YouTube 4K · AV1", "Platform", "youtube", "Kaynak çözünürlükte AV1, 10-bit, Opus ses, 2 sn anahtar kare.",
+            s =>
+            {
+                s.Container = Container.Mp4;
+                s.Video.Codec = VideoCodec.Av1; s.Video.Quality = 28; s.Video.TenBit = true; s.Video.KeyframeSeconds = 2;
+                s.Audio.Codec = AudioCodec.Opus; s.Audio.BitrateKbps = 192;
+            }),
+        P("youtube-1080-h264", "YouTube 1080p · H.264", "Platform", "youtube", "En uyumlu yükleme biçimi.",
+            s =>
+            {
+                s.Container = Container.Mp4; s.Picture.MaxHeight = 1080;
+                s.Video.Codec = VideoCodec.H264; s.Video.Quality = 20; s.Video.KeyframeSeconds = 2; s.Video.BFrames = 2;
+                s.Audio.Codec = AudioCodec.Aac; s.Audio.BitrateKbps = 320;
+            }),
+        P("discord-10mb", "Discord · en fazla 10 MB", "Platform", "discord", "Hedef boyut, iki geçişli x264. Uzun videolar otomatik küçültülür.",
+            s =>
+            {
+                s.Container = Container.Mp4; s.Picture.MaxHeight = 720; s.Picture.MaxFps = 30;
+                s.Video.Codec = VideoCodec.H264; s.Video.Backend = EncoderBackend.Cpu;
+                s.Video.RateControl = RateControl.TargetSize; s.Video.TargetSizeMb = 9.5; s.Video.TwoPass = true; s.Video.Speed = SpeedPreset.Slow;
+                s.Audio.Codec = AudioCodec.Aac; s.Audio.BitrateKbps = 64; s.Audio.Channels = 2; s.Audio.Tracks = AudioTrackSelection.FirstOnly;
+                s.Subtitles.Mode = SubtitleMode.Drop;
+            }),
+        P("instagram-reels", "Instagram Reels", "Platform", "reels", "1080 genişlik, 30 fps, H.264.",
+            s =>
+            {
+                s.Container = Container.Mp4; s.Picture.MaxHeight = 1920; s.Picture.MaxFps = 30;
+                s.Video.Codec = VideoCodec.H264; s.Video.RateControl = RateControl.AverageBitrate; s.Video.BitrateKbps = 8000;
+                s.Audio.Codec = AudioCodec.Aac; s.Audio.BitrateKbps = 192; s.Audio.Channels = 2; s.Audio.Tracks = AudioTrackSelection.FirstOnly;
+            }),
+        P("steam-h264-5m", "Steam · H.264 5 Mbps", "Platform", "steam", "Mağaza fragmanı: 1080p, 5 Mbps.",
+            s =>
+            {
+                s.Container = Container.Mp4; s.Picture.MaxHeight = 1080;
+                s.Video.Codec = VideoCodec.H264; s.Video.RateControl = RateControl.AverageBitrate; s.Video.BitrateKbps = 5000;
+                s.Audio.Codec = AudioCodec.Aac; s.Audio.BitrateKbps = 160; s.Audio.Channels = 2;
+            }),
+        P("web-vp9", "Web · VP9", "Platform", "web", "Site içi oynatma için WebM.",
+            s =>
+            {
+                s.Container = Container.WebM; s.Video.Codec = VideoCodec.Vp9; s.Video.Backend = EncoderBackend.Cpu; s.Video.Quality = 32;
+                s.Audio.Codec = AudioCodec.Opus; s.Audio.BitrateKbps = 128;
+                s.Metadata.FastStart = false;
+            }),
+        P("prores-422-hq", "ProRes 422 HQ", "Kurgu ara formatı", "prores", "Kurgu programları için; büyük ama hızlı işlenir.",
+            s =>
+            {
+                s.Container = Container.Mov; s.Video.Codec = VideoCodec.ProRes; s.Video.ProResProfile = ProResProfile.Hq;
+                s.Audio.Codec = AudioCodec.Pcm; s.Metadata.FastStart = false;
+            }),
+        P("proxy-prores", "Kurgu proxy · ProRes Proxy 720p", "Kurgu ara formatı", "proxy", "Yavaş bilgisayarda akıcı kurgu için.",
+            s =>
+            {
+                s.Container = Container.Mov; s.Picture.MaxHeight = 720; s.Video.Codec = VideoCodec.ProRes; s.Video.ProResProfile = ProResProfile.Proxy;
+                s.Audio.Codec = AudioCodec.Pcm;
+            }),
+        P("archive-hevc-10", "Arşiv · HEVC 10-bit", "Arşiv", "arsiv", "Tüm ses ve altyazılar korunur, MKV.",
+            s =>
+            {
+                s.Container = Container.Mkv; s.Video.Codec = VideoCodec.Hevc; s.Video.Quality = 24; s.Video.TenBit = true; s.Video.Speed = SpeedPreset.Slow;
+                s.Audio.Codec = AudioCodec.Copy; s.Subtitles.Mode = SubtitleMode.Keep;
+            }),
+        P("lossless-ffv1", "Kayıpsız · FFV1", "Arşiv", "kayipsiz", "Birebir kopya, çok büyük dosya.",
+            s =>
+            {
+                s.Container = Container.Mkv; s.Video.Codec = VideoCodec.Ffv1; s.Video.Backend = EncoderBackend.Cpu;
+                s.Audio.Codec = AudioCodec.Flac;
+            }),
+        P("remux-mp4", "Yalnızca kapsayıcı değiştir (MKV → MP4)", "Araçlar", "remux", "Yeniden kodlama yok; saniyeler sürer.",
+            s =>
+            {
+                s.Container = Container.Mp4; s.Video.Codec = VideoCodec.Copy; s.Audio.Codec = AudioCodec.Copy;
+            }),
+        P("audio-mp3", "Sesi çıkar · MP3 320", "Ses", "ses", "Videodan yalnızca ses.",
+            s =>
+            {
+                s.Container = Container.Mp3; s.Video.Codec = VideoCodec.None; s.Audio.Codec = AudioCodec.Mp3; s.Audio.BitrateKbps = 320;
+                s.Audio.Tracks = AudioTrackSelection.FirstOnly;
+            }),
+        P("audio-flac", "Sesi çıkar · FLAC", "Ses", "flac", "Kayıpsız ses.",
+            s =>
+            {
+                s.Container = Container.Flac; s.Video.Codec = VideoCodec.None; s.Audio.Codec = AudioCodec.Flac; s.Audio.Tracks = AudioTrackSelection.FirstOnly;
+            }),
+        P("podcast-opus", "Podcast · Opus mono", "Ses", "podcast", "Konuşma için küçük dosya, −16 LUFS.",
+            s =>
+            {
+                s.Container = Container.Opus; s.Video.Codec = VideoCodec.None; s.Audio.Codec = AudioCodec.Opus; s.Audio.BitrateKbps = 48;
+                s.Audio.Channels = 1; s.Audio.Normalize = true; s.Audio.TargetLufs = -16; s.Audio.Tracks = AudioTrackSelection.FirstOnly;
+            }),
+    ];
+
+    private static Preset P(string id, string name, string group, string tag, string description, Action<EncodeSettings> configure)
+    {
+        var s = new EncodeSettings();
+        configure(s);
+        return new Preset { Id = id, Name = name, Group = group, Tag = tag, Description = description, BuiltIn = true, Settings = s };
+    }
+}
