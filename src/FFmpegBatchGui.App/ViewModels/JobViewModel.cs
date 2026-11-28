@@ -116,7 +116,7 @@ public sealed class JobViewModel : ObservableObject
             var args = ArgumentBuilder.Build(new BuildRequest
             {
                 Media = m, Settings = plan.Settings, Encoder = plan.Encoder,
-                OutputPath = System.IO.Path.GetFileNameWithoutExtension(Job.SourcePath) + EncodeSettings.ExtensionFor(plan.Settings.Container)
+                OutputPath = System.IO.Path.GetFileNameWithoutExtension(Job.SourcePath) + (Job.IsMerged ? "_birlesik" : "") + EncodeSettings.ExtensionFor(plan.Settings.Container)
             });
             return ArgSplitter.ToCommandLine("ffmpeg", args);
         }
@@ -124,9 +124,36 @@ public sealed class JobViewModel : ObservableObject
 
     public string PresetName => Job.IsCustomized ? Job.Preset.Name + " · özel" : Job.Preset.Name;
 
-    public string DurationText => Job.Media is { } m ? Format.Duration(m.Duration) : Job.Status == JobStatus.Failed ? "okunamadı" : "analiz ediliyor";
+    public string DurationText => Job.Media is { } m
+        ? Format.Duration(m.Duration) + (Job.IsMerged ? $" · {Job.Parts.Count} parça" : "")
+        : Job.Status == JobStatus.Failed ? "okunamadı" : "analiz ediliyor";
     public string SourceSizeText => Format.Bytes(Job.Media?.SizeBytes ?? new FileInfoSafe(Job.SourcePath).Length);
-    public string FromText => Job.Media?.ShortDescription ?? "—";
+    public string FromText => Job.Media is { Merge: MergeMode.Filter } ? "Farklı biçimler" : Job.Media?.ShortDescription ?? "—";
+
+    // ---- birleştirilmiş iş
+    public bool IsMerged => Job.IsMerged;
+    /// <summary>İpucunda tek dosyanın yolu, birleştirilmiş işte bütün parçalar.</summary>
+    public string SourceTooltip => Job.IsMerged ? string.Join(Environment.NewLine, Job.Parts) : Job.SourcePath;
+
+    /// <summary>Parçalar eklenme sırasıyla: "1. gezi 1.mp4 (2 dk 10 sn)".</summary>
+    public string PartsText
+    {
+        get
+        {
+            if (!Job.IsMerged) return "";
+            var durations = Job.Media?.Parts;
+            return string.Join(Environment.NewLine, Job.Parts.Select((p, i) =>
+                $"{i + 1}. {System.IO.Path.GetFileName(p)}" + (durations is { } d && i < d.Count ? $" ({Format.Duration(d[i].Duration)})" : "")));
+        }
+    }
+
+    /// <summary>Parçalar nasıl birleştirilecek ve kullanıcı bundan ne anlamalı?</summary>
+    public string MergeNote => Job.Media switch
+    {
+        { Merge: MergeMode.Demuxer } => "Dosyalar aynı biçimde: “Yalnızca kapsayıcı değiştir” ön ayarıyla yeniden kodlamadan, saniyeler içinde birleştirilebilir.",
+        { Merge: MergeMode.Filter } m => $"Dosyalar aynı biçimde değil ({m.MergeDifference}). Hepsi ilk dosyanın boyutuna ve kare hızına getirilip yeniden kodlanır; oranı farklı olanların kenarına siyah bant eklenir.",
+        _ => ""
+    };
 
     public string ToText
     {

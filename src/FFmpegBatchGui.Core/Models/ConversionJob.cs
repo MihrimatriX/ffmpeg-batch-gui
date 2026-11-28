@@ -21,11 +21,22 @@ public sealed partial class ConversionJob : ObservableObject
         _settings = preset.Settings.Clone();
     }
 
+    /// <summary>Birden çok dosyayı sırayla tek çıktıda birleştiren iş. Çıktının adı ve yeri ilk dosyaya göre belirlenir.</summary>
+    public ConversionJob(IReadOnlyList<string> parts, Preset preset) : this(parts[0], preset)
+    {
+        if (parts.Count > 1) Parts = parts.ToList();
+    }
+
     public Guid Id { get; } = Guid.NewGuid();
     public string SourcePath { get; }
     /// <summary>Dosya bir klasörle eklendiyse o klasör; "klasör yapısını koru" modunda kullanılır.</summary>
     public string? SourceRoot { get; }
-    public string FileName => System.IO.Path.GetFileName(SourcePath);
+    /// <summary>Birleştirilecek dosyalar, eklenme sırasıyla (ilki <see cref="SourcePath"/>). Tek dosyalık işte boştur.</summary>
+    public IReadOnlyList<string> Parts { get; } = [];
+    public bool IsMerged => Parts.Count > 1;
+    public string FileName => IsMerged
+        ? $"{System.IO.Path.GetFileName(SourcePath)} + {Parts.Count - 1} dosya"
+        : System.IO.Path.GetFileName(SourcePath);
     public DateTime AddedAt { get; } = DateTime.Now;
 
     /// <summary>

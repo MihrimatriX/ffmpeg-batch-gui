@@ -16,6 +16,11 @@ public sealed record BuildRequest
     public CropRect? Crop { get; init; }
     public LoudnormMeasurement? Loudness { get; init; }
     public string? SidecarSubtitle { get; init; }
+    /// <summary>
+    /// Aynı biçimli dosyalar birleştirilirken (<see cref="MergeMode.Demuxer"/>) parçaları sayan liste dosyası.
+    /// Önizlemede henüz yazılmamıştır; o zaman yerine anlaşılır bir ad gösterilir.
+    /// </summary>
+    public string? ConcatList { get; init; }
 }
 
 /// <summary>
@@ -38,19 +43,32 @@ public static class ArgumentBuilder
         var firstPass = r.Pass == 1;
         var isGif = s.Container == Container.Gif;
         var speed = s.ChangesSpeed ? s.Speed : 1;
+        // Farklı biçimli dosyalar birleştirilirken her parça ayrı giriştir ve hepsi tek bir filtre grafiğinde buluşur.
+        var filterMerge = m.IsMerged && m.Merge == MergeMode.Filter;
         var a = new List<string>();
 
         // ---- Giriş ----
-        if (hasVideoOut && !isCopy && s.Video.HardwareDecode && enc!.Backend == EncoderBackend.Nvenc)
+        // Donanım çözücü giriş başına ayarlanır; birleştirme grafiğinde girişler ayrı olduğu için kullanılmaz.
+        var hardwareDecode = hasVideoOut && !isCopy && s.Video.HardwareDecode && !filterMerge;
+        if (hardwareDecode && enc!.Backend == EncoderBackend.Nvenc)
             a.AddRange(["-hwaccel", "cuda"]);
-        else if (hasVideoOut && !isCopy && s.Video.HardwareDecode && enc!.IsHardware)
+        else if (hardwareDecode && enc!.IsHardware)
             a.AddRange(["-hwaccel", "auto"]);
 
         a.AddRange(ArgSplitter.Split(s.Custom.InputArgs));
-        if (s.TrimStart is > 0) a.AddRange(["-ss", F(s.TrimStart.Value)]);
-        a.AddRange(["-i", m.Path]);
+        if (filterMerge)
+        {
+            foreach (var part in m.Parts) a.AddRange(["-i", part.Path]);
+        }
+        else
+        {
+            if (m.IsMerged) a.AddRange(["-f", "concat", "-safe", "0"]);
+            if (s.TrimStart is > 0) a.AddRange(["-ss", F(s.TrimStart.Value)]);
+            a.AddRange(["-i", m.IsMerged ? r.ConcatList ?? ConcatListPlaceholder : m.Path]);
+        }
 
-        var sidecar = !firstPass && s.Subtitles.Mode == SubtitleMode.Keep && r.SidecarSubtitle is not null && SubtitleCodecFor(s.Container, "subrip") is not null
+        // Yandaki altyazı yalnızca tek bir dosyaya aittir; birleştirilmiş işte zamanları tutmaz.
+        var sidecar = !firstPass && !m.IsMerged && s.Subtitles.Mode == SubtitleMode.Keep && r.SidecarSubtitle is not null && SubtitleCodecFor(s.Container, "subrip") is not null
             ? r.SidecarSubtitle : null;
         if (sidecar is not null)
         {
@@ -63,13 +81,23 @@ public static class ArgumentBuilder
             // -t çıktının süresidir: hız değişiyorsa kaynak süresi hıza bölünür.
             a.AddRange(["-t", F(Math.Max(0.1, (s.TrimEnd.Value - (s.TrimStart ?? 0)) / speed))]);
 
-        // ---- Akış eşleme ----
-        if (hasVideoOut) a.AddRange(["-map", $"0:{v!.Index}"]);
-
         List<AudioStreamInfo> audioTracks = firstPass ? [] : TrackSelector.Audio(s, m);
-        foreach (var t in audioTracks) a.AddRange(["-map", $"0:{t.Index}"]);
 
-        List<SubtitleStreamInfo> subtitleMaps = firstPass ? [] : TrackSelector.Subtitles(s, m);
+        // ---- Akış eşleme ----
+        if (filterMerge)
+        {
+            var (graph, videoLabel, audioLabel) = MergeGraph(r, hasVideoOut, audioTracks);
+            a.AddRange(["-filter_complex", graph]);
+            if (videoLabel is not null) a.AddRange(["-map", $"[{videoLabel}]"]);
+            if (audioLabel is not null) a.AddRange(["-map", $"[{audioLabel}]"]);
+        }
+        else
+        {
+            if (hasVideoOut) a.AddRange(["-map", $"0:{v!.Index}"]);
+            foreach (var t in audioTracks) a.AddRange(["-map", $"0:{t.Index}"]);
+        }
+
+        List<SubtitleStreamInfo> subtitleMaps = firstPass || filterMerge ? [] : TrackSelector.Subtitles(s, m);
         foreach (var sub in subtitleMaps) a.AddRange(["-map", $"0:{sub.Index}"]);
         if (sidecar is not null) a.AddRange(["-map", "1:0"]);
         // MKV'ye gömülü yazı tipleri: ASS altyazılar bunlar olmadan yanlış görünür.
@@ -86,7 +114,8 @@ public static class ArgumentBuilder
         }
         else
         {
-            if (VideoFilterGraph(r) is { } graph) a.AddRange(["-vf", graph]);
+            // Birleştirme grafiğinde video filtreleri zaten -filter_complex'in içindedir.
+            if (!filterMerge && VideoFilterGraph(r) is { } graph) a.AddRange(["-vf", graph]);
             a.AddRange(VideoCodecArgs(r));
         }
 
@@ -95,7 +124,7 @@ public static class ArgumentBuilder
         else
         {
             a.AddRange(AudioCodecArgs(s));
-            var af = AudioFilters(r, audioTracks);
+            var af = filterMerge ? [] : AudioFilters(r, audioTracks);
             if (af.Count > 0) a.AddRange(["-af", string.Join(",", af)]);
             if (s.Audio.Channels is int ch) a.AddRange(["-ac", ch.ToString(CultureInfo.InvariantCulture)]);
             // loudnorm içeride 192 kHz'e çıkarır; örnekleme hızını sabitlemek şart.
@@ -121,7 +150,8 @@ public static class ArgumentBuilder
         {
             a.AddRange(["-map_metadata", s.Metadata.KeepMetadata ? "0" : "-1"]);
             // Hız değişince bölüm işaretleri yanlış saniyeye düşer.
-            a.AddRange(["-map_chapters", s.Metadata.KeepChapters && speed == 1 ? "0" : "-1"]);
+            // Birleştirilen dosyada parçaların bölüm işaretleri ilk parçanın saniyelerinde kalır; taşınmaz.
+            a.AddRange(["-map_chapters", s.Metadata.KeepChapters && speed == 1 && !m.IsMerged ? "0" : "-1"]);
             if (s.Metadata.FastStart && s.Container is Container.Mp4 or Container.Mov or Container.M4a)
                 a.AddRange(["-movflags", "+faststart"]);
         }
@@ -133,6 +163,35 @@ public static class ArgumentBuilder
         return a;
     }
 
+    /// <summary>Önizlemede, liste dosyası henüz yazılmamışken komutta görünen ad.</summary>
+    public const string ConcatListPlaceholder = "birlestirme-listesi.txt";
+
+    /// <summary>
+    /// Farklı biçimli dosyalar için <c>-filter_complex</c>: parçalar ortak tuvale getirilip eklenir, ardından tek dosyada
+    /// <c>-vf</c> ve <c>-af</c> ile uygulanan filtreler aynı sırayla birleşmiş görüntüye ve sese uygulanır.
+    /// </summary>
+    private static (string Graph, string? VideoLabel, string? AudioLabel) MergeGraph(BuildRequest r, bool withVideo, List<AudioStreamInfo> audioTracks)
+    {
+        var videoChain = withVideo ? VideoFilterGraph(r, "cv") : null;
+        var audioChain = audioTracks.Count > 0 ? AudioFilters(r, audioTracks) : [];
+        var withAudio = audioTracks.Count > 0;
+        // Girişler ayrı ayrı açıldığı için "-ss" ile tek bir başlangıç noktası verilemez; baştaki kesim, birleşmiş
+        // görüntüye ve sese filtreyle uygulanır. Zaman sıfırlanır ki hız ve karartma tek dosyadaki gibi hesaplansın.
+        var cut = r.Settings.TrimStart is > 0 ? F(r.Settings.TrimStart.Value) : null;
+
+        // Ardından filtre gelmiyorsa bir önceki adım doğrudan çıkış etiketine yazar.
+        var videoNext = videoChain is null ? "vout" : "cv";
+        var audioNext = audioChain.Count == 0 ? "aout" : "ca";
+        var graph = MergePlan.ConcatGraph(r.Settings, r.Media,
+            withVideo ? cut is null ? videoNext : "jv" : null,
+            withAudio ? cut is null ? audioNext : "ja" : null);
+        if (cut is not null && withVideo) graph += $";[jv]trim=start={cut},setpts=PTS-STARTPTS[{videoNext}]";
+        if (cut is not null && withAudio) graph += $";[ja]atrim=start={cut},asetpts=PTS-STARTPTS[{audioNext}]";
+        if (videoChain is not null) graph += $";{videoChain}[vout]";
+        if (audioChain.Count > 0) graph += $";[ca]{string.Join(",", audioChain)}[aout]";
+        return (graph, withVideo ? "vout" : null, withAudio ? "aout" : null);
+    }
+
     // ------------------------------------------------------------------ video
 
     /// <summary>
@@ -140,7 +199,11 @@ public static class ArgumentBuilder
     /// değiştirenler, en sonda zamanı değiştirenler (hız, karartma). Filigran varsa zincir etiketli bir grafiğe dönüşür;
     /// GIF'te sona palet üretimi eklenir.
     /// </summary>
-    private static string? VideoFilterGraph(BuildRequest r)
+    /// <param name="input">
+    /// <c>-filter_complex</c> içinde kullanılırken zincirin okuyacağı etiket (köşeli parantezsiz). <c>-vf</c> için null:
+    /// orada giriş kendiliğinden bağlanır ve adı <c>[in]</c>'dir.
+    /// </param>
+    private static string? VideoFilterGraph(BuildRequest r, string? input = null)
     {
         var s = r.Settings;
         var v = r.Media.PrimaryVideo!;
@@ -240,15 +303,16 @@ public static class ArgumentBuilder
             if (wm.Opacity < 99.5) logo += $",colorchannelmixer=aa={F(Math.Clamp(wm.Opacity, 0, 100) / 100)}";
             var overlay = $"overlay={x}:{y}:format=auto";
 
+            var source = input is null ? "" : $"[{input}]";
             graph = f.Count > 0
-                ? $"{string.Join(",", f)}[base];{logo}[wm];[base][wm]{overlay}"
-                : $"{logo}[wm];[in][wm]{overlay}";
+                ? $"{source}{string.Join(",", f)}[base];{logo}[wm];[base][wm]{overlay}"
+                : $"{logo}[wm];[{input ?? "in"}][wm]{overlay}";
             if (after.Count > 0) graph += "," + string.Join(",", after);
         }
         else
         {
             f.AddRange(after);
-            graph = f.Count > 0 ? string.Join(",", f) : null;
+            graph = f.Count > 0 ? (input is null ? "" : $"[{input}]") + string.Join(",", f) : null;
         }
 
         if (s.Container == Container.Gif)
@@ -261,7 +325,7 @@ public static class ArgumentBuilder
                 _ => ("palettegen=stats_mode=diff", "paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle")
             };
             var palette = $"split[g1][g2];[g1]{generate}[pal];[g2][pal]{apply}";
-            graph = graph is null ? palette : graph + "," + palette;
+            graph = graph is null ? (input is null ? "" : $"[{input}]") + palette : graph + "," + palette;
         }
         return graph;
     }

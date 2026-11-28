@@ -1,5 +1,8 @@
 namespace FFmpegBatchGui.Core.Models;
 
+/// <summary>Birden çok dosya nasıl uç uca eklenecek? Ayrıntı için <see cref="Transcoding.MergePlan"/>.</summary>
+public enum MergeMode { None, Demuxer, Filter }
+
 /// <summary>ffprobe çıktısından üretilen, dosyanın değişmez analiz sonucu.</summary>
 public sealed record MediaInfo
 {
@@ -14,6 +17,16 @@ public sealed record MediaInfo
     public IReadOnlyList<VideoStreamInfo> Video { get; init; } = [];
     public IReadOnlyList<AudioStreamInfo> Audio { get; init; } = [];
     public IReadOnlyList<SubtitleStreamInfo> Subtitles { get; init; } = [];
+
+    /// <summary>
+    /// Birleştirilen işte sırayla eklenecek dosyalar; tek dosyada boştur. Birleşik analizde süre ve boyut parçaların
+    /// toplamı, akışlar ilk parçanınkidir; böylece kuyruğun geri kalanı onu tek dosya gibi kullanır.
+    /// </summary>
+    public IReadOnlyList<MediaInfo> Parts { get; init; } = [];
+    public MergeMode Merge { get; init; }
+    /// <summary>Parçalar neden yeniden kodlamadan birleştirilemiyor? Aynı biçimdeyse null.</summary>
+    public string? MergeDifference { get; init; }
+    public bool IsMerged => Parts.Count > 1;
 
     /// <summary>Gerçek video akışı. MP3/M4A içindeki kapak resmi video sayılmaz.</summary>
     public VideoStreamInfo? PrimaryVideo => Video.FirstOrDefault(v => !v.IsAttachedPicture);

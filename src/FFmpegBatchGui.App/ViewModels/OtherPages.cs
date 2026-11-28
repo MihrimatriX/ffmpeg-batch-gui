@@ -166,8 +166,8 @@ public sealed class HistoryItemViewModel(HistoryEntry entry)
     private static readonly System.Globalization.CultureInfo Tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
 
     public HistoryEntry Entry { get; } = entry;
-    public string FileName => Path.GetFileName(Entry.SourcePath);
-    public string SourcePath => Entry.SourcePath;
+    public string FileName => Path.GetFileName(Entry.SourcePath) + (Entry.Parts is { Count: > 1 } parts ? $" + {parts.Count - 1} dosya" : "");
+    public string SourcePath => Entry.Parts is { Count: > 1 } parts ? string.Join(Environment.NewLine, parts) : Entry.SourcePath;
     public string PresetName => Entry.PresetName;
     public string Command => string.IsNullOrEmpty(Entry.Command) ? "Bu dosya için FFmpeg çalıştırılmadı." : Entry.Command;
     public string LogText => Entry.Log;
@@ -216,9 +216,9 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
 {
     private readonly AppServices _services;
     private readonly INavigator _nav;
-    private readonly Func<IEnumerable<string>, Task> _requeue;
+    private readonly Func<HistoryEntry, Task> _requeue;
 
-    public HistoryViewModel(AppServices services, INavigator nav, Func<IEnumerable<string>, Task> requeue)
+    public HistoryViewModel(AppServices services, INavigator nav, Func<HistoryEntry, Task> requeue)
     {
         _services = services;
         _nav = nav;
@@ -296,12 +296,12 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
     private async Task Requeue()
     {
         if (Selected is not { } item) return;
-        if (!File.Exists(item.SourcePath))
+        if (!File.Exists(item.Entry.SourcePath))
         {
             _nav.ShowBanner("Kaynak dosya artık yerinde değil.", BannerKind.Warning);
             return;
         }
-        await _requeue([item.SourcePath]);
+        await _requeue(item.Entry);
     }
 
     [RelayCommand]

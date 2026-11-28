@@ -135,6 +135,7 @@ public sealed partial class ExportViewModel : ObservableObject
                 Preset = j.Job.Preset,
                 Settings = s,
                 Media = j.Job.Media,
+                OtherParts = j.Job.IsMerged ? j.Job.Parts.Skip(1).ToList() : [],
                 Counter = counter++
             }, O, reserved: reserved);
             Preview.Add(new PathPreview(j.SourcePath, output ?? "(atlanacak: aynı adlı dosya var)"));

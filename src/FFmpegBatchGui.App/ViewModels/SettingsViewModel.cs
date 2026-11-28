@@ -183,6 +183,15 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     private static string DescribeTracks(MediaInfo m)
     {
         var lines = new List<string>();
+        if (m.IsMerged)
+        {
+            lines.Add(m.Merge == MergeMode.Demuxer
+                ? $"Birleştirme: {m.Parts.Count} dosya, aynı biçimde. Video ve ses “Kopyala” seçilirse yeniden kodlanmadan eklenir."
+                : $"Birleştirme: {m.Parts.Count} dosya, biçimleri farklı ({m.MergeDifference}). İlk dosyanın boyutuna getirilip yeniden kodlanır.");
+            const int shown = 6;
+            lines.AddRange(m.Parts.Take(shown).Select((p, i) => $"  {i + 1}. {System.IO.Path.GetFileName(p.Path)} ({Format.Duration(p.Duration)})"));
+            if (m.Parts.Count > shown) lines.Add($"  … ve {m.Parts.Count - shown} dosya daha");
+        }
         if (m.Audio.Count > 0)
             lines.Add("Ses: " + string.Join(", ", m.Audio.Select(a =>
                 $"{TrackSelector.DisplayName(a.Language)} ({CodecNames.Pretty(a.Codec)} {ChannelName(a.Channels)})")));

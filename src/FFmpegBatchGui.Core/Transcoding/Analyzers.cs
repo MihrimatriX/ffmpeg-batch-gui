@@ -56,14 +56,26 @@ public static partial class Analyzers
         return votes with { Width = votes.Width & ~1, Height = votes.Height & ~1 };
     }
 
-    public static async Task<LoudnormMeasurement?> MeasureLoudnessAsync(string ffmpeg, MediaInfo media, EncodeSettings s, CancellationToken ct)
+    /// <summary>
+    /// Ölçüm geçişlerinin girişi. Aynı biçimli dosyalar birleştiriliyorsa ölçüm de birleşmiş bütün üzerinde,
+    /// liste dosyasından yapılır; yoksa yalnızca ilk parça ölçülmüş olurdu.
+    /// </summary>
+    private static IEnumerable<string> Input(MediaInfo media, string? concatList, double? seek)
+    {
+        var args = new List<string>();
+        if (concatList is not null) args.AddRange(["-f", "concat", "-safe", "0"]);
+        if (seek is > 0) args.AddRange(["-ss", Fmt(seek.Value)]);
+        args.AddRange(["-i", concatList ?? media.Path]);
+        return args;
+    }
+
+    public static async Task<LoudnormMeasurement?> MeasureLoudnessAsync(string ffmpeg, MediaInfo media, EncodeSettings s, CancellationToken ct, string? concatList = null)
     {
         // Çıktıya girecek ilk parça ölçülür: dile göre seçimde bu, dosyadaki ilk parça olmayabilir.
         var track = TrackSelector.Audio(s, media).FirstOrDefault();
         if (track is null) return null;
         var args = new List<string> { "-hide_banner", "-nostats" };
-        if (s.TrimStart is > 0) args.AddRange(["-ss", Fmt(s.TrimStart.Value)]);
-        args.AddRange(["-i", media.Path]);
+        args.AddRange(Input(media, concatList, s.TrimStart));
         if (s.TrimEnd is > 0) args.AddRange(["-t", Fmt(s.TrimEnd.Value - (s.TrimStart ?? 0))]);
         args.AddRange(["-map", $"0:{track.Index}", "-vn", "-sn",
             "-af", $"loudnorm=I={Fmt(s.Audio.TargetLufs)}:TP={Fmt(s.Audio.TruePeak)}:LRA=11:print_format=json",
@@ -72,7 +84,7 @@ public static partial class Analyzers
         return ParseLoudnorm(stderr);
     }
 
-    public static async Task<CropRect?> DetectCropAsync(string ffmpeg, MediaInfo media, CancellationToken ct)
+    public static async Task<CropRect?> DetectCropAsync(string ffmpeg, MediaInfo media, CancellationToken ct, string? concatList = null)
     {
         var v = media.PrimaryVideo;
         if (v is null || media.Duration.TotalSeconds < 1) return null;
@@ -81,12 +93,13 @@ public static partial class Analyzers
         for (var i = 1; i <= 5; i++)
         {
             var at = media.Duration.TotalSeconds * i / 6;
-            string[] args = ["-hide_banner", "-nostats", "-ss", Fmt(at), "-i", media.Path, "-t", "2",
+            string[] args = ["-hide_banner", "-nostats", .. Input(media, concatList, at), "-t", "2",
                              "-vf", "cropdetect=limit=24:round=2:reset=0", "-an", "-sn", "-f", "null", "-"];
             var (_, _, stderr) = await ProcessRunner.CaptureAsync(ffmpeg, args, ct, TimeSpan.FromMinutes(2)).ConfigureAwait(false);
             all.Append(stderr);
         }
-        return ParseCropDetect(all.ToString(), v.Width, v.Height);
+        // cropdetect, döndürme uygulandıktan sonraki (görünen) boyutu görür.
+        return ParseCropDetect(all.ToString(), v.DisplayWidth, v.DisplayHeight);
     }
 
     internal static string Fmt(double d) => d.ToString("0.###", CultureInfo.InvariantCulture);

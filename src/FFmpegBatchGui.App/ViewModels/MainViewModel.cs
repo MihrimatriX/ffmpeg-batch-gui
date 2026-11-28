@@ -26,7 +26,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         Queue = new QueueViewModel(services, this);
         Export = new ExportViewModel(services, this, () => Queue.Jobs.ToList());
         Presets = new PresetsViewModel(services, this, Queue.ReloadPresets);
-        History = new HistoryViewModel(services, this, paths => Queue.AddPathsAsync(paths));
+        History = new HistoryViewModel(services, this, entry => Queue.RequeueAsync(entry));
         AppSettings = new AppSettingsViewModel(services, this, Queue.NotifyFFmpegChanged);
 
         NavItems =

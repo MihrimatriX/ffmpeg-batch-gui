@@ -11,6 +11,7 @@ using FFmpegBatchGui.App.Services;
 using FFmpegBatchGui.Core.Models;
 using FFmpegBatchGui.Core.Probing;
 using FFmpegBatchGui.Core.Queue;
+using FFmpegBatchGui.Core.Transcoding;
 using Microsoft.Win32;
 
 namespace FFmpegBatchGui.App.ViewModels;
@@ -90,6 +91,10 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     public string SearchPlaceholder => "Kuyrukta ara";
     public bool HasSelection => SelectedJob is not null;
     public string SelectionText => _selection.Count > 1 ? $"{_selection.Count} dosya seçili" : "Seçili dosya";
+    /// <summary>Birden çok satır seçiliyken yan panelde "birleştir" düğmesi görünür.</summary>
+    public bool CanMerge => _selection.Count > 1;
+    public string MergeLabel => $"{_selection.Count} dosyayı tek dosyada birleştir";
+    public bool IsMergedSelected => SelectedJob?.Job.IsMerged == true;
 
     public event Action<BatchSummary>? QueueCompleted;
     /// <summary>Satırlar taşındıktan sonra görünümün çoklu seçimi geri kurması için.</summary>
@@ -102,13 +107,21 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     {
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SelectedPreset));
+        OnPropertyChanged(nameof(IsMergedSelected));
         BuildQualityLevels();
     }
 
     public void SetSelection(IEnumerable<JobViewModel> selection)
     {
         _selection = selection.ToList();
+        NotifySelection();
+    }
+
+    private void NotifySelection()
+    {
         OnPropertyChanged(nameof(SelectionText));
+        OnPropertyChanged(nameof(CanMerge));
+        OnPropertyChanged(nameof(MergeLabel));
     }
 
     private IEnumerable<JobViewModel> Targets => _selection.Count > 0 ? _selection : SelectedJob is null ? [] : [SelectedJob];
@@ -267,7 +280,14 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         await _probeGate.WaitAsync();
         try
         {
-            var media = await Task.Run(() => _services.Probe.ProbeAsync(vm.SourcePath, CancellationToken.None));
+            var media = await Task.Run(async () =>
+            {
+                if (!vm.Job.IsMerged) return await _services.Probe.ProbeAsync(vm.SourcePath, CancellationToken.None);
+                // Birleştirilmiş iş (geri yüklenen kuyruk, geçmişten yeniden ekleme): her parça okunur, plan yeniden kurulur.
+                var parts = new List<MediaInfo>();
+                foreach (var part in vm.Job.Parts) parts.Add(await _services.Probe.ProbeAsync(part, CancellationToken.None));
+                return MergePlan.Combine(parts);
+            });
             vm.Job.Media = media;
             vm.Job.Status = JobStatus.Ready;
             vm.Job.ThumbnailPath = await Task.Run(() => _services.Probe.CreateThumbnailAsync(media, _services.Store.ThumbnailCache, CancellationToken.None));
@@ -285,6 +305,137 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             UpdateCounts();
         }
     }
+
+    // ------------------------------------------------------------ birleştirme
+
+    /// <summary>
+    /// Seçili satırları, listedeki sıralarıyla tek bir işte birleştirir. Ayarlar ilk satırdan alınır.
+    /// Zaten birleştirilmiş bir satır seçildiyse parçaları yeni işe katılır.
+    /// </summary>
+    [RelayCommand]
+    private void MergeSelected()
+    {
+        var rows = Targets.Where(Jobs.Contains).OrderBy(j => Jobs.IndexOf(j)).ToList();
+        if (rows.Count < 2)
+        {
+            _nav.ShowBanner("Birleştirmek için en az iki dosya seçin (Ctrl ya da Shift ile tıklayarak).", BannerKind.Info);
+            return;
+        }
+        if (rows.Any(r => r.Job.IsActive))
+        {
+            _nav.ShowBanner("Sırada bekleyen ya da dönüştürülen dosyalar birleştirilemez. Önce durdurun.", BannerKind.Info);
+            return;
+        }
+        if (rows.Any(r => r.Job.Media is null))
+        {
+            _nav.ShowBanner("Seçili dosyalardan bazıları okunamadı ya da hâlâ analiz ediliyor; onlar olmadan yeniden deneyin.", BannerKind.Info);
+            return;
+        }
+
+        var parts = rows.SelectMany(r => r.Job.Media!.IsMerged ? r.Job.Media.Parts : [r.Job.Media]).ToList();
+        MediaInfo merged;
+        try { merged = MergePlan.Combine(parts); }
+        catch (InvalidOperationException ex)
+        {
+            _nav.ShowBanner(ex.Message, BannerKind.Warning);
+            return;
+        }
+
+        var first = rows[0].Job;
+        var job = new ConversionJob(parts.Select(p => p.Path).ToList(), first.Preset)
+        {
+            Settings = first.Settings.Clone(),
+            IsCustomized = first.IsCustomized,
+            Media = merged,
+            ThumbnailPath = first.ThumbnailPath,
+            Status = JobStatus.Ready
+        };
+        var index = Jobs.IndexOf(rows[0]);
+        foreach (var r in rows) Jobs.Remove(r);
+        var vm = new JobViewModel(job, _services);
+        Jobs.Insert(Math.Clamp(index, 0, Jobs.Count), vm);
+        Select([vm]);
+
+        _nav.ShowBanner(merged.Merge == MergeMode.Demuxer
+            ? $"{parts.Count} dosya tek işte birleştirildi. Aynı biçimdeler: “Yalnızca kapsayıcı değiştir” ön ayarıyla yeniden kodlamadan eklenebilirler."
+            : $"{parts.Count} dosya tek işte birleştirildi. Biçimleri farklı ({merged.MergeDifference}); ilk dosyanın boyutuna getirilip yeniden kodlanacaklar.",
+            BannerKind.Success);
+    }
+
+    /// <summary>Birleştirilmiş işi yeniden ayrı satırlara böler; her satır işin o andaki ayarlarını alır.</summary>
+    [RelayCommand]
+    private void SplitSelected()
+    {
+        var rows = Targets.Where(j => Jobs.Contains(j) && j.Job.IsMerged).ToList();
+        if (rows.Count == 0)
+        {
+            _nav.ShowBanner("Seçili satır birleştirilmiş bir iş değil.", BannerKind.Info);
+            return;
+        }
+        if (rows.Any(r => r.Job.IsActive))
+        {
+            _nav.ShowBanner("Sırada bekleyen ya da dönüştürülen iş ayrılamaz. Önce durdurun.", BannerKind.Info);
+            return;
+        }
+
+        var added = new List<JobViewModel>();
+        foreach (var row in rows)
+        {
+            var index = Jobs.IndexOf(row);
+            Jobs.Remove(row);
+            for (var i = 0; i < row.Job.Parts.Count; i++)
+            {
+                var job = new ConversionJob(row.Job.Parts[i], row.Job.Preset) { Settings = row.Job.Settings.Clone(), IsCustomized = row.Job.IsCustomized };
+                var vm = new JobViewModel(job, _services);
+                Jobs.Insert(Math.Clamp(index + i, 0, Jobs.Count), vm);
+                added.Add(vm);
+                // Parçanın analizi eldeyse yeniden okumaya gerek yok; yalnızca küçük resmi üretilir.
+                if (row.Job.Media?.Parts.ElementAtOrDefault(i) is { } known)
+                {
+                    job.Media = known;
+                    job.Status = JobStatus.Ready;
+                    if (i == 0) job.ThumbnailPath = row.Job.ThumbnailPath;
+                    else _ = CreateThumbnailAsync(vm, known);
+                }
+                else if (!FFmpegMissing) _ = AnalyzeAsync(vm);
+            }
+        }
+        Select(added);
+    }
+
+    private async Task CreateThumbnailAsync(JobViewModel vm, MediaInfo media)
+    {
+        try { vm.Job.ThumbnailPath = await Task.Run(() => _services.Probe.CreateThumbnailAsync(media, _services.Store.ThumbnailCache, CancellationToken.None)); }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { /* küçük resim süs; yokluğu işi engellemez */ }
+    }
+
+    /// <summary>Seçimi verilen satırlara taşır ve görünümün (çoklu seçim dahil) buna uymasını ister.</summary>
+    private void Select(IReadOnlyList<JobViewModel> rows)
+    {
+        _selection = rows.ToList();
+        SelectedJob = rows.Count > 0 ? rows[0] : Jobs.FirstOrDefault();
+        ReselectRequested?.Invoke(rows);
+        NotifySelection();
+        OnPropertyChanged(nameof(IsMergedSelected));
+    }
+
+    /// <summary>Birden çok dosyayı baştan birleştirilmiş tek bir iş olarak ekler (geçmişten yeniden ekleme).</summary>
+    public async Task<JobViewModel?> AddMergedAsync(IReadOnlyList<string> parts, Preset? preset = null)
+    {
+        if (parts.FirstOrDefault(p => !File.Exists(p)) is { } missing)
+        {
+            _nav.ShowBanner("Birleştirilecek dosya artık yerinde değil: " + Path.GetFileName(missing), BannerKind.Warning);
+            return null;
+        }
+        var vm = Add(new ConversionJob(parts, preset ?? _services.Presets.Default(_services.Settings.DefaultPresetId)));
+        SelectedJob ??= vm;
+        if (!FFmpegMissing) await AnalyzeAsync(vm);
+        return vm;
+    }
+
+    /// <summary>Geçmişteki bir işi yeniden kuyruğa ekler; birleştirilmiş iş bütün parçalarıyla geri gelir.</summary>
+    public Task RequeueAsync(HistoryEntry entry) =>
+        entry.Parts is { Count: > 1 } parts ? AddMergedAsync(parts) : AddPathsAsync([entry.SourcePath]);
 
     // ------------------------------------------------------------ hızlı ayarlar
 
@@ -559,7 +710,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         _selection = selected;
         SelectedJob = primary is not null && Jobs.Contains(primary) ? primary : selected[0];
         ReselectRequested?.Invoke(selected);
-        OnPropertyChanged(nameof(SelectionText));
+        NotifySelection();
     }
 
     private void MoveTo(JobViewModel job, int index)
@@ -634,13 +785,15 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
 
     // ------------------------------------------------------------ kalıcılık
 
-    private sealed record SavedJob(string SourcePath, string? SourceRoot, string PresetId, EncodeSettings Settings, bool IsCustomized);
+    /// <param name="Parts">Birleştirilmiş işte bütün parçalar; tek dosyada null (eski kayıtlarda da yoktur).</param>
+    private sealed record SavedJob(string SourcePath, string? SourceRoot, string PresetId, EncodeSettings Settings, bool IsCustomized, List<string>? Parts = null);
 
     public void SaveQueue()
     {
         // Bitenler Geçmiş'te durur; yarım kalan, bekleyen ve sorunlu olanlar bir sonraki açılışta geri gelir.
         var items = Jobs.Where(j => j.Job.Status is not (JobStatus.Completed or JobStatus.Skipped))
-                        .Select(j => new SavedJob(j.SourcePath, j.Job.SourceRoot, j.Job.Preset.Id, j.Job.Settings, j.Job.IsCustomized))
+                        .Select(j => new SavedJob(j.SourcePath, j.Job.SourceRoot, j.Job.Preset.Id, j.Job.Settings, j.Job.IsCustomized,
+                            j.Job.IsMerged ? j.Job.Parts.ToList() : null))
                         .ToList();
         _services.Store.Save("queue.json", items);
     }
@@ -671,7 +824,9 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             foreach (var i in items.Where(i => i.SourcePath is not null && File.Exists(i.SourcePath)))
             {
                 var preset = _services.Presets.Find(i.PresetId) ?? _services.Presets.Default(null);
-                var job = new ConversionJob(i.SourcePath, preset, i.SourceRoot) { Settings = i.Settings ?? preset.Settings.Clone(), IsCustomized = i.IsCustomized };
+                var job = i.Parts is { Count: > 1 } parts ? new ConversionJob(parts, preset) : new ConversionJob(i.SourcePath, preset, i.SourceRoot);
+                job.Settings = i.Settings ?? preset.Settings.Clone();
+                job.IsCustomized = i.IsCustomized;
                 restored.Add(Add(job));
             }
         }

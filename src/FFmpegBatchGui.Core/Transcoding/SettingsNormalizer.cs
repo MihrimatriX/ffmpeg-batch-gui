@@ -16,6 +16,8 @@ public static class SettingsNormalizer
         var s = input.Clone();
         var w = new List<string>();
 
+        NormalizeMerge(s, media, w);
+
         // Yalnızca ses kapsayıcıları
         if (EncodeSettings.IsAudioOnly(s.Container))
         {
@@ -274,6 +276,58 @@ public static class SettingsNormalizer
         var seconds = TargetSizeCalculator.EffectiveDuration(s, media!).TotalSeconds;
         if (seconds > 30)
             w.Add($"GIF {seconds:0} saniye sürecek ve çok büyük olacak; “Genel → Başlangıç/Bitiş” ile kısa bir bölüm seçin.");
+    }
+
+    /// <summary>
+    /// Birden çok dosya tek çıktıda birleştirilirken geçerli olmayan seçenekler. En başta çalışır ki "kopyala"
+    /// yerine konan codec, ardından gelen kapsayıcı kurallarından (WebM → VP9 gibi) geçsin.
+    /// </summary>
+    private static void NormalizeMerge(EncodeSettings s, MediaInfo? media, List<string> w)
+    {
+        if (media is not { IsMerged: true }) return;
+
+        // Altyazı yakma tek dosyanın zamanlarına bakar; birleşmiş görüntüde ikinci parçadan itibaren kayar.
+        if (s.Subtitles.Mode == SubtitleMode.BurnIn)
+        {
+            w.Add("Birleştirilen dosyalarda altyazı videoya yakılamaz; altyazılar çıkarıldı.");
+            s.Subtitles.Mode = SubtitleMode.Drop;
+        }
+        s.Subtitles.IncludeSidecar = false;
+
+        if (media.Merge != MergeMode.Filter) return;
+
+        // Buradan sonrası farklı biçimli parçalar: hepsi ortak boyuta getirilip yeniden kodlanır.
+        var why = media.MergeDifference is { } reason ? $" ({reason})" : "";
+        if (s.Video.Codec == VideoCodec.Copy && media.HasVideo)
+        {
+            w.Add($"Dosyalar aynı biçimde değil{why}; kopyalanarak birleştirilemez. Video H.264 olarak yeniden kodlanacak.");
+            s.Video.Codec = VideoCodec.H264;
+        }
+        if (s.Audio.Codec == AudioCodec.Copy)
+        {
+            var fallback = s.Container switch
+            {
+                Container.Mp3 => AudioCodec.Mp3,
+                Container.Flac => AudioCodec.Flac,
+                Container.Opus or Container.WebM => AudioCodec.Opus,
+                Container.Wav => AudioCodec.Pcm,
+                _ => AudioCodec.Aac
+            };
+            if (!media.HasVideo || s.Video.Codec == VideoCodec.None)
+                w.Add($"Dosyalar aynı biçimde değil{why}; ses kopyalanarak birleştirilemez, {fallback.ToString().ToUpperInvariant()} olarak kodlanacak.");
+            s.Audio.Codec = fallback;
+        }
+        if (s.Picture.AutoCrop)
+        {
+            w.Add("Farklı boyutlu dosyalar birleştirilirken siyah bantlar otomatik kırpılamaz; otomatik kırpma kapatıldı.");
+            s.Picture.AutoCrop = false;
+        }
+        // Çıktıda tek ses parçası olur ve gömülü altyazılar filtreden geçemez.
+        if (s.Subtitles.Mode == SubtitleMode.Keep) s.Subtitles.Mode = SubtitleMode.Drop;
+        if (s.Audio.Tracks == AudioTrackSelection.All) s.Audio.Tracks = AudioTrackSelection.FirstOnly;
+        // Ses ölçümü tek bir girişten yapılır; burada giriş birden çoktur. Tek geçişli eşitleme kullanılır.
+        s.Audio.TwoPassNormalize = false;
+        s.Video.HardwareDecode = false;
     }
 
     private static void NormalizeTracks(EncodeSettings s, MediaInfo? media, List<string> w)

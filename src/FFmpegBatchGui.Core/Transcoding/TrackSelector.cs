@@ -113,6 +113,19 @@ public static class TrackSelector
         }
     }
 
+    /// <summary>
+    /// Bir dosyadan tek ses parçası gerektiğinde (farklı biçimli dosyalar birleştirilirken her parçadan biri)
+    /// hangisi alınır? Dile göre seçimde istenen dildeki, yoksa ilk parça. Dosyada ses yoksa null.
+    /// </summary>
+    public static AudioStreamInfo? PrimaryAudio(EncodeSettings s, MediaInfo m)
+    {
+        if (m.Audio.Count == 0) return null;
+        if (s.Audio.Tracks == AudioTrackSelection.ByLanguage
+            && InLanguageOrder(m.Audio, ParseLanguages(s.Audio.Languages), a => a.Language).FirstOrDefault() is { } wanted)
+            return wanted;
+        return m.Audio[0];
+    }
+
     /// <summary>İstenen dillerden hiçbiri kaynakta yok mu? (Uyarı metni için.)</summary>
     public static bool AudioLanguageMissing(EncodeSettings s, MediaInfo m)
     {

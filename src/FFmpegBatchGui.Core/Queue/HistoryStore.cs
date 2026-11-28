@@ -8,6 +8,8 @@ public sealed class HistoryEntry
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string SourcePath { get; set; } = "";
+    /// <summary>Birleştirilmiş işte bütün parçalar (ilki <see cref="SourcePath"/>); tek dosyada null.</summary>
+    public List<string>? Parts { get; set; }
     public string? OutputPath { get; set; }
     public string PresetId { get; set; } = "";
     public string PresetName { get; set; } = "";
@@ -28,6 +30,7 @@ public sealed class HistoryEntry
         return new HistoryEntry
         {
             SourcePath = job.SourcePath,
+            Parts = job.IsMerged ? job.Parts.ToList() : null,
             OutputPath = job.OutputPath,
             PresetId = job.Preset.Id,
             PresetName = job.IsCustomized ? job.Preset.Name + " · özel" : job.Preset.Name,

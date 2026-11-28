@@ -423,4 +423,104 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
         });
         AssertNoErrors("Ayarlar");
     }
+
+    [Fact]
+    public void Merging_rows_makes_one_job_and_splitting_brings_them_back()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("birlestir");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            var window = Show(main);
+            try
+            {
+                var list = FindAll<ListBox>(Find<QueueView>(window)!).Single(l => l.ContextMenu is not null);
+                void Pick(params JobViewModel[] picked)
+                {
+                    list.SelectedItems.Clear();
+                    foreach (var row in picked) list.SelectedItems.Add(row);
+                    WpfHost.Pump();
+                }
+
+                // Tek satır seçiliyken düğme görünmez; komut neden çalışmadığını söyler
+                Pick(rows[0]);
+                Assert.False(main.Queue.CanMerge);
+                main.Queue.MergeSelectedCommand.Execute(null);
+                Assert.Contains("en az iki dosya", main.BannerText);
+
+                // Dönüştürülmekte olan satır birleştirilemez
+                Pick(rows[0], rows[1]);
+                Assert.True(main.Queue.CanMerge);
+                Assert.Equal("2 dosyayı tek dosyada birleştir", main.Queue.MergeLabel);
+                main.Queue.MergeSelectedCommand.Execute(null);
+                Assert.Equal(5, main.Queue.Jobs.Count);
+                Assert.Contains("Önce durdurun", main.BannerText);
+
+                // Okunamayan dosya da birleştirilemez
+                Pick(rows[0], rows[4]);
+                main.Queue.MergeSelectedCommand.Execute(null);
+                Assert.Equal(5, main.Queue.Jobs.Count);
+
+                // "hazir" ile "bitti": seçim sırası ters olsa da listedeki sırayla eklenirler, ayarlar ilk satırdan gelir
+                rows[0].Job.Settings.Picture.MaxHeight = 720;
+                Pick(rows[3], rows[0]);
+                main.Queue.MergeSelectedCommand.Execute(null);
+                Assert.Contains("tek işte birleştirildi", main.BannerText);
+                WpfHost.Pump();
+
+                Assert.Equal(4, main.Queue.Jobs.Count);
+                var merged = main.Queue.Jobs[0];
+                Assert.Equal("hazir.mp4 + 1 dosya", merged.FileName);
+                Assert.True(merged.IsMerged);
+                Assert.Equal(JobStatus.Ready, merged.Job.Status);
+                Assert.Equal(720, merged.Job.Settings.Picture.MaxHeight);
+                Assert.Equal(2670, merged.Job.Media!.Duration.TotalSeconds, 1);
+                Assert.Contains("2 parça", merged.DurationText);
+                Assert.Contains("1. hazir.mp4", merged.PartsText);
+                Assert.Contains("2. bitti.mp4", merged.PartsText);
+                Assert.Contains("aynı biçimde", merged.MergeNote);
+                var command = merged.CommandText.Replace("\n  ", " ");
+                Assert.Contains("-f concat -safe 0", command);
+                Assert.Contains("hazir_birlesik.mp4", command);
+
+                // Seçim yeni satıra geçer; yan panel parça listesini gösterir
+                Assert.Same(merged, main.Queue.SelectedJob);
+                Assert.True(main.Queue.IsMergedSelected);
+                Assert.False(main.Queue.CanMerge);
+                Assert.Equal([merged], list.SelectedItems.Cast<JobViewModel>());
+
+                // Tüm ayarlar ekranı parçaları ve birleştirme biçimini yazar
+                main.Queue.OpenSettingsCommand.Execute(null);
+                WpfHost.Pump();
+                var page = Assert.IsType<SettingsViewModel>(Find<SettingsView>(window)!.DataContext);
+                Assert.Contains("Birleştirme: 2 dosya, aynı biçimde", page.TracksText);
+                Assert.Contains("2. bitti.mp4", page.TracksText);
+                main.GoBack();
+                WpfHost.Pump();
+
+                // Dışa aktarma önizlemesi birleşik adı gösterir
+                main.SelectedNav = main.NavItems.First(n => n.Key == "export");
+                WpfHost.Pump();
+                Assert.Contains("hazir_birlesik", main.Export.Preview[0].Output);
+                main.SelectedNav = main.NavItems.First(n => n.Key == "queue");
+                WpfHost.Pump();
+
+                // Ayır: dosyalar eski yerlerine, işin ayarlarıyla ayrı satırlar olarak döner
+                main.Queue.SplitSelectedCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Equal(["hazir.mp4", "bitti.mp4", "suruyor.mp4", "sorunlu.mp4", "okunamadi.mkv"], main.Queue.Jobs.Select(j => j.FileName));
+                Assert.All(main.Queue.Jobs.Take(2), j => Assert.Equal(JobStatus.Ready, j.Job.Status));
+                Assert.All(main.Queue.Jobs.Take(2), j => Assert.Equal(720, j.Job.Settings.Picture.MaxHeight));
+                Assert.False(main.Queue.IsMergedSelected);
+                Assert.Equal(2, list.SelectedItems.Count);
+
+                // Birleştirilmemiş satırda "Ayır" bir şey bozmaz
+                main.Queue.SplitSelectedCommand.Execute(null);
+                Assert.Equal(5, main.Queue.Jobs.Count);
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Birleştirme");
+    }
 }

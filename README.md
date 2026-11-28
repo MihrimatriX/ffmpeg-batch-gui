@@ -17,6 +17,7 @@ FFmpeg tabanlı, Windows için toplu video / ses dönüştürücü. Sade bir kuy
 | Kalite | Sabit kalite (CRF/CQ), ortalama bit hızı, **hedef boyut** (iki geçiş), 10-bit, HDR koruma, HDR → SDR ton eşleme |
 | Görüntü | Ölçekleme, kare hızı sınırı, **otomatik siyah bant kırpma** (5 noktadan cropdetect), **orana göre kırpma** (9:16, 1:1, 4:5…), elle kırpma, döndürme, ayna / baş aşağı çevirme, deinterlace, gürültü azaltma. Telefonun yan sakladığı dikey videolar göründüğü boyutla hesaplanır |
 | Düzenleme | **Hız** (0,25×–4×, ses perdesi korunur), açılış / kapanış **karartması** (görüntü ve ses birlikte), **filigran** (PNG logo: konum, boyut, görünürlük; 10-bit videoyu bozmaz) |
+| Birleştirme | Seçili dosyalar **tek çıktıda uç uca eklenir** (Ctrl+M). Aynı biçimdeyseler (kameranın böldüğü kayıtlar) **yeniden kodlamadan**, saniyeler içinde; farklıysalar ilk dosyanın boyutuna ve kare hızına getirilip (oran korunur, boşluk siyah bantla dolar) yeniden kodlanarak. Sessiz parçaya sessizlik eklenir; kesim, hız, karartma ve filigran birleşmiş görüntüye uygulanır. “Ayır” ile geri alınır |
 | GIF | Dosya türünü GIF yapmak yeter: palet videonun kendisinden üretilir (`palettegen` + `paletteuse`), üç kalite seviyesi, döngü seçimi; çok büyük olacak ayarlar önceden uyarılır |
 | Ses | AAC, Opus, MP3, **AC-3, E-AC-3, Vorbis**, FLAC, **ALAC**, PCM, kopya; **dile göre parça seçimi** (`tr, en` yazılır; ilk dil varsayılan parça olur), kanal indirme, ses düzeyi (dB), **iki geçişli loudnorm** (EBU R128). Kapsayıcıya yazılamayan codec (MOV'da Opus, MP4'e kopyalanan TrueHD…) iş başlamadan düzeltilir |
 | Altyazı | Koru (kapsayıcıya uygun codec'e çevrilir; PGS MP4'e yazılmaz), kaldır, videoya yak, yanındaki .srt/.ass'ı ekle; **dile göre seçim** (korurken de yakarken de) |
@@ -59,7 +60,8 @@ src/
     Probing/                    # FFprobeParser (saf), MediaProbe (ffprobe, küçük resim, doğrulama)
     Transcoding/                # ArgumentBuilder, SettingsNormalizer, EncoderCatalog, ProgressParser,
                                 # TargetSizeCalculator, Analyzers (loudnorm, cropdetect), ArgSplitter,
-                                # TrackSelector (dile göre parça), PictureGeometry (kırpma/ölçek sonrası boyut)
+                                # TrackSelector (dile göre parça), PictureGeometry (kırpma/ölçek sonrası boyut),
+                                # MergePlan (birleştirme: liste dosyası ya da concat filtresi)
     Output/                     # OutputPathResolver (klasör modları, şablon, çakışma)
     Queue/                      # BatchEngine, ConcurrencyGate (öncelikli), ErrorExplainer, HistoryStore,
                                 # ReportWriter, WatchFolderService
@@ -72,7 +74,7 @@ src/
     Views/                      # XAML ekranları
     Infrastructure/             # WindowHelper (Mica, Snap Layouts), dönüştürücüler
 tests/
-  FFmpegBatchGui.Core.Tests/    # 178 test: birim + gerçek FFmpeg ile uçtan uca (kuyruk motoru dahil)
+  FFmpegBatchGui.Core.Tests/    # 205 test: birim + gerçek FFmpeg ile uçtan uca (kuyruk motoru dahil)
   FFmpegBatchGui.App.Tests/     # Arayüz duman testleri: pencere açılır, her sayfa gezilir (yalnızca Windows)
 tools/get-ffmpeg.ps1
 ```
@@ -87,7 +89,7 @@ tools/get-ffmpeg.ps1
 dotnet test
 ```
 
-**Çekirdek (178 test, her platformda).** `IntegrationTests`, PATH'te FFmpeg varsa gerçek dosyalar üretip 9 ön ayarla kuyruğu çalıştırır (iki geçişli loudnorm, altyazı yakma, yanındaki .srt'yi MKV'ye ekleme, klasör yapısını koruma + Türkçe karakter çevirisi, CSV rapor, VP9 iki geçişli hedef boyut, otomatik kırpma, iptal). `QueueEngineTests` kuyruk motorunu yine gerçek FFmpeg ile sınar: çalışırken ekleme, sıra değiştirme, tek işi durdurma, duraklatma, bekleyen işin ayarını değiştirme. `FeatureIntegrationTests` iki dilli bir kaynak üretip dile göre parça seçimini, kırpma + hız + karartma + filigranı, GIF'i ve ek codec'leri (DNxHR, AC-3, ALAC, Vorbis) çalıştırır ve çıktıyı ffprobe ile ölçer. FFmpeg yoksa bu testler atlanır. `FFmpegInstallerTests` indirmeyi sahte bir sunucuya karşı sınar: tutmayan sağlama toplamı, çalışmayan dosya, eksik arşiv ve iptal durumlarında çalışan kurulumun yerinde kaldığını doğrular.
+**Çekirdek (205 test, her platformda).** `IntegrationTests`, PATH'te FFmpeg varsa gerçek dosyalar üretip 9 ön ayarla kuyruğu çalıştırır (iki geçişli loudnorm, altyazı yakma, yanındaki .srt'yi MKV'ye ekleme, klasör yapısını koruma + Türkçe karakter çevirisi, CSV rapor, VP9 iki geçişli hedef boyut, otomatik kırpma, iptal). `QueueEngineTests` kuyruk motorunu yine gerçek FFmpeg ile sınar: çalışırken ekleme, sıra değiştirme, tek işi durdurma, duraklatma, bekleyen işin ayarını değiştirme. `FeatureIntegrationTests` iki dilli bir kaynak üretip dile göre parça seçimini, kırpma + hız + karartma + filigranı, GIF'i ve ek codec'leri (DNxHR, AC-3, ALAC, Vorbis) çalıştırır ve çıktıyı ffprobe ile ölçer. FFmpeg yoksa bu testler atlanır. `MergeIntegrationTests` aynı biçimli iki kaydı kopyalayarak, yatay MP4 + dikey WebM + sessiz 720p'yi ortak tuvalde ve MP3 + FLAC'ı ses olarak birleştirip sonucu ölçer. `FFmpegInstallerTests` indirmeyi sahte bir sunucuya karşı sınar: tutmayan sağlama toplamı, çalışmayan dosya, eksik arşiv ve iptal durumlarında çalışan kurulumun yerinde kaldığını doğrular.
 
 **Arayüz (yalnızca Windows).** `FFmpegBatchGui.App.Tests` ana pencereyi ekran dışında gerçekten açar, her sayfayı örnek veriyle gezer ve tek bir bağlama hatasında ya da istisnada düşer. XAML'deki eksik kaynak ya da adı değişmiş komut derlemede yakalanmadığı için vardır. Linux/macOS'ta proje derlenir, `dotnet test` onu atlar.
 
@@ -98,7 +100,7 @@ dotnet test
 - [x] Ses ve altyazı parçalarını dile göre seçme; orana göre ve elle kırpma, çevirme, hız, karartma, ses düzeyi, filigran
 - [x] GIF ve ek codec'ler (AC-3, E-AC-3, ALAC, Vorbis, DNxHR)
 - [x] Uygulama içinden FFmpeg indirme (sağlama toplamı denetimiyle)
-- [ ] Dosyaları birleştirme (concat)
+- [x] Dosyaları birleştirme (aynı biçimde kopyalayarak, farklı biçimde ortak tuvale getirerek)
 - [ ] VMAF hedefli kalite (ab-av1 benzeri örnek kodlamayla CRF arama)
 - [ ] Yan yana önizleme (kaynak / çıktı karesi, kaydırıcıyla), medya ayrıntıları paneli
 - [ ] Sürükleyerek sıralama, Windows bildirimleri (toast) ve sistem tepsisi
