@@ -53,6 +53,7 @@ public sealed partial class PresetsViewModel : ObservableObject
                 {
                     RateControl.ConstantQuality => $", kalite {s.Video.Quality}",
                     RateControl.AverageBitrate => $", {s.Video.BitrateKbps} kbps",
+                    RateControl.TargetQuality => $", hedef VMAF {s.Video.TargetVmaf:0}",
                     _ => $", en fazla {s.Video.TargetSizeMb} MB"
                 }) + Size(s),
                 VideoCodec.ProRes => $"ProRes {s.Video.ProResProfile}" + Size(s),

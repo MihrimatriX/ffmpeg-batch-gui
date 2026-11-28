@@ -7,7 +7,7 @@ namespace FFmpegBatchGui.Core.Models;
 public enum Container { Mp4, Mkv, WebM, Mov, Mp3, M4a, Flac, Opus, Wav, Gif }
 public enum VideoCodec { H264, Hevc, Av1, Vp9, ProRes, Ffv1, Copy, None, DnxHr, Gif }
 public enum EncoderBackend { Auto, Cpu, Nvenc, Qsv, Amf }
-public enum RateControl { ConstantQuality, AverageBitrate, TargetSize }
+public enum RateControl { ConstantQuality, AverageBitrate, TargetSize, TargetQuality }
 public enum SpeedPreset { Fast, Balanced, Slow }
 public enum DeinterlaceMode { Off, Auto, Always }
 public enum DenoiseLevel { Off, Light, Medium, Strong }
@@ -75,6 +75,11 @@ public sealed class VideoSettings
     public int Quality { get; set; } = 23;
     public int BitrateKbps { get; set; } = 6000;
     public double TargetSizeMb { get; set; } = 10;
+    /// <summary>
+    /// <see cref="RateControl.TargetQuality"/> için istenen VMAF puanı (0–100; 93 çoğu izleyici için kaynaktan ayırt edilemez).
+    /// Kuyruk, kısa örnekleri deneyerek bu puanı tutturan en küçük dosyayı veren <see cref="Quality"/> değerini kendisi bulur.
+    /// </summary>
+    public double TargetVmaf { get; set; } = 93;
     public SpeedPreset Speed { get; set; } = SpeedPreset.Balanced;
     public bool TenBit { get; set; }
     public string? Tune { get; set; }
@@ -92,6 +97,9 @@ public sealed class VideoSettings
     /// <summary>Hedef boyut / ortalama bit hızında iki geçiş (yalnızca CPU kodlayıcılar).</summary>
     public bool TwoPass { get; set; } = true;
     public bool HardwareDecode { get; set; } = true;
+
+    /// <summary>Kalite yerine bit hızı mı veriliyor? İki geçişli kodlama yalnızca bu durumda anlamlıdır.</summary>
+    [JsonIgnore] public bool UsesBitrate => RateControl is RateControl.AverageBitrate or RateControl.TargetSize;
 }
 
 public sealed class PictureSettings

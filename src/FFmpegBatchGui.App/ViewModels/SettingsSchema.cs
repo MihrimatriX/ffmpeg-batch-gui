@@ -133,8 +133,10 @@ public static class SettingsSchema
         new()
         {
             Section = "video", Label = "Kalite kontrolü", Kind = SettingKind.Segmented,
-            Help = "Sabit kalite çoğu durumda en iyi seçimdir; hedef boyut paylaşım sınırları içindir", Flag = "-crf / -cq / -b:v", Keywords = "rate control crf cq bitrate hedef boyut",
-            Options = Enum((RateControl.ConstantQuality, "Sabit kalite"), (RateControl.AverageBitrate, "Ortalama bit hızı"), (RateControl.TargetSize, "Hedef boyut")),
+            Help = "Sabit kalite çoğu durumda en iyi seçimdir; hedef kalite doğru değeri her video için ölçerek bulur; hedef boyut paylaşım sınırları içindir",
+            Flag = "-crf / -cq / -b:v", Keywords = "rate control crf cq bitrate hedef boyut hedef kalite vmaf",
+            Options = Enum((RateControl.ConstantQuality, "Sabit kalite"), (RateControl.TargetQuality, "Hedef kalite"),
+                           (RateControl.AverageBitrate, "Ortalama bit hızı"), (RateControl.TargetSize, "Hedef boyut")),
             Get = s => s.Video.RateControl, Set = (s, v) => s.Video.RateControl = (RateControl)v!,
             VisibleWhen = IsEncodingLossy
         },
@@ -145,6 +147,15 @@ public static class SettingsSchema
             Help = "Düşük sayı daha iyi görüntü ve daha büyük dosya demektir", Flag = "-crf / -cq", Keywords = "crf cq quality kalite",
             Get = s => (double)s.Video.Quality, Set = (s, v) => s.Video.Quality = (int)Math.Round((double)v!),
             VisibleWhen = s => IsEncodingLossy(s) && s.Video.RateControl == RateControl.ConstantQuality
+        },
+        new()
+        {
+            Section = "video", Label = "Hedef VMAF", Kind = SettingKind.Slider, Min = 80, Max = 99,
+            LowLabel = "Daha küçük dosya", HighLabel = "Kaynağa daha yakın",
+            Help = "Videodan kısa örnekler denenir ve bu puanı tutturan en küçük dosya ayarı bulunur. 93 çoğu izleyici için kaynaktan ayırt edilemez; 95 ve üstü arşiv içindir. Kodlamadan önce birkaç dakika ölçüm yapılır",
+            Flag = "libvmaf", Keywords = "vmaf hedef kalite target quality crf arama ab-av1 ölçüm",
+            Get = s => s.Video.TargetVmaf, Set = (s, v) => s.Video.TargetVmaf = Math.Round((double)v!),
+            VisibleWhen = s => IsEncodingLossy(s) && s.Video.RateControl == RateControl.TargetQuality
         },
         new()
         {
@@ -165,7 +176,7 @@ public static class SettingsSchema
             Section = "video", Label = "İki geçişli kodlama", Kind = SettingKind.Toggle,
             Help = "Hedef boyuta çok daha doğru oturur; süre iki katına çıkar (yalnızca işlemci kodlayıcılarında)", Flag = "-pass 1/2", Keywords = "2pass two pass",
             Get = s => s.Video.TwoPass, Set = (s, v) => s.Video.TwoPass = v is true,
-            VisibleWhen = s => IsEncodingLossy(s) && s.Video.RateControl != RateControl.ConstantQuality
+            VisibleWhen = s => IsEncodingLossy(s) && s.Video.UsesBitrate
         },
         new()
         {

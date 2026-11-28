@@ -84,6 +84,14 @@ public static class BuiltInPresets
                 s.Container = Container.Mkv; s.Video.Codec = VideoCodec.Hevc; s.Video.Quality = 24; s.Video.TenBit = true; s.Video.Speed = SpeedPreset.Slow;
                 s.Audio.Codec = AudioCodec.Copy; s.Subtitles.Mode = SubtitleMode.Keep;
             }),
+        P("hedef-kalite-hevc", "Hedef kalite · HEVC, VMAF 93", "Arşiv", "kalite", "Her video için doğru sıkıştırmayı ölçerek bulur: kaynaktan ayırt edilemeyen en küçük dosya. Kodlamadan önce birkaç dakika ölçüm yapar.",
+            s =>
+            {
+                // Kalite seviyesi (24) aramanın başlangıç değeridir; ffmpeg'de libvmaf yoksa doğrudan o kullanılır.
+                s.Container = Container.Mkv; s.Video.Codec = VideoCodec.Hevc; s.Video.TenBit = true; s.Video.Quality = 24;
+                s.Video.RateControl = RateControl.TargetQuality; s.Video.TargetVmaf = 93;
+                s.Audio.Codec = AudioCodec.Copy; s.Subtitles.Mode = SubtitleMode.Keep;
+            }),
         P("lossless-ffv1", "Kayıpsız · FFV1", "Arşiv", "kayipsiz", "Birebir kopya, çok büyük dosya.",
             s =>
             {

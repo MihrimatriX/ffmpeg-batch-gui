@@ -45,6 +45,12 @@ public sealed class BatchEngine
     public event Action<ConversionJob>? JobFinished;
     public event Action<BatchSummary>? QueueFinished;
 
+    /// <summary>
+    /// "Hedef kalite" aramasında kaliteyi neyle ölçeceğini seçer; null dönerse arama yapılmaz ve sabit kaliteyle devam edilir.
+    /// Varsayılan: ffmpeg libvmaf ile derlendiyse VMAF.
+    /// </summary>
+    public Func<EncoderCatalog, QualityMetric?> QualityMetricFor { get; init; } = QualityMetric.BestFor;
+
     public BatchEngine(FFmpegLocator locator, MediaProbe probe, Func<EncoderCatalog> catalog)
     {
         _locator = locator;
@@ -401,9 +407,21 @@ public sealed class BatchEngine
                                            : $"Ölçülen yükseklik: {loud.InputI:0.0} LUFS, tepe {loud.InputTp:0.0} dBTP");
             }
 
-            var twoPass = s.Video.TwoPass
-                          && s.Video.RateControl is RateControl.TargetSize or RateControl.AverageBitrate
-                          && encoder?.Name is "libx264" or "libx265" or "libvpx-vp9";
+            if (s.Video.RateControl == RateControl.TargetQuality && encoder is not null && encoder.Name != "copy")
+            {
+                await FindQualityAsync(job, new BuildRequest
+                {
+                    Media = media,
+                    Settings = s,
+                    Encoder = encoder,
+                    OutputPath = output,
+                    Crop = crop,
+                    SidecarSubtitle = sidecar,
+                    ConcatList = concatList
+                }, options, ct).ConfigureAwait(false);
+            }
+
+            var twoPass = s.Video.TwoPass && s.Video.UsesBitrate && encoder?.Name is "libx264" or "libx265" or "libvpx-vp9";
             passLog = twoPass ? Path.Combine(Path.GetTempPath(), "ffbatch_" + job.Id.ToString("N")) : null;
 
             var ext = Path.GetExtension(output);
@@ -553,6 +571,100 @@ public sealed class BatchEngine
             if (tempOutput is not null) TryDelete(tempOutput);
             if (passLog is not null) CleanupPassLogs(passLog);
             if (concatList is not null) TryDelete(concatList);
+        }
+    }
+
+    /// <summary>
+    /// "Hedef kalite": istenen puanı tutturan kalite değerini örnek kodlamalarla arar ve <paramref name="request"/>'in
+    /// ayarlarına yazar; asıl kodlama o değerle yapılır. Arama yapılamazsa (ffmpeg'de libvmaf yok, ölçüm başarısız)
+    /// iş durmaz: nedeni günlüğe yazılır ve kullanıcının "kalite seviyesi" ile devam edilir.
+    /// </summary>
+    private async Task FindQualityAsync(ConversionJob job, BuildRequest request, BatchOptions options, CancellationToken ct)
+    {
+        var s = request.Settings;
+        if (QualityScale.For(request.Encoder) is not { } scale) return;
+        var fallback = $"“Kalite seviyesi”ndeki değer ({scale.Label} {s.Video.Quality}) kullanılacak.";
+
+        if (QualityMetricFor(_catalog()) is not { } metric)
+        {
+            job.AppendLog("Uyarı: Bu FFmpeg derlemesinde VMAF ölçümü (libvmaf) yok; hedef kalite aranamıyor. " + fallback
+                          + " Ayarlar ekranındaki “FFmpeg'i indir” düğmesinin kurduğu derlemede bu ölçüm vardır.");
+            return;
+        }
+        var samples = QualitySearch.PlanSamples(s, request.Media);
+        if (samples.Count == 0)
+        {
+            job.AppendLog("Uyarı: Videonun süresi bilinmediği için hedef kalite aranamıyor. " + fallback);
+            return;
+        }
+
+        var ffmpeg = _ffmpeg;
+        var workDir = Path.Combine(Path.GetTempPath(), "ffbatch_" + job.Id.ToString("N") + "_kalite");
+        var sw = Stopwatch.StartNew();
+
+        // Örnek kodlamaları ve ölçümler de asıl kodlama gibi yönetilir: duraklatılabilir, iptal edilebilir, takılırsa durdurulur.
+        async Task<(int ExitCode, string Stderr)> Run(IReadOnlyList<string> args, CancellationToken token)
+        {
+            if (IsPaused && job.Status == JobStatus.Running) job.Status = JobStatus.Paused;
+            await WaitWhilePausedAsync(token).ConfigureAwait(false);
+            if (!IsPaused && job.Status == JobStatus.Paused) job.Status = JobStatus.Running;
+
+            var stderr = new System.Text.StringBuilder();
+            var result = await ProcessRunner.RunAsync(ffmpeg, ["-hide_banner", "-nostats", "-progress", "pipe:1", "-y", .. args], new ProcessRunOptions
+            {
+                LowPriority = options.Priority == ProcessPriorityMode.Low,
+                StallTimeout = TimeSpan.FromMinutes(2),
+                IsPaused = () => IsPaused,
+                OnStarted = p =>
+                {
+                    _processes[job.Id] = p;
+                    if (IsPaused) ProcessSuspender.Suspend(p);
+                },
+                OnStderr = line => { lock (stderr) stderr.AppendLine(line); }
+            }, token).ConfigureAwait(false);
+            _processes.TryRemove(job.Id, out _);
+            if (result.Canceled) throw new OperationCanceledException(token);
+            lock (stderr) return (result.Stalled ? -1 : result.ExitCode, stderr.ToString());
+        }
+
+        try
+        {
+            Directory.CreateDirectory(workDir);
+            var target = s.Video.TargetVmaf;
+            job.AppendLog($"Hedef {metric.Name} {target:0.#}: videodan {samples.Count} örnek ({samples.Sum(x => x.Duration):0} sn) farklı kalite değerleriyle denenecek.");
+
+            var attempt = 0;
+            var found = await QualitySearch.FindAsync(scale, target, s.Video.Quality, async (quality, token) =>
+            {
+                attempt++;
+                job.Phase = $"Kalite aranıyor · {attempt}. deneme ({scale.Label} {quality})";
+                var probe = await QualitySearch.ProbeAsync(request, samples, quality, metric, workDir, Run, token, line => job.AppendLog(line)).ConfigureAwait(false);
+                if (probe is not null) job.AppendLog($"{scale.Label} {quality}: {metric.Name} {probe.Score:0.0}");
+                return probe;
+            }, ct).ConfigureAwait(false);
+
+            if (found is null)
+            {
+                job.AppendLog("Uyarı: Kalite ölçülemedi. " + fallback);
+                return;
+            }
+
+            s.Video.Quality = found.Quality;
+            job.EncoderUsed = $"{request.Encoder!.Name} · {scale.Label} {found.Quality}";
+            var megabytes = QualitySearch.EstimateVideoBytes(found, samples, s, request.Media) / 1048576.0;
+            job.AppendLog(found.Reached
+                ? $"Seçilen kalite: {scale.Label} {found.Quality} ({metric.Name} {found.Score:0.0}; {found.Probes.Count} deneme, {sw.Elapsed.TotalSeconds:0} sn). Görüntü yaklaşık {megabytes:0.#} MB tutacak."
+                : $"Uyarı: Hedef {metric.Name} {target:0.#} değerine bu kodlayıcıyla ulaşılamadı; en yakın sonuç olan {scale.Label} {found.Quality} ({metric.Name} {found.Score:0.0}) kullanılacak.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            job.AppendLog($"Uyarı: Kalite araması yarıda kaldı ({ex.Message}). " + fallback);
+        }
+        finally
+        {
+            job.Phase = null;
+            try { if (Directory.Exists(workDir)) Directory.Delete(workDir, recursive: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }
 

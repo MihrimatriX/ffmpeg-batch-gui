@@ -478,8 +478,16 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         && j.Settings.Video.Codec is VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9
         && !EncodeSettings.IsAudioOnly(j.Settings.Container);
 
-    public bool ShowTargetSizeNote => SelectedJob?.Job.Settings.Video.RateControl == RateControl.TargetSize;
-    public string TargetSizeNote => SelectedJob?.Job.Settings.Video is { } v ? $"Bu ön ayar hedef boyut kullanıyor: çıktı {Format.Number(v.TargetSizeMb)} MB'ı geçmeyecek şekilde kalite otomatik ayarlanır." : "";
+    /// <summary>Kaliteyi program kendisi belirliyorsa (hedef boyut, hedef kalite) kalite kartları yerine bir açıklama gösterilir.</summary>
+    public bool ShowTargetSizeNote => TargetSizeNote.Length > 0;
+    public string TargetSizeNote => SelectedJob?.Job.Settings switch
+    {
+        { Video.RateControl: RateControl.TargetSize } s =>
+            $"Bu ön ayar hedef boyut kullanıyor: çıktı {Format.Number(s.Video.TargetSizeMb)} MB'ı geçmeyecek şekilde kalite otomatik ayarlanır.",
+        { Video: { RateControl: RateControl.TargetQuality, Codec: VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 } } s when !EncodeSettings.IsAudioOnly(s.Container) && s.Container != Core.Models.Container.Gif =>
+            $"Bu ön ayar hedef kalite kullanıyor: kodlamadan önce videodan kısa örnekler ölçülür ve VMAF {s.Video.TargetVmaf:0} puanını tutturan en küçük dosya ayarı bulunur.",
+        _ => ""
+    };
 
     private bool _buildingLevels;
 

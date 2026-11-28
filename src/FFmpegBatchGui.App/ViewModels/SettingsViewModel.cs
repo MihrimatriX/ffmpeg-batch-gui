@@ -284,6 +284,13 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
         foreach (var w in r.Warnings) Warnings.Add(w);
 
         var s = r.Settings;
+        if (s.Video.RateControl == RateControl.TargetQuality)
+        {
+            // Ölçüm yapılabiliyor mu sorusunun cevabı ayarlarda değil, kurulu ffmpeg'dedir; normalleştirici bunu bilemez.
+            Warnings.Add(_services.Encoders.CanMeasureVmaf || !_services.EncodersDetected
+                ? $"Kalite değeri kodlamadan önce ölçülerek bulunur; komuttaki değer ({s.Video.Quality}) ve tahmini boyut yalnızca başlangıçtır."
+                : $"Bu FFmpeg'de VMAF ölçümü (libvmaf) yok: hedef kalite aranamaz ve “Kalite seviyesi”ndeki değer ({s.Video.Quality}) kullanılır. Uygulama ayarlarındaki “FFmpeg'i indir” düğmesinin kurduğu derlemede ölçüm vardır.");
+        }
         var codec = s.Video.Codec == VideoCodec.None || EncodeSettings.IsAudioOnly(s.Container)
             ? $"{s.Audio.Codec} ses"
             : s.Container == Container.Gif ? "256 renk"
@@ -301,7 +308,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
                 Settings = s,
                 Encoder = _media.HasVideo ? enc : null,
                 OutputPath = "çıktı" + EncodeSettings.ExtensionFor(s.Container),
-                Pass = s.Video.TwoPass && s.Video.RateControl != RateControl.ConstantQuality && enc?.Name is "libx264" or "libx265" or "libvpx-vp9" ? 2 : 0,
+                Pass = s.Video.TwoPass && s.Video.UsesBitrate && enc?.Name is "libx264" or "libx265" or "libvpx-vp9" ? 2 : 0,
                 PassLogFile = "pass"
             });
             CommandPreview = ArgSplitter.ToCommandLine("ffmpeg", args);

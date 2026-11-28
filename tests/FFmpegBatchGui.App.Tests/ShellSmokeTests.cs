@@ -395,6 +395,22 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.Contains("volume=6dB", page.CommandPreview);
                 Assert.Contains("crop=", page.CommandPreview);
 
+                // Hedef kalite: VMAF satırı gelir; kalite seviyesi ve iki geçiş satırları gider, komut tek geçişte kalır
+                Assert.Null(Row("Hedef VMAF"));
+                Pick("Kalite kontrolü", RateControl.TargetQuality);
+                Assert.NotNull(Row("Hedef VMAF"));
+                Assert.Null(Row("Kalite seviyesi"));
+                Assert.Null(Row("İki geçişli kodlama"));
+                Row("Hedef VMAF")!.SliderValue = 95;
+                WpfHost.Pump();
+                Assert.Equal(95, Row("Hedef VMAF")!.SliderValue);
+                Assert.Contains(page.Warnings, w => w.Contains("ölçülerek bulunur") || w.Contains("libvmaf"));
+                Assert.DoesNotContain("-pass", page.CommandPreview);
+                Assert.DoesNotContain("-b:v 6000k", page.CommandPreview);
+                Pick("Kalite kontrolü", RateControl.ConstantQuality);
+                Assert.NotNull(Row("Kalite seviyesi"));
+                Assert.Null(Row("Hedef VMAF"));
+
                 // DNxHR profili yalnızca DNxHR seçiliyken
                 Assert.Null(Row("DNxHR profili"));
                 Pick("Codec", VideoCodec.DnxHr);

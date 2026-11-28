@@ -594,7 +594,7 @@ public class TracksAndEditingTests
     [Fact]
     public void New_presets_are_valid_as_shipped()
     {
-        foreach (var id in new[] { "dikey-9-16", "dnxhr-hq", "gif-480" })
+        foreach (var id in new[] { "dikey-9-16", "dnxhr-hq", "gif-480", "hedef-kalite-hevc" })
         {
             var preset = BuiltInPresets.All.Single(p => p.Id == id);
             var r = SettingsNormalizer.Normalize(preset.Settings, TestData.Sdr());
@@ -602,7 +602,7 @@ public class TracksAndEditingTests
         }
         Assert.Equal(BuiltInPresets.All.Count, BuiltInPresets.All.Select(p => p.Id).Distinct().Count());
         // Dosya adına yazılan ek, yeni ön ayarlarda başka hiçbir ön ayarla çakışmamalı.
-        foreach (var tag in new[] { "dikey", "dnxhr", "gif" })
+        foreach (var tag in new[] { "dikey", "dnxhr", "gif", "kalite" })
             Assert.Single(BuiltInPresets.All, p => p.Tag == tag);
     }
 

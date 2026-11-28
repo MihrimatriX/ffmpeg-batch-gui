@@ -39,12 +39,25 @@ public sealed record ResolvedEncoder(string Name, EncoderBackend Backend, VideoC
 public sealed class EncoderCatalog
 {
     private readonly HashSet<string> _available;
+    private readonly HashSet<string> _filters;
 
-    public EncoderCatalog(IEnumerable<string> availableEncoders) =>
+    public EncoderCatalog(IEnumerable<string> availableEncoders, IEnumerable<string>? filters = null)
+    {
         _available = new HashSet<string>(availableEncoders, StringComparer.Ordinal);
+        _filters = new HashSet<string>(filters ?? [], StringComparer.Ordinal);
+    }
 
     public IReadOnlyCollection<string> Available => _available;
     public bool Has(string encoder) => _available.Contains(encoder);
+
+    /// <summary>Bu ffmpeg derlemesinde adı verilen filtre var mı? Filtre listesi okunamadıysa hep false.</summary>
+    public bool HasFilter(string filter) => _filters.Contains(filter);
+
+    /// <summary>
+    /// "Hedef kalite" için gereken VMAF ölçümü yapılabiliyor mu? libvmaf her derlemede bulunmaz
+    /// (uygulamanın indirdiği derlemede vardır; Linux dağıtımlarının paketlerinde çoğunlukla yoktur).
+    /// </summary>
+    public bool CanMeasureVmaf => HasFilter("libvmaf");
 
     /// <summary>Test ve ffmpeg bulunamadığında kullanılacak, yalnızca yazılım kodlayıcıları içeren katalog.</summary>
     public static EncoderCatalog SoftwareOnly { get; } = new(["libx264", "libx265", "libsvtav1", "libvpx-vp9", "prores_ks", "ffv1", "dnxhd", "gif",
@@ -94,6 +107,7 @@ public sealed class EncoderCatalog
     /// <summary>ffmpeg'e sorar ve donanım kodlayıcılarını deneme kodlamasıyla doğrular.</summary>
     public static async Task<EncoderCatalog> DetectAsync(string ffmpeg, CancellationToken ct)
     {
+        var filterList = ProcessRunner.CaptureAsync(ffmpeg, ["-hide_banner", "-filters"], ct);
         var (_, stdout, _) = await ProcessRunner.CaptureAsync(ffmpeg, ["-hide_banner", "-encoders"], ct).ConfigureAwait(false);
         var listed = ParseEncoderList(stdout);
 
@@ -113,7 +127,20 @@ public sealed class EncoderCatalog
         foreach (var (enc, ok) in await Task.WhenAll(probes).ConfigureAwait(false))
             if (ok) verified.Add(enc);
 
-        return new EncoderCatalog(verified);
+        return new EncoderCatalog(verified, ParseFilterList((await filterList.ConfigureAwait(false)).Stdout));
+    }
+
+    /// <summary><c>ffmpeg -filters</c> çıktısındaki " TS. ssim   VV->V   açıklama" satırlarından adları çıkarır.</summary>
+    public static List<string> ParseFilterList(string output)
+    {
+        var result = new List<string>();
+        foreach (var raw in output.Split('\n'))
+        {
+            var parts = raw.TrimEnd('\r').Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            // Baştaki açıklama satırlarında ("T.. = Timeline support") üçüncü sözcük "->" içermez.
+            if (parts.Length >= 3 && parts[2].Contains("->", StringComparison.Ordinal)) result.Add(parts[1]);
+        }
+        return result;
     }
 
     /// <summary><c>ffmpeg -encoders</c> çıktısındaki " V....D libx264  açıklama" satırlarından adları çıkarır.</summary>

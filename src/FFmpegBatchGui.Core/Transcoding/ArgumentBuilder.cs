@@ -195,6 +195,13 @@ public static class ArgumentBuilder
     // ------------------------------------------------------------------ video
 
     /// <summary>
+    /// Asıl kodlamadaki video filtrelerinin aynısı, bir <c>-filter_complex</c> içinde verilen girişe (ör. <c>1:0</c>)
+    /// bağlanmış ve çıkış etiketi konmamış olarak. Kalite ölçümünde kaynağı, kodlanmış örnekle aynı işlemlerden
+    /// geçirmek için kullanılır. Uygulanacak filtre yoksa null.
+    /// </summary>
+    public static string? VideoFilterChain(BuildRequest r, string input) => VideoFilterGraph(r, input);
+
+    /// <summary>
     /// <c>-vf</c> değeri. Sıra önemlidir: önce kaynağı düzelten filtreler (geçmeli görüntü, kırpma, ölçek), sonra görüntüyü
     /// değiştirenler, en sonda zamanı değiştirenler (hız, karartma). Filigran varsa zincir etiketli bir grafiğe dönüşür;
     /// GIF'te sona palet üretimi eklenir.

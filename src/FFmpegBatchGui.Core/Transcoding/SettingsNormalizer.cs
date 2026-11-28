@@ -176,6 +176,7 @@ public static class SettingsNormalizer
 
         // HDR bloğu 10-bit'i açabildiği için codec seçenekleri ondan sonra ayıklanır.
         NormalizeEncoderOptions(s, w);
+        NormalizeTargetQuality(s, media, w);
 
         if (s.Video.RateControl == RateControl.TargetSize && media is not null && media.Duration.TotalSeconds > 0)
         {
@@ -191,6 +192,31 @@ public static class SettingsNormalizer
         }
 
         return new Result(s, w);
+    }
+
+    /// <summary>
+    /// "Hedef kalite" yalnızca kalite ayarı olan kodlayıcılarda (H.264, HEVC, AV1, VP9) aranabilir. Diğerlerinde
+    /// (ProRes, DNxHR, FFV1, GIF, kopyalama) kalite kontrolü zaten kullanılmaz; ayar sessizce sabit kaliteye döner.
+    /// </summary>
+    private static void NormalizeTargetQuality(EncodeSettings s, MediaInfo? media, List<string> w)
+    {
+        var vs = s.Video;
+        if (!double.IsFinite(vs.TargetVmaf)) vs.TargetVmaf = QualitySearch.DefaultTarget;
+        vs.TargetVmaf = Math.Clamp(vs.TargetVmaf, QualitySearch.MinTarget, QualitySearch.MaxTarget);
+        if (vs.RateControl != RateControl.TargetQuality) return;
+
+        if (vs.Codec is not (VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9))
+        {
+            vs.RateControl = RateControl.ConstantQuality;
+            return;
+        }
+        // Örnek almak için videonun ortasına atlamak gerekir; farklı biçimli parçalar ise tek bir filtre grafiğinde
+        // baştan sona okunur. Her deneme bütün parçaları yeniden çözmek olurdu.
+        if (media is { IsMerged: true, Merge: MergeMode.Filter })
+        {
+            w.Add("Farklı biçimdeki dosyalar birleştirilirken hedef kalite aranamaz; “Kalite seviyesi”ndeki değer kullanılacak.");
+            vs.RateControl = RateControl.ConstantQuality;
+        }
     }
 
     /// <summary>
