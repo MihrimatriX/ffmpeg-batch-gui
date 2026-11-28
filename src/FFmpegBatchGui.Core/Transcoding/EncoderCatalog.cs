@@ -23,6 +23,8 @@ public sealed record ResolvedEncoder(string Name, EncoderBackend Backend, VideoC
             "libvpx-vp9" => "libvpx · işlemci",
             "prores_ks" => "ProRes · işlemci",
             "ffv1" => "FFV1 · işlemci",
+            "dnxhd" => "DNxHR · işlemci",
+            "gif" => "GIF · işlemci",
             "copy" => "Kopyala (yeniden kodlama yok)",
             _ => Name
         }
@@ -45,7 +47,8 @@ public sealed class EncoderCatalog
     public bool Has(string encoder) => _available.Contains(encoder);
 
     /// <summary>Test ve ffmpeg bulunamadığında kullanılacak, yalnızca yazılım kodlayıcıları içeren katalog.</summary>
-    public static EncoderCatalog SoftwareOnly { get; } = new(["libx264", "libx265", "libsvtav1", "libvpx-vp9", "prores_ks", "ffv1", "aac", "libopus", "flac", "libmp3lame"]);
+    public static EncoderCatalog SoftwareOnly { get; } = new(["libx264", "libx265", "libsvtav1", "libvpx-vp9", "prores_ks", "ffv1", "dnxhd", "gif",
+                                                              "aac", "libopus", "flac", "libmp3lame", "ac3", "eac3", "alac", "libvorbis"]);
 
     private static readonly Dictionary<(VideoCodec, EncoderBackend), string> Names = new()
     {
@@ -65,6 +68,8 @@ public sealed class EncoderCatalog
         [(VideoCodec.Vp9, EncoderBackend.Qsv)] = "vp9_qsv",
         [(VideoCodec.ProRes, EncoderBackend.Cpu)] = "prores_ks",
         [(VideoCodec.Ffv1, EncoderBackend.Cpu)] = "ffv1",
+        [(VideoCodec.DnxHr, EncoderBackend.Cpu)] = "dnxhd",
+        [(VideoCodec.Gif, EncoderBackend.Cpu)] = "gif",
     };
 
     private static readonly EncoderBackend[] AutoOrder = [EncoderBackend.Nvenc, EncoderBackend.Qsv, EncoderBackend.Amf, EncoderBackend.Cpu];

@@ -42,24 +42,34 @@ public sealed partial class PresetsViewModel : ObservableObject
         get
         {
             if (Selected?.Settings is not { } s) return "";
+            if (s.Container == Container.Gif)
+                return "GIF · 256 renk" + Size(s) + (s.Picture.MaxFps is double gifFps ? $", {gifFps:0} fps" : "") + " · ses yok";
             var video = s.Video.Codec switch
             {
                 VideoCodec.None => "Video yok",
                 VideoCodec.Copy => "Video kopyalanır",
-                _ => $"{s.Video.Codec}" + (s.Video.RateControl switch
+                // Kalite ayarı yalnızca kayıplı codec'lerde anlamlıdır; ProRes/DNxHR'de bit hızını profil belirler.
+                VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 => $"{s.Video.Codec}" + (s.Video.RateControl switch
                 {
                     RateControl.ConstantQuality => $", kalite {s.Video.Quality}",
                     RateControl.AverageBitrate => $", {s.Video.BitrateKbps} kbps",
                     _ => $", en fazla {s.Video.TargetSizeMb} MB"
-                }) + (s.Picture.MaxHeight is int h ? $", en fazla {h}p" : "")
+                }) + Size(s),
+                VideoCodec.ProRes => $"ProRes {s.Video.ProResProfile}" + Size(s),
+                VideoCodec.DnxHr => $"DNxHR {s.Video.DnxHrProfile.ToString().ToUpperInvariant()}" + Size(s),
+                _ => $"{s.Video.Codec}" + Size(s)
             };
             var audio = s.Audio.Codec switch
             {
                 AudioCodec.None => "ses yok",
                 AudioCodec.Copy => "ses kopyalanır",
+                AudioCodec.Flac or AudioCodec.Alac or AudioCodec.Pcm => $"{s.Audio.Codec.ToString().ToUpperInvariant()} kayıpsız",
                 _ => $"{s.Audio.Codec} {s.Audio.BitrateKbps} kbps" + (s.Audio.Normalize ? $", {s.Audio.TargetLufs} LUFS" : "")
             };
             return $"{s.Container.ToString().ToUpperInvariant()} · {video} · {audio}";
+
+            static string Size(EncodeSettings e) =>
+                (e.Picture.CropAspect is { } aspect ? $", {aspect} kırpma" : "") + (e.Picture.MaxHeight is int h ? $", en fazla {h}p" : "");
         }
     }
 

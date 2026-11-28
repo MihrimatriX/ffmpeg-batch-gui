@@ -97,7 +97,7 @@ public static partial class OutputPathResolver
     {
         var baseName = Path.GetFileNameWithoutExtension(r.SourcePath);
         var v = r.Media?.PrimaryVideo;
-        var outHeight = v is null ? 0 : Math.Min(v.Height, r.Settings.Picture.MaxHeight ?? v.Height);
+        var outHeight = v is null ? 0 : Transcoding.PictureGeometry.Compute(r.Settings, v).Height;
 
         var rendered = TokenRegex().Replace(template, m =>
         {

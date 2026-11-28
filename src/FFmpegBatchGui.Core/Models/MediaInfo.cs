@@ -51,6 +51,13 @@ public sealed record VideoStreamInfo
     public string? FieldOrder { get; init; }
     public bool IsAttachedPicture { get; init; }
     public long FrameCount { get; init; }
+    /// <summary>Telefon videolarındaki döndürme bilgisi (derece). ffmpeg kareleri filtrelerden önce buna göre çevirir.</summary>
+    public int Rotation { get; init; }
+
+    private bool IsSideways => Math.Abs(Rotation) % 180 == 90;
+    /// <summary>Filtrelerin gördüğü (döndürme uygulanmış) genişlik ve yükseklik.</summary>
+    public int DisplayWidth => IsSideways ? Height : Width;
+    public int DisplayHeight => IsSideways ? Width : Height;
 
     public bool IsHdr => ColorTransfer is "smpte2084" or "arib-std-b67";
     public bool IsInterlaced => FieldOrder is "tt" or "bb" or "tb" or "bt";
@@ -102,7 +109,11 @@ public static class CodecNames
         "vp9" => "VP9",
         "vp8" => "VP8",
         "prores" => "ProRes",
-        "dnxhd" => "DNxHD",
+        "dnxhd" => "DNxHD/HR",
+        "gif" => "GIF",
+        "alac" => "ALAC",
+        "vorbis" => "Vorbis",
+        "truehd" => "TrueHD",
         "ffv1" => "FFV1",
         "mpeg2video" => "MPEG-2",
         "mpeg4" => "MPEG-4",

@@ -36,6 +36,8 @@ public static class ArgumentBuilder
         var hasVideoOut = enc is not null && v is not null && s.Video.Codec != VideoCodec.None;
         var isCopy = enc?.Name == "copy";
         var firstPass = r.Pass == 1;
+        var isGif = s.Container == Container.Gif;
+        var speed = s.ChangesSpeed ? s.Speed : 1;
         var a = new List<string>();
 
         // ---- Giriş ----
@@ -58,17 +60,16 @@ public static class ArgumentBuilder
         }
 
         if (s.TrimEnd is > 0)
-            a.AddRange(["-t", F(Math.Max(0.1, s.TrimEnd.Value - (s.TrimStart ?? 0)))]);
+            // -t çıktının süresidir: hız değişiyorsa kaynak süresi hıza bölünür.
+            a.AddRange(["-t", F(Math.Max(0.1, (s.TrimEnd.Value - (s.TrimStart ?? 0)) / speed))]);
 
         // ---- Akış eşleme ----
         if (hasVideoOut) a.AddRange(["-map", $"0:{v!.Index}"]);
 
-        List<AudioStreamInfo> audioTracks = s.Audio.Codec == AudioCodec.None || firstPass
-            ? []
-            : s.Audio.Tracks == AudioTrackSelection.All ? m.Audio.ToList() : m.Audio.Take(1).ToList();
+        List<AudioStreamInfo> audioTracks = firstPass ? [] : TrackSelector.Audio(s, m);
         foreach (var t in audioTracks) a.AddRange(["-map", $"0:{t.Index}"]);
 
-        List<SubtitleStreamInfo> subtitleMaps = firstPass ? [] : SubtitlePlan(s, m);
+        List<SubtitleStreamInfo> subtitleMaps = firstPass ? [] : TrackSelector.Subtitles(s, m);
         foreach (var sub in subtitleMaps) a.AddRange(["-map", $"0:{sub.Index}"]);
         if (sidecar is not null) a.AddRange(["-map", "1:0"]);
         // MKV'ye gömülü yazı tipleri: ASS altyazılar bunlar olmadan yanlış görünür.
@@ -85,8 +86,7 @@ public static class ArgumentBuilder
         }
         else
         {
-            var filters = VideoFilters(r);
-            if (filters.Count > 0) a.AddRange(["-vf", string.Join(",", filters)]);
+            if (VideoFilterGraph(r) is { } graph) a.AddRange(["-vf", graph]);
             a.AddRange(VideoCodecArgs(r));
         }
 
@@ -103,6 +103,13 @@ public static class ArgumentBuilder
             if (rate is null && s.Audio.Normalize)
                 rate = audioTracks[0].SampleRate is >= 44100 and <= 48000 ? audioTracks[0].SampleRate : 48000;
             if (rate is int ar && s.Audio.Codec != AudioCodec.Copy) a.AddRange(["-ar", ar.ToString(CultureInfo.InvariantCulture)]);
+
+            // Dile göre seçimde ilk yazılan dil açılışta çalan parça olmalı; kaynaktaki "varsayılan" işareti başka parçada kalabilir.
+            if (s.Audio.Tracks == AudioTrackSelection.ByLanguage)
+            {
+                a.AddRange(["-disposition:a:0", "default"]);
+                for (var i = 1; i < audioTracks.Count; i++) a.AddRange([$"-disposition:a:{i}", "0"]);
+            }
         }
 
         // ---- Altyazı ----
@@ -110,10 +117,11 @@ public static class ArgumentBuilder
         else a.AddRange(SubtitleCodecArgs(s.Container, subtitleMaps, sidecar is not null));
 
         // ---- Meta veri ----
-        if (!firstPass)
+        if (!firstPass && !isGif)
         {
             a.AddRange(["-map_metadata", s.Metadata.KeepMetadata ? "0" : "-1"]);
-            a.AddRange(["-map_chapters", s.Metadata.KeepChapters ? "0" : "-1"]);
+            // Hız değişince bölüm işaretleri yanlış saniyeye düşer.
+            a.AddRange(["-map_chapters", s.Metadata.KeepChapters && speed == 1 ? "0" : "-1"]);
             if (s.Metadata.FastStart && s.Container is Container.Mp4 or Container.Mov or Container.M4a)
                 a.AddRange(["-movflags", "+faststart"]);
         }
@@ -127,11 +135,19 @@ public static class ArgumentBuilder
 
     // ------------------------------------------------------------------ video
 
-    private static List<string> VideoFilters(BuildRequest r)
+    /// <summary>
+    /// <c>-vf</c> değeri. Sıra önemlidir: önce kaynağı düzelten filtreler (geçmeli görüntü, kırpma, ölçek), sonra görüntüyü
+    /// değiştirenler, en sonda zamanı değiştirenler (hız, karartma). Filigran varsa zincir etiketli bir grafiğe dönüşür;
+    /// GIF'te sona palet üretimi eklenir.
+    /// </summary>
+    private static string? VideoFilterGraph(BuildRequest r)
     {
         var s = r.Settings;
         var v = r.Media.PrimaryVideo!;
-        var f = new List<string>();
+        var geo = PictureGeometry.Compute(s, v, r.Crop);
+        var speed = s.ChangesSpeed ? s.Speed : 1;
+        var f = new List<string>();      // filigrandan önce
+        var after = new List<string>();  // filigrandan sonra
 
         switch (s.Picture.Deinterlace)
         {
@@ -141,11 +157,8 @@ public static class ArgumentBuilder
                 f.Add("bwdif=mode=send_frame"); break;
         }
 
-        if (r.Crop is not null) f.Add(r.Crop.Filter);
-
-        var height = r.Crop?.Height ?? v.Height;
-        if (s.Picture.MaxHeight is int maxH && height > maxH)
-            f.Add($"scale=-2:{maxH}:flags={s.Picture.Scaler}");
+        f.AddRange(geo.CropFilters);
+        if (geo.ScaleFilter is not null) f.Add(geo.ScaleFilter);
 
         if (s.Picture.MaxFps is double maxFps && v.FrameRate > maxFps + 0.01)
             f.Add($"fps={F(maxFps)}");
@@ -166,6 +179,8 @@ public static class ArgumentBuilder
             case 180: f.Add("hflip,vflip"); break;
             case 270: f.Add("transpose=2"); break;
         }
+        if (s.Picture.FlipHorizontal) f.Add("hflip");
+        if (s.Picture.FlipVertical) f.Add("vflip");
 
         if (!string.IsNullOrWhiteSpace(s.Custom.ExtraVideoFilter)) f.Add(s.Custom.ExtraVideoFilter.Trim());
 
@@ -174,11 +189,8 @@ public static class ArgumentBuilder
             string? burn = null;
             if (r.SidecarSubtitle is not null)
                 burn = $"subtitles={FilterPath(r.SidecarSubtitle)}";
-            else if (r.Media.Subtitles.FirstOrDefault(x => x.IsText) is not null)
-            {
-                var textIndex = r.Media.Subtitles.TakeWhile(x => !x.IsText).Count();
-                burn = $"subtitles={FilterPath(r.Media.Path)}:si={textIndex}";
-            }
+            else if (TrackSelector.BurnIn(s, r.Media) is { } embedded)
+                burn = $"subtitles={FilterPath(r.Media.Path)}:si={embedded.FilterIndex.ToString(CultureInfo.InvariantCulture)}";
             if (burn is not null)
             {
                 // -ss girişten önce olduğu için kareler 0'dan başlar; altyazı filtresi ise dosyadaki asıl zamana bakar.
@@ -186,15 +198,77 @@ public static class ArgumentBuilder
                 if (s.TrimStart is > 0)
                 {
                     var shift = F(s.TrimStart.Value);
-                    f.Add($"setpts=PTS+{shift}/TB");
-                    f.Add(burn);
-                    f.Add($"setpts=PTS-{shift}/TB");
+                    after.Add($"setpts=PTS+{shift}/TB");
+                    after.Add(burn);
+                    after.Add($"setpts=PTS-{shift}/TB");
                 }
-                else f.Add(burn);
+                else after.Add(burn);
             }
         }
-        return f;
+
+        if (speed != 1)
+        {
+            after.Add($"setpts=PTS/{F(speed)}");
+            // Kare hızı kaynaktaki gibi kalır: hızlandırınca fazla kareler atılır, yavaşlatınca aradakiler yinelenir.
+            // Açıkça yazılmazsa sonuç ffmpeg sürümüne ve kapsayıcıya göre değişir.
+            after.Add($"fps={F(OutputFps(s, v))}");
+        }
+
+        // Karartma en sondadır: süreler çıktının (kırpılmış, hızı değişmiş) zamanına göre verilir.
+        var total = TargetSizeCalculator.EffectiveDuration(s, r.Media).TotalSeconds;
+        if (s.FadeIn > 0) after.Add($"fade=t=in:st=0:d={F(s.FadeIn)}");
+        if (s.FadeOut > 0 && r.Media.Duration > TimeSpan.Zero)
+            after.Add($"fade=t=out:st={F(Math.Max(0, total - s.FadeOut))}:d={F(s.FadeOut)}");
+
+        string? graph;
+        var wm = s.Picture.Watermark;
+        if (wm.IsEnabled)
+        {
+            // Logo, videonun o andaki genişliğine göre boyutlanır. PNG saydamlığı için rgba'ya çevrilir;
+            // format=auto olmadan overlay 10-bit videoyu 8-bit'e düşürür.
+            var width = Math.Max(16, (int)Math.Round(geo.Width * Math.Clamp(wm.WidthPercent, 1, 100) / 100.0) & ~1);
+            var margin = ((int)Math.Round(geo.Width * Math.Clamp(wm.MarginPercent, 0, 25) / 100.0)).ToString(CultureInfo.InvariantCulture);
+            var (x, y) = wm.Position switch
+            {
+                WatermarkPosition.TopLeft => (margin, margin),
+                WatermarkPosition.TopRight => ($"W-w-{margin}", margin),
+                WatermarkPosition.BottomLeft => (margin, $"H-h-{margin}"),
+                WatermarkPosition.Center => ("(W-w)/2", "(H-h)/2"),
+                _ => ($"W-w-{margin}", $"H-h-{margin}")
+            };
+            var logo = $"movie={FilterPath(wm.Path)},scale={width.ToString(CultureInfo.InvariantCulture)}:-1,format=rgba";
+            if (wm.Opacity < 99.5) logo += $",colorchannelmixer=aa={F(Math.Clamp(wm.Opacity, 0, 100) / 100)}";
+            var overlay = $"overlay={x}:{y}:format=auto";
+
+            graph = f.Count > 0
+                ? $"{string.Join(",", f)}[base];{logo}[wm];[base][wm]{overlay}"
+                : $"{logo}[wm];[in][wm]{overlay}";
+            if (after.Count > 0) graph += "," + string.Join(",", after);
+        }
+        else
+        {
+            f.AddRange(after);
+            graph = f.Count > 0 ? string.Join(",", f) : null;
+        }
+
+        if (s.Container == Container.Gif)
+        {
+            // GIF en çok 256 renk taşır. Paleti videonun kendisinden üretmek, sabit palete göre çok daha temiz sonuç verir.
+            var (generate, apply) = s.Video.GifQuality switch
+            {
+                GifQuality.Best => ("palettegen=stats_mode=full", "paletteuse=dither=sierra2_4a"),
+                GifQuality.Small => ("palettegen=max_colors=64:stats_mode=diff", "paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle"),
+                _ => ("palettegen=stats_mode=diff", "paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle")
+            };
+            var palette = $"split[g1][g2];[g1]{generate}[pal];[g2][pal]{apply}";
+            graph = graph is null ? palette : graph + "," + palette;
+        }
+        return graph;
     }
+
+    /// <summary>Çıktının kare hızı: kaynağınki, "en fazla" sınırıyla kırpılmış.</summary>
+    private static double OutputFps(EncodeSettings s, VideoStreamInfo v) =>
+        Math.Min(v.FrameRate > 0 ? v.FrameRate : 30, s.Picture.MaxFps ?? double.MaxValue);
 
     private static IEnumerable<string> VideoCodecArgs(BuildRequest r)
     {
@@ -300,18 +374,34 @@ public static class ArgumentBuilder
                     case "ffv1":
                         a.AddRange(["-level", "3", "-g", "1", "-slices", "16", "-slicecrc", "1"]);
                         break;
+
+                    case "dnxhd":
+                        // DNxHR: çözünürlükten bağımsız profiller. Bit hızını profil belirler.
+                        a.AddRange(["-profile:v", vs.DnxHrProfile switch
+                        {
+                            DnxHrProfile.Lb => "dnxhr_lb",
+                            DnxHrProfile.Sq => "dnxhr_sq",
+                            DnxHrProfile.Hqx => "dnxhr_hqx",
+                            DnxHrProfile.FourFourFour => "dnxhr_444",
+                            _ => "dnxhr_hq"
+                        }]);
+                        break;
+
+                    case "gif":
+                        a.AddRange(["-loop", vs.GifLoop ? "0" : "-1"]);
+                        break;
                 }
                 break;
         }
 
         // Ortak ayarlar
-        var gopApplies = name is not ("prores_ks" or "ffv1");
-        if (gopApplies && vs.KeyframeSeconds is double ks && ks > 0)
+        var intraOnly = name is "prores_ks" or "ffv1" or "dnxhd" or "gif";
+        if (!intraOnly && vs.KeyframeSeconds is double ks && ks > 0)
         {
-            var fps = Math.Min(v.FrameRate > 0 ? v.FrameRate : 30, s.Picture.MaxFps ?? double.MaxValue);
+            var fps = OutputFps(s, v);
             a.AddRange(["-g", Math.Max(1, (int)Math.Round(ks * fps)).ToString(CultureInfo.InvariantCulture)]);
         }
-        if (vs.BFrames is int bf && name is not ("prores_ks" or "ffv1" or "libvpx-vp9" or "libsvtav1"))
+        if (vs.BFrames is int bf && !intraOnly && name is not ("libvpx-vp9" or "libsvtav1"))
             a.AddRange(["-bf", bf.ToString(CultureInfo.InvariantCulture)]);
         if (!string.IsNullOrWhiteSpace(vs.Profile) && enc.Codec is VideoCodec.H264 or VideoCodec.Hevc)
             a.AddRange(["-profile:v", ProfileFor(name, vs.Profile)]);
@@ -332,7 +422,13 @@ public static class ArgumentBuilder
         return enc.Name switch
         {
             "prores_ks" => s.Video.ProResProfile == ProResProfile.FourFourFourFour ? "yuva444p10le" : "yuv422p10le",
-            "ffv1" => null,
+            "ffv1" or "gif" => null,
+            "dnxhd" => s.Video.DnxHrProfile switch
+            {
+                DnxHrProfile.Hqx => "yuv422p10le",
+                DnxHrProfile.FourFourFour => "yuv444p10le",
+                _ => "yuv422p"
+            },
             _ when s.Video.TenBit && !s.Color.ToneMapToSdr => enc.IsHardware ? "p010le" : "yuv420p10le",
             _ => enc.IsHardware && enc.Backend != EncoderBackend.Nvenc ? "nv12" : "yuv420p"
         };
@@ -342,6 +438,7 @@ public static class ArgumentBuilder
     {
         var v = r.Media.PrimaryVideo!;
         var s = r.Settings;
+        if (r.Encoder?.Name == "gif") return [];
         if (s.Color.ToneMapToSdr && v.IsHdr)
             return ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"];
         if (v.IsHdr && s.Color.KeepHdr && s.Video.TenBit)
@@ -362,6 +459,11 @@ public static class ArgumentBuilder
             AudioCodec.Mp3 => ["-c:a", "libmp3lame", "-b:a", br],
             AudioCodec.Flac => ["-c:a", "flac"],
             AudioCodec.Pcm => ["-c:a", "pcm_s16le"],
+            // AC-3 en çok 640 kbps taşır
+            AudioCodec.Ac3 => ["-c:a", "ac3", "-b:a", K(Math.Clamp(s.Audio.BitrateKbps, 64, 640))],
+            AudioCodec.Eac3 => ["-c:a", "eac3", "-b:a", br],
+            AudioCodec.Alac => ["-c:a", "alac"],
+            AudioCodec.Vorbis => ["-c:a", "libvorbis", "-b:a", br],
             _ => []
         };
     }
@@ -375,6 +477,15 @@ public static class ArgumentBuilder
         // libopus "5.1(side)" düzenini kabul etmez; standart düzene çevrilir.
         if (s.Audio.Codec == AudioCodec.Opus && s.Audio.Channels is null && tracks.Any(t => t.Channels > 2))
             f.Add("aformat=channel_layouts=7.1|5.1|stereo|mono");
+        // AC-3 ve E-AC-3 kodlayıcıları en çok 5.1 kabul eder; 7.1 kaynak 5.1'e indirilir.
+        if (s.Audio.Codec is AudioCodec.Ac3 or AudioCodec.Eac3 && s.Audio.Channels is null && tracks.Any(t => t.Channels > 6))
+            f.Add("aformat=channel_layouts=5.1|stereo|mono");
+
+        if (s.ChangesSpeed) f.AddRange(TempoFilters(s.Speed));
+
+        // Seviye eşitleme zaten hedef yüksekliğe getirir; üstüne elle kazanç eklenmez.
+        if (!s.Audio.Normalize && Math.Abs(s.Audio.GainDb) >= 0.05)
+            f.Add($"volume={F(s.Audio.GainDb)}dB");
 
         if (s.Audio.Normalize)
         {
@@ -384,21 +495,29 @@ public static class ArgumentBuilder
                 ? $"loudnorm=I={i}:TP={tp}:LRA=11:measured_I={F(l.InputI)}:measured_TP={F(l.InputTp)}:measured_LRA={F(l.InputLra)}:measured_thresh={F(l.InputThresh)}:offset={F(l.TargetOffset)}:linear=true"
                 : $"loudnorm=I={i}:TP={tp}:LRA=11");
         }
+
+        var total = TargetSizeCalculator.EffectiveDuration(s, r.Media).TotalSeconds;
+        if (s.FadeIn > 0) f.Add($"afade=t=in:st=0:d={F(s.FadeIn)}");
+        if (s.FadeOut > 0 && r.Media.Duration > TimeSpan.Zero)
+            f.Add($"afade=t=out:st={F(Math.Max(0, total - s.FadeOut))}:d={F(s.FadeOut)}");
+        return f;
+    }
+
+    /// <summary>
+    /// atempo perdeyi bozmadan hızı değiştirir. Tek filtre 0,5–2 aralığında en iyi sonucu verir (2'nin üstünde
+    /// örnek atlar); daha büyük ya da küçük çarpanlar bu aralıktaki adımlara bölünüp zincirlenir.
+    /// </summary>
+    public static List<string> TempoFilters(double speed)
+    {
+        var f = new List<string>();
+        var remaining = speed;
+        while (remaining > 2.0001) { f.Add("atempo=2"); remaining /= 2; }
+        while (remaining < 0.4999) { f.Add("atempo=0.5"); remaining /= 0.5; }
+        if (Math.Abs(remaining - 1) > 0.0001) f.Add($"atempo={F(remaining)}");
         return f;
     }
 
     // ------------------------------------------------------------------ altyazı
-
-    private static List<SubtitleStreamInfo> SubtitlePlan(EncodeSettings s, MediaInfo m)
-    {
-        if (s.Subtitles.Mode != SubtitleMode.Keep) return [];
-        return s.Container switch
-        {
-            Container.Mkv => m.Subtitles.ToList(),
-            Container.Mp4 or Container.Mov or Container.WebM => m.Subtitles.Where(x => x.IsText).ToList(),
-            _ => []
-        };
-    }
 
     /// <summary>Kaynak altyazı codec'i hedef kapsayıcıda hangi codec'le yazılır? null = bu kapsayıcı altyazı taşımaz.</summary>
     private static string? SubtitleCodecFor(Container c, string sourceCodec) => c switch

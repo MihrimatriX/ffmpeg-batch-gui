@@ -12,12 +12,14 @@ FFmpeg tabanlı, Windows için toplu video / ses dönüştürücü. Sade bir kuy
 | Kuyruk | Sürükle bırak, klasör tarama (alt klasörler), ffprobe analizi, küçük resim, süzgeçler, çoklu seçim, sağ tık menüsü, kalıcı kuyruk (kapanıp açılınca geri gelir) |
 | Canlı kuyruk | Kuyruk çalışırken **dosya eklenir**, sıra değiştirilir (`Alt+↑/↓`, `Alt+Home/End`), tek dosya başlatılır (`Ctrl+Enter`) ya da durdurulur, bekleyen dosyanın ayarı değiştirilir |
 | Hızlı ayarlar | Ön ayar seçimi, 4 isimli kalite seviyesi (her biri tahmini boyutla), boyut karşılaştırması, kullanılacak kodlayıcı, komut önizleme |
-| Tüm ayarlar | 50+ ayar, şemadan üretilir; **Basit / Uzman** modu; arama FFmpeg bayrak adlarıyla da çalışır (`keyint`, `loudnorm`, `-bf`); her satırda karşılık gelen bayrak; canlı komut ve uyarılar |
-| Kodlayıcılar | NVENC, Quick Sync, AMF, x264, x265, SVT-AV1, libvpx-VP9, ProRes, FFV1, kopyalama. Donanım kodlayıcıları açılışta **tek karelik deneme kodlamasıyla doğrulanır** |
+| Tüm ayarlar | 70+ ayar, şemadan üretilir; **Basit / Uzman** modu; arama FFmpeg bayrak adlarıyla da çalışır (`keyint`, `loudnorm`, `-bf`); her satırda karşılık gelen bayrak; canlı komut ve uyarılar |
+| Kodlayıcılar | NVENC, Quick Sync, AMF, x264, x265, SVT-AV1, libvpx-VP9, ProRes, **DNxHR**, FFV1, kopyalama. Donanım kodlayıcıları açılışta **tek karelik deneme kodlamasıyla doğrulanır** |
 | Kalite | Sabit kalite (CRF/CQ), ortalama bit hızı, **hedef boyut** (iki geçiş), 10-bit, HDR koruma, HDR → SDR ton eşleme |
-| Görüntü | Ölçekleme, kare hızı sınırı, **otomatik siyah bant kırpma** (5 noktadan cropdetect), döndürme, deinterlace, gürültü azaltma |
-| Ses | AAC/Opus/MP3/FLAC/PCM/kopya, kanal indirme, **iki geçişli loudnorm** (EBU R128) |
-| Altyazı | Koru (kapsayıcıya uygun codec'e çevrilir; PGS MP4'e yazılmaz), kaldır, videoya yak, yanındaki .srt/.ass'ı ekle |
+| Görüntü | Ölçekleme, kare hızı sınırı, **otomatik siyah bant kırpma** (5 noktadan cropdetect), **orana göre kırpma** (9:16, 1:1, 4:5…), elle kırpma, döndürme, ayna / baş aşağı çevirme, deinterlace, gürültü azaltma. Telefonun yan sakladığı dikey videolar göründüğü boyutla hesaplanır |
+| Düzenleme | **Hız** (0,25×–4×, ses perdesi korunur), açılış / kapanış **karartması** (görüntü ve ses birlikte), **filigran** (PNG logo: konum, boyut, görünürlük; 10-bit videoyu bozmaz) |
+| GIF | Dosya türünü GIF yapmak yeter: palet videonun kendisinden üretilir (`palettegen` + `paletteuse`), üç kalite seviyesi, döngü seçimi; çok büyük olacak ayarlar önceden uyarılır |
+| Ses | AAC, Opus, MP3, **AC-3, E-AC-3, Vorbis**, FLAC, **ALAC**, PCM, kopya; **dile göre parça seçimi** (`tr, en` yazılır; ilk dil varsayılan parça olur), kanal indirme, ses düzeyi (dB), **iki geçişli loudnorm** (EBU R128). Kapsayıcıya yazılamayan codec (MOV'da Opus, MP4'e kopyalanan TrueHD…) iş başlamadan düzeltilir |
+| Altyazı | Koru (kapsayıcıya uygun codec'e çevrilir; PGS MP4'e yazılmaz), kaldır, videoya yak, yanındaki .srt/.ass'ı ekle; **dile göre seçim** (korurken de yakarken de) |
 | Dışa aktarma | Kaynağın yanına / tek klasör / klasör yapısını koru, ad şablonu (`{ad}_{önayar}_{tarih}`), Türkçe karakter çevirisi, çakışma politikası |
 | Toplu işlem | Ekran kartı ve işlemci için **ayrı paralel iş sınırı** (çalışırken değiştirilebilir), sıra, hata politikası (işlemciyle yeniden dene), disk alanı kontrolü, düşük öncelik, duraklat/devam |
 | Hatalar | FFmpeg hataları Türkçe açıklanır; çoğu için **tek tıkla düzeltme** (işlemci kodlayıcıya geç, MKV yap, 8-bit'e geç, stereo'ya indir, altyazıyı çıkar, özel argümanları temizle) |
@@ -55,7 +57,8 @@ src/
     Models/                     # EncodeSettings, Preset, BatchOptions, ConversionJob, MediaInfo
     Probing/                    # FFprobeParser (saf), MediaProbe (ffprobe, küçük resim, doğrulama)
     Transcoding/                # ArgumentBuilder, SettingsNormalizer, EncoderCatalog, ProgressParser,
-                                # TargetSizeCalculator, Analyzers (loudnorm, cropdetect), ArgSplitter
+                                # TargetSizeCalculator, Analyzers (loudnorm, cropdetect), ArgSplitter,
+                                # TrackSelector (dile göre parça), PictureGeometry (kırpma/ölçek sonrası boyut)
     Output/                     # OutputPathResolver (klasör modları, şablon, çakışma)
     Queue/                      # BatchEngine, ConcurrencyGate (öncelikli), ErrorExplainer, HistoryStore,
                                 # ReportWriter, WatchFolderService
@@ -67,7 +70,7 @@ src/
     Views/                      # XAML ekranları
     Infrastructure/             # WindowHelper (Mica, Snap Layouts), dönüştürücüler
 tests/
-  FFmpegBatchGui.Core.Tests/    # 91 test: birim + gerçek FFmpeg ile uçtan uca (kuyruk motoru dahil)
+  FFmpegBatchGui.Core.Tests/    # 162 test: birim + gerçek FFmpeg ile uçtan uca (kuyruk motoru dahil)
   FFmpegBatchGui.App.Tests/     # Arayüz duman testleri: pencere açılır, her sayfa gezilir (yalnızca Windows)
 tools/get-ffmpeg.ps1
 ```
@@ -82,7 +85,7 @@ tools/get-ffmpeg.ps1
 dotnet test
 ```
 
-**Çekirdek (91 test, her platformda).** `IntegrationTests`, PATH'te FFmpeg varsa gerçek dosyalar üretip 9 ön ayarla kuyruğu çalıştırır (iki geçişli loudnorm, altyazı yakma, yanındaki .srt'yi MKV'ye ekleme, klasör yapısını koruma + Türkçe karakter çevirisi, CSV rapor, VP9 iki geçişli hedef boyut, otomatik kırpma, iptal). `QueueEngineTests` kuyruk motorunu yine gerçek FFmpeg ile sınar: çalışırken ekleme, sıra değiştirme, tek işi durdurma, duraklatma, bekleyen işin ayarını değiştirme. FFmpeg yoksa bu testler atlanır.
+**Çekirdek (162 test, her platformda).** `IntegrationTests`, PATH'te FFmpeg varsa gerçek dosyalar üretip 9 ön ayarla kuyruğu çalıştırır (iki geçişli loudnorm, altyazı yakma, yanındaki .srt'yi MKV'ye ekleme, klasör yapısını koruma + Türkçe karakter çevirisi, CSV rapor, VP9 iki geçişli hedef boyut, otomatik kırpma, iptal). `QueueEngineTests` kuyruk motorunu yine gerçek FFmpeg ile sınar: çalışırken ekleme, sıra değiştirme, tek işi durdurma, duraklatma, bekleyen işin ayarını değiştirme. `FeatureIntegrationTests` iki dilli bir kaynak üretip dile göre parça seçimini, kırpma + hız + karartma + filigranı, GIF'i ve ek codec'leri (DNxHR, AC-3, ALAC, Vorbis) çalıştırır ve çıktıyı ffprobe ile ölçer. FFmpeg yoksa bu testler atlanır.
 
 **Arayüz (yalnızca Windows).** `FFmpegBatchGui.App.Tests` ana pencereyi ekran dışında gerçekten açar, her sayfayı örnek veriyle gezer ve tek bir bağlama hatasında ya da istisnada düşer. XAML'deki eksik kaynak ya da adı değişmiş komut derlemede yakalanmadığı için vardır. Linux/macOS'ta proje derlenir, `dotnet test` onu atlar.
 
@@ -90,8 +93,9 @@ dotnet test
 
 - [x] Çalışan kuyruğa canlı ekleme, sıra değiştirme, tek dosyayı başlat/durdur
 - [x] Kalıcı geçmiş, kapatırken onay
-- [ ] Ses ve altyazı parçalarını tek tek seçme; elle kırpma, hız, ses düzeyi, filigran
-- [ ] GIF ve ek codec'ler (AC-3, E-AC-3, ALAC, DNxHR), dosyaları birleştirme
+- [x] Ses ve altyazı parçalarını dile göre seçme; orana göre ve elle kırpma, çevirme, hız, karartma, ses düzeyi, filigran
+- [x] GIF ve ek codec'ler (AC-3, E-AC-3, ALAC, Vorbis, DNxHR)
+- [ ] Dosyaları birleştirme (concat)
 - [ ] VMAF hedefli kalite (ab-av1 benzeri örnek kodlamayla CRF arama)
 - [ ] Uygulama içinden FFmpeg indirme
 - [ ] Yan yana önizleme (kaynak / çıktı karesi, kaydırıcıyla), medya ayrıntıları paneli

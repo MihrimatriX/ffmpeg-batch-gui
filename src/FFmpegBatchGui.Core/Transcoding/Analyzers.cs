@@ -58,12 +58,14 @@ public static partial class Analyzers
 
     public static async Task<LoudnormMeasurement?> MeasureLoudnessAsync(string ffmpeg, MediaInfo media, EncodeSettings s, CancellationToken ct)
     {
-        if (media.Audio.Count == 0) return null;
+        // Çıktıya girecek ilk parça ölçülür: dile göre seçimde bu, dosyadaki ilk parça olmayabilir.
+        var track = TrackSelector.Audio(s, media).FirstOrDefault();
+        if (track is null) return null;
         var args = new List<string> { "-hide_banner", "-nostats" };
         if (s.TrimStart is > 0) args.AddRange(["-ss", Fmt(s.TrimStart.Value)]);
         args.AddRange(["-i", media.Path]);
         if (s.TrimEnd is > 0) args.AddRange(["-t", Fmt(s.TrimEnd.Value - (s.TrimStart ?? 0))]);
-        args.AddRange(["-map", $"0:{media.Audio[0].Index}", "-vn", "-sn",
+        args.AddRange(["-map", $"0:{track.Index}", "-vn", "-sn",
             "-af", $"loudnorm=I={Fmt(s.Audio.TargetLufs)}:TP={Fmt(s.Audio.TruePeak)}:LRA=11:print_format=json",
             "-f", "null", "-"]);
         var (_, _, stderr) = await ProcessRunner.CaptureAsync(ffmpeg, args, ct, TimeSpan.FromHours(2)).ConfigureAwait(false);

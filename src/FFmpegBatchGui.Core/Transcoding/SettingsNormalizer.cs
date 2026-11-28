@@ -29,7 +29,9 @@ public static class SettingsNormalizer
                 Container.Wav => AudioCodec.Pcm,
                 _ => s.Audio.Codec
             };
-            if (s.Audio.Codec != forced && s.Audio.Codec != AudioCodec.Copy)
+            // M4A hem AAC hem kayıpsız ALAC taşır.
+            var alacInM4a = s.Container == Container.M4a && s.Audio.Codec == AudioCodec.Alac;
+            if (s.Audio.Codec != forced && s.Audio.Codec != AudioCodec.Copy && !alacInM4a)
             {
                 w.Add($"{s.Container} dosyası için ses codec'i {forced} yapıldı.");
                 s.Audio.Codec = forced;
@@ -47,6 +49,12 @@ public static class SettingsNormalizer
             w.Add("FFV1 için kapsayıcı MKV yapıldı.");
             s.Container = Container.Mkv;
         }
+        if (s.Video.Codec == VideoCodec.DnxHr && s.Container is not (Container.Mov or Container.Mkv))
+        {
+            w.Add("DNxHR yalnızca MOV/MKV'ye yazılabilir; kapsayıcı MOV yapıldı.");
+            s.Container = Container.Mov;
+        }
+        NormalizeGif(s, media, w);
         if (s.Container == Container.WebM)
         {
             // Kaynak zaten WebM'in taşıyabildiği bir codec'teyse kopyalamak serbesttir.
@@ -56,8 +64,8 @@ public static class SettingsNormalizer
                 w.Add("WebM yalnızca VP9 ve AV1 taşır; video codec'i VP9 yapıldı.");
                 s.Video.Codec = VideoCodec.Vp9;
             }
-            var audioCopyOk = s.Audio.Codec == AudioCodec.Copy && media is { Audio.Count: > 0 } && media.Audio.All(a => a.Codec is "opus" or "vorbis");
-            if (s.Audio.Codec is not (AudioCodec.Opus or AudioCodec.None) && !audioCopyOk)
+            var audioCopyOk = s.Audio.Codec == AudioCodec.Copy && media is { Audio.Count: > 0 } && TrackSelector.Audio(s, media).All(a => a.Codec is "opus" or "vorbis");
+            if (s.Audio.Codec is not (AudioCodec.Opus or AudioCodec.Vorbis or AudioCodec.None) && !audioCopyOk)
             {
                 w.Add("WebM için ses codec'i Opus yapıldı.");
                 s.Audio.Codec = AudioCodec.Opus;
@@ -70,10 +78,39 @@ public static class SettingsNormalizer
             w.Add("MP4 sıkıştırılmamış PCM ses taşımaz; ses AAC yapıldı.");
             s.Audio.Codec = AudioCodec.Aac;
         }
-        if (mp4Like && s.Audio.Codec == AudioCodec.Copy && media?.Audio.Any(a => a.Codec.StartsWith("pcm_", StringComparison.Ordinal)) == true)
+        if (mp4Like && s.Audio.Codec == AudioCodec.Vorbis)
         {
-            w.Add("Kaynaktaki PCM ses MP4'e kopyalanamaz; ses AAC'ye kodlanacak.");
+            w.Add("MP4 içindeki Vorbis sesi çoğu oynatıcı açmaz; ses AAC yapıldı.");
             s.Audio.Codec = AudioCodec.Aac;
+        }
+        if (s.Container == Container.Mov && s.Audio.Codec is AudioCodec.Opus or AudioCodec.Flac)
+        {
+            w.Add($"MOV {(s.Audio.Codec == AudioCodec.Opus ? "Opus" : "FLAC")} ses taşımaz; ses AAC yapıldı.");
+            s.Audio.Codec = AudioCodec.Aac;
+        }
+
+        NormalizeTracks(s, media, w);
+
+        // Kopyalama: kaynağın codec'i hedef kapsayıcıya yazılamıyorsa ffmpeg daha ilk karede durur.
+        if (s.Audio.Codec == AudioCodec.Copy && media is not null && s.Container is not (Container.Mkv or Container.WebM or Container.Gif))
+        {
+            var blocked = TrackSelector.Audio(s, media).Select(a => a.Codec).FirstOrDefault(c => !CanCopyAudioInto(s.Container, c));
+            if (blocked is not null)
+            {
+                var name = blocked.StartsWith("pcm_", StringComparison.Ordinal) ? "PCM" : CodecNames.Pretty(blocked);
+                var fallback = s.Container switch
+                {
+                    Container.Mp3 => AudioCodec.Mp3,
+                    Container.Flac => AudioCodec.Flac,
+                    Container.Opus => AudioCodec.Opus,
+                    Container.Wav => AudioCodec.Pcm,
+                    _ => AudioCodec.Aac
+                };
+                w.Add(mp4Like
+                    ? $"Kaynaktaki {name} ses MP4'e kopyalanamaz; ses AAC'ye kodlanacak."
+                    : $"Kaynaktaki {name} ses bu dosya türüne kopyalanamaz; ses {fallback.ToString().ToUpperInvariant()} olarak kodlanacak.");
+                s.Audio.Codec = fallback;
+            }
         }
 
         if (s.Audio.Normalize && s.Audio.Codec == AudioCodec.Copy)
@@ -81,15 +118,32 @@ public static class SettingsNormalizer
             w.Add("Ses kopyalanırken seviye eşitlenemez; eşitleme kapatıldı.");
             s.Audio.Normalize = false;
         }
+        if (!double.IsFinite(s.Audio.GainDb)) s.Audio.GainDb = 0;
+        s.Audio.GainDb = Math.Clamp(s.Audio.GainDb, -30, 30);
+        if (s.Audio.GainDb != 0 && s.Audio.Codec == AudioCodec.Copy)
+        {
+            w.Add("Ses kopyalanırken ses düzeyi değiştirilemez; düzey ayarı uygulanmayacak.");
+            s.Audio.GainDb = 0;
+        }
+
+        NormalizePicture(s, media, w);
 
         if (s.Video.Codec == VideoCodec.Copy)
         {
             var p = s.Picture;
-            if (p.MaxHeight is not null || p.AutoCrop || p.MaxFps is not null || p.Rotate != 0 || p.Denoise != DenoiseLevel.Off || s.Color.ToneMapToSdr || s.Subtitles.Mode == SubtitleMode.BurnIn)
-                w.Add("Video kopyalanırken boyut, kırpma, filtre ve altyazı yakma uygulanamaz.");
+            var edits = p.MaxHeight is not null || p.AutoCrop || p.MaxFps is not null || p.Rotate != 0 || p.Denoise != DenoiseLevel.Off
+                        || p.FlipHorizontal || p.FlipVertical || p.CropLeft + p.CropRight + p.CropTop + p.CropBottom > 0 || p.CropAspect is not null
+                        || p.Watermark.IsEnabled || s.Color.ToneMapToSdr || s.Subtitles.Mode == SubtitleMode.BurnIn;
+            if (edits)
+                w.Add("Video kopyalanırken boyut, kırpma, filtre, filigran ve altyazı yakma uygulanamaz.");
         }
 
         NormalizeTrim(s, media, w);
+        NormalizeSpeedAndFades(s, media, w);
+
+        if (s.Subtitles.Mode == SubtitleMode.Keep && media is { Subtitles.Count: > 0 } && TrackSelector.ParseLanguages(s.Subtitles.Languages) is { Count: > 0 } subLangs
+            && TrackSelector.Subtitles(s, media).Count == 0 && s.Container is Container.Mkv or Container.Mp4 or Container.Mov or Container.WebM)
+            w.Add($"Kaynakta “{string.Join(", ", subLangs)}” dilinde uygun altyazı yok; gömülü altyazı eklenmeyecek.");
 
         if (s.Subtitles.Mode == SubtitleMode.BurnIn && media is { Subtitles.Count: > 0 } && !media.Subtitles.Any(x => x.IsText))
             w.Add("Kaynaktaki altyazılar resim tabanlı (PGS/DVD); videoya yalnızca metin altyazılar ve yanındaki .srt/.ass dosyası yakılabilir.");
@@ -99,7 +153,7 @@ public static class SettingsNormalizer
         {
             if (v.IsHdr && !s.Color.ToneMapToSdr)
             {
-                var hdrCapable = s.Video.Codec is VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 or VideoCodec.ProRes or VideoCodec.Ffv1;
+                var hdrCapable = s.Video.Codec is VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 or VideoCodec.ProRes or VideoCodec.Ffv1 or VideoCodec.DnxHr;
                 if (!hdrCapable)
                     w.Add("Kaynak HDR ama seçilen codec HDR taşımaz; renkler soluk görünebilir. “HDR’yi normal görüntüye çevir” önerilir.");
                 else if (s.Color.KeepHdr && !s.Video.TenBit && s.Video.Codec is VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9)
@@ -119,9 +173,9 @@ public static class SettingsNormalizer
         {
             var kbps = TargetSizeCalculator.VideoKbps(s, media);
             var v0 = media.PrimaryVideo;
-            if (v0 is not null)
+            if (v0 is not null && s.Video.Codec is not (VideoCodec.Copy or VideoCodec.None or VideoCodec.Gif))
             {
-                var h = Math.Min(v0.Height, s.Picture.MaxHeight ?? v0.Height);
+                var h = PictureGeometry.Compute(s, v0).Height;
                 var minKbps = h >= 1000 ? 1500 : h >= 700 ? 800 : 300;
                 if (kbps < minKbps)
                     w.Add($"Hedef boyut bu süre için çok küçük: video ≈ {kbps} kbps kalıyor. Daha düşük çözünürlük ya da daha büyük hedef önerilir.");
@@ -182,6 +236,152 @@ public static class SettingsNormalizer
         if (vs.Lookahead is < 0) vs.Lookahead = null;
         if (vs.KeyframeSeconds is <= 0) vs.KeyframeSeconds = null;
         if (s.Picture.Rotate is not (0 or 90 or 180 or 270)) s.Picture.Rotate = 0;
+    }
+
+    /// <summary>
+    /// GIF ayrı bir dünyadır: ses ve gömülü altyazı taşımaz, 256 renkle sınırlıdır ve kare aralığı saniyenin
+    /// yüzde biri cinsinden yazılır. Burada o sınırlara çekilir.
+    /// </summary>
+    private static void NormalizeGif(EncodeSettings s, MediaInfo? media, List<string> w)
+    {
+        if (s.Video.Codec == VideoCodec.Gif && s.Container != Container.Gif) s.Container = Container.Gif;
+        if (s.Container != Container.Gif) return;
+
+        s.Video.Codec = VideoCodec.Gif;
+        s.Video.Backend = EncoderBackend.Cpu;
+        s.Video.TenBit = false;
+        s.Audio.Codec = AudioCodec.None;
+        if (s.Subtitles.Mode == SubtitleMode.Keep) s.Subtitles.Mode = SubtitleMode.Drop;
+        s.Subtitles.IncludeSidecar = s.Subtitles.Mode == SubtitleMode.BurnIn;
+
+        if (s.Picture.MaxFps is null)
+        {
+            w.Add("GIF için kare hızı 15 yapıldı; “Görüntü → Kare hızı” ile değiştirebilirsiniz.");
+            s.Picture.MaxFps = 15;
+        }
+        else if (s.Picture.MaxFps > 50) s.Picture.MaxFps = 50;
+
+        var v = media?.PrimaryVideo;
+        if (v is null) return;
+        // HDR renkleri 256 renkli palete ton eşlemeden indirilirse görüntü soluk çıkar.
+        if (v.IsHdr) s.Color.ToneMapToSdr = true;
+        if (PictureGeometry.Compute(s, v).Height > 720)
+            w.Add("GIF bu çözünürlükte çok büyük olur; “Görüntü → Çözünürlük” ile 480p ya da 720p seçmeniz önerilir.");
+        var seconds = TargetSizeCalculator.EffectiveDuration(s, media!).TotalSeconds;
+        if (seconds > 30)
+            w.Add($"GIF {seconds:0} saniye sürecek ve çok büyük olacak; “Genel → Başlangıç/Bitiş” ile kısa bir bölüm seçin.");
+    }
+
+    private static void NormalizeTracks(EncodeSettings s, MediaInfo? media, List<string> w)
+    {
+        if (s.Audio.Tracks == AudioTrackSelection.ByLanguage)
+        {
+            var wanted = TrackSelector.ParseLanguages(s.Audio.Languages);
+            if (wanted.Count == 0)
+            {
+                w.Add("Ses dili yazılmadı; tüm ses parçaları alınacak.");
+                s.Audio.Tracks = AudioTrackSelection.All;
+            }
+            else if (media is not null && s.Audio.Codec != AudioCodec.None && TrackSelector.AudioLanguageMissing(s, media))
+                w.Add($"Kaynakta “{string.Join(", ", wanted)}” dilinde ses yok; ilk ses parçası kullanılacak.");
+        }
+    }
+
+    /// <summary>
+    /// Kaynaktaki ses codec'i hedef dosya türüne yeniden kodlamadan yazılabilir mi? Yazılamıyorsa ffmpeg
+    /// "codec not currently supported in container" diyerek durur. MKV her şeyi taşıdığı için buraya gelmez.
+    /// </summary>
+    private static bool CanCopyAudioInto(Container container, string codec)
+    {
+        var pcm = codec.StartsWith("pcm_", StringComparison.Ordinal);
+        switch (container)
+        {
+            case Container.Mp3: return codec == "mp3";
+            case Container.Flac: return codec == "flac";
+            case Container.Opus: return codec == "opus";
+            case Container.Wav: return pcm && codec is not ("pcm_bluray" or "pcm_dvd");
+            case Container.M4a: return codec is "aac" or "alac" or "ac3";
+        }
+
+        // MP4 ve MOV
+        if (pcm) return container == Container.Mov && codec is not ("pcm_bluray" or "pcm_dvd");
+        if (codec.StartsWith("wma", StringComparison.Ordinal) || codec.StartsWith("adpcm_", StringComparison.Ordinal)) return false;
+        if (codec is "truehd" or "mlp" or "cook" or "ra_144" or "ra_288" or "sipr" or "wavpack" or "tta" or "ape") return false;
+        if (container == Container.Mov) return codec is not ("opus" or "flac" or "dts");
+        return true;
+    }
+
+    private static void NormalizePicture(EncodeSettings s, MediaInfo? media, List<string> w)
+    {
+        var p = s.Picture;
+        p.CropLeft = Math.Max(0, p.CropLeft);
+        p.CropRight = Math.Max(0, p.CropRight);
+        p.CropTop = Math.Max(0, p.CropTop);
+        p.CropBottom = Math.Max(0, p.CropBottom);
+        if (string.IsNullOrWhiteSpace(p.CropAspect)) p.CropAspect = null;
+        else if (PictureGeometry.ParseAspect(p.CropAspect) is null)
+        {
+            w.Add($"“{p.CropAspect}” geçerli bir en-boy oranı değil (örnek: 9:16); orana göre kırpma uygulanmayacak.");
+            p.CropAspect = null;
+        }
+
+        var v = media?.PrimaryVideo;
+        if (v is not null && PictureGeometry.Compute(s, v).ManualCropRejected)
+        {
+            w.Add($"Elle kırpma {v.DisplayWidth}×{v.DisplayHeight} görüntüde bir şey bırakmıyor; kırpma uygulanmayacak.");
+            p.CropLeft = p.CropRight = p.CropTop = p.CropBottom = 0;
+        }
+
+        var wm = p.Watermark;
+        wm.Path = wm.Path?.Trim().Trim('"') ?? "";
+        wm.WidthPercent = double.IsFinite(wm.WidthPercent) ? Math.Clamp(wm.WidthPercent, 1, 100) : 15;
+        wm.Opacity = double.IsFinite(wm.Opacity) ? Math.Clamp(wm.Opacity, 5, 100) : 100;
+        wm.MarginPercent = double.IsFinite(wm.MarginPercent) ? Math.Clamp(wm.MarginPercent, 0, 25) : 2;
+    }
+
+    private static void NormalizeSpeedAndFades(EncodeSettings s, MediaInfo? media, List<string> w)
+    {
+        if (!double.IsFinite(s.Speed) || s.Speed <= 0) s.Speed = 1;
+        if (s.Speed is < 0.25 or > 4)
+        {
+            s.Speed = Math.Clamp(s.Speed, 0.25, 4);
+            w.Add($"Hız 0,25× ile 4× arasında olabilir; {s.Speed:0.##}× kullanılacak.");
+        }
+        if (s.ChangesSpeed)
+        {
+            var videoCopied = s.Video.Codec == VideoCodec.Copy && !EncodeSettings.IsAudioOnly(s.Container) && media?.HasVideo != false;
+            if (videoCopied || s.Audio.Codec == AudioCodec.Copy)
+            {
+                w.Add("Hız değişikliği yeniden kodlama gerektirir; kopyalama seçiliyken hız değiştirilmeyecek.");
+                s.Speed = 1;
+            }
+            else if (s.Subtitles.Mode == SubtitleMode.Keep)
+            {
+                // Gömülü altyazının zamanı videoyla birlikte ölçeklenemez; yanlış saniyede çıkan altyazı hiç olmamasından kötüdür.
+                if (media is { Subtitles.Count: > 0 })
+                    w.Add("Hız değişince gömülü altyazıların zamanı kayar; altyazılar çıkarıldı. Görünmesini istiyorsanız “Videoya yak” seçin.");
+                s.Subtitles.Mode = SubtitleMode.Drop;
+            }
+        }
+        else s.Speed = 1;
+
+        if (!double.IsFinite(s.FadeIn) || s.FadeIn < 0) s.FadeIn = 0;
+        if (!double.IsFinite(s.FadeOut) || s.FadeOut < 0) s.FadeOut = 0;
+        if (s.FadeIn + s.FadeOut <= 0) return;
+
+        var videoOut = s.Video.Codec is not (VideoCodec.Copy or VideoCodec.None) && !EncodeSettings.IsAudioOnly(s.Container);
+        var audioOut = s.Audio.Codec is not (AudioCodec.Copy or AudioCodec.None);
+        if (!videoOut && !audioOut)
+        {
+            w.Add("Karartma yeniden kodlama gerektirir; kopyalama seçiliyken uygulanmayacak.");
+            s.FadeIn = s.FadeOut = 0;
+        }
+        else if (media is not null && media.Duration > TimeSpan.Zero
+                 && s.FadeIn + s.FadeOut > TargetSizeCalculator.EffectiveDuration(s, media).TotalSeconds)
+        {
+            w.Add("Açılış ve kapanış karartması toplamı videodan uzun; karartma uygulanmayacak.");
+            s.FadeIn = s.FadeOut = 0;
+        }
     }
 
     private static void NormalizeTrim(EncodeSettings s, MediaInfo? media, List<string> w)

@@ -310,6 +310,21 @@ public sealed class BatchEngine
             foreach (var w in warnings) job.AppendLog("Uyarı: " + w);
             job.EncoderUsed = encoder?.Name ?? s.Audio.Codec.ToString();
 
+            if (s.Container == Container.Gif && !media.HasVideo)
+                throw new InvalidOperationException("GIF için kaynakta video olmalı; bu dosyada yalnızca ses var.");
+            // Filigran dosyası yoksa ffmpeg anlaşılmaz bir filtre hatasıyla durur; 200 dosyalık kuyrukta
+            // logosuz çıktı üretmek de istenmez. İş, nedeni açıkça söyleyerek durdurulur.
+            if (s.Picture.Watermark.IsEnabled && encoder is not null && encoder.Name != "copy" && !File.Exists(s.Picture.Watermark.Path))
+            {
+                job.Error = "Filigran resmi bulunamadı: " + s.Picture.Watermark.Path;
+                job.SuggestedFix = "Görüntü ayarlarından filigran dosyasını yeniden seçin ya da filigranı kaldırın.";
+                job.FixAction = FixAction.OpenSettings;
+                job.StartedAt = DateTime.Now;
+                started = true;
+                job.Status = JobStatus.Failed;
+                return;
+            }
+
             started = true;
             job.Status = IsPaused ? JobStatus.Paused : JobStatus.Running;
             job.StartedAt = DateTime.Now;
@@ -449,7 +464,7 @@ public sealed class BatchEngine
             if (options.Verify)
             {
                 job.Phase = "Doğrulanıyor";
-                var expectedAudio = s.Audio.Codec == AudioCodec.None ? 0 : s.Audio.Tracks == AudioTrackSelection.All ? media.Audio.Count : Math.Min(1, media.Audio.Count);
+                var expectedAudio = TrackSelector.Audio(s, media).Count;
                 // Kopyalamada kesim anahtar kareye yuvarlanır; süre birkaç saniye oynayabilir.
                 var copyTrim = encoder?.Name == "copy" && (s.TrimStart is > 0 || s.TrimEnd is > 0);
                 var check = await _probe.VerifyAsync(tempOutput, duration, encoder is not null, expectedAudio, ct,

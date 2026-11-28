@@ -38,6 +38,14 @@ public static class BuiltInPresets
                 s.Video.Codec = VideoCodec.H264; s.Video.RateControl = RateControl.AverageBitrate; s.Video.BitrateKbps = 8000;
                 s.Audio.Codec = AudioCodec.Aac; s.Audio.BitrateKbps = 192; s.Audio.Channels = 2; s.Audio.Tracks = AudioTrackSelection.FirstOnly;
             }),
+        P("dikey-9-16", "Dikey video · 9:16 kırp", "Platform", "dikey", "Yatay videoyu ortadan 9:16'ya kırpar: Reels, Shorts ve TikTok için 1080×1920.",
+            s =>
+            {
+                s.Container = Container.Mp4; s.Picture.CropAspect = "9:16"; s.Picture.MaxHeight = 1920; s.Picture.MaxFps = 60;
+                s.Video.Codec = VideoCodec.H264; s.Video.Quality = 21; s.Video.KeyframeSeconds = 2;
+                s.Audio.Codec = AudioCodec.Aac; s.Audio.BitrateKbps = 192; s.Audio.Channels = 2; s.Audio.Tracks = AudioTrackSelection.FirstOnly;
+                s.Subtitles.Mode = SubtitleMode.Drop;
+            }),
         P("steam-h264-5m", "Steam · H.264 5 Mbps", "Platform", "steam", "Mağaza fragmanı: 1080p, 5 Mbps.",
             s =>
             {
@@ -64,6 +72,12 @@ public static class BuiltInPresets
                 s.Container = Container.Mov; s.Picture.MaxHeight = 720; s.Video.Codec = VideoCodec.ProRes; s.Video.ProResProfile = ProResProfile.Proxy;
                 s.Audio.Codec = AudioCodec.Pcm;
             }),
+        P("dnxhr-hq", "DNxHR HQ", "Kurgu ara formatı", "dnxhr", "DaVinci Resolve ve Avid için; Windows'ta ProRes'ten daha yaygın desteklenir.",
+            s =>
+            {
+                s.Container = Container.Mov; s.Video.Codec = VideoCodec.DnxHr; s.Video.DnxHrProfile = DnxHrProfile.Hq;
+                s.Audio.Codec = AudioCodec.Pcm; s.Metadata.FastStart = false;
+            }),
         P("archive-hevc-10", "Arşiv · HEVC 10-bit", "Arşiv", "arsiv", "Tüm ses ve altyazılar korunur, MKV.",
             s =>
             {
@@ -80,6 +94,12 @@ public static class BuiltInPresets
             s =>
             {
                 s.Container = Container.Mp4; s.Video.Codec = VideoCodec.Copy; s.Audio.Codec = AudioCodec.Copy;
+            }),
+        P("gif-480", "GIF · 480p, 15 fps", "Araçlar", "gif", "Kısa, sessiz döngüler için. Paleti videonun kendisinden üretir; uzun videoda Başlangıç/Bitiş ile bölüm seçin.",
+            s =>
+            {
+                s.Container = Container.Gif; s.Video.Codec = VideoCodec.Gif; s.Picture.MaxHeight = 480; s.Picture.MaxFps = 15;
+                s.Audio.Codec = AudioCodec.None; s.Subtitles.Mode = SubtitleMode.Drop; s.Metadata.FastStart = false;
             }),
         P("audio-mp3", "Sesi çıkar · MP3 320", "Ses", "ses", "Videodan yalnızca ses.",
             s =>

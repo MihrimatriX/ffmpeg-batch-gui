@@ -136,14 +136,16 @@ public sealed class JobViewModel : ObservableObject
             var container = s.Container.ToString().ToUpperInvariant();
             if (s.Video.Codec == VideoCodec.None || Job.Media?.HasVideo == false)
                 return $"{s.Audio.Codec.ToString().ToUpperInvariant()} ses";
+            var res = s.Picture.MaxHeight is int h && (Job.Media?.PrimaryVideo?.DisplayHeight ?? 0) > h ? $" {h}p" : "";
+            if (s.Container == Core.Models.Container.Gif) return $"GIF{res}";
             var codec = s.Video.Codec switch
             {
                 VideoCodec.H264 => "H.264", VideoCodec.Hevc => "HEVC", VideoCodec.Av1 => "AV1", VideoCodec.Vp9 => "VP9",
-                VideoCodec.ProRes => "ProRes", VideoCodec.Ffv1 => "FFV1", _ => "Kopya"
+                VideoCodec.ProRes => "ProRes", VideoCodec.DnxHr => "DNxHR", VideoCodec.Ffv1 => "FFV1", _ => "Kopya"
             };
             var bit = s.Video.TenBit && s.Video.Codec is VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 ? " 10-bit" : "";
-            var res = s.Picture.MaxHeight is int h && (Job.Media?.PrimaryVideo?.Height ?? 0) > h ? $" {h}p" : "";
-            return $"{codec}{bit}{res} · {container}";
+            var extra = (s.ChangesSpeed ? $" {s.Speed:0.##}×" : "") + (s.Picture.CropAspect is { } aspect ? $" {aspect}" : "");
+            return $"{codec}{bit}{res}{extra} · {container}";
         }
     }
 

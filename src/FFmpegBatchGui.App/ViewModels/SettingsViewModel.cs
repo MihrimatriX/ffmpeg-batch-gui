@@ -20,6 +20,25 @@ public sealed class SettingItemViewModel : ObservableObject
     {
         Def = def;
         _target = target;
+        BrowseCommand = new RelayCommand(Browse);
+        ClearCommand = new RelayCommand(() => Write(""));
+    }
+
+    /// <summary>Dosya türündeki ayarlar için: "Gözat" ve "Kaldır".</summary>
+    public IRelayCommand BrowseCommand { get; }
+    public IRelayCommand ClearCommand { get; }
+
+    private void Browse()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = Def.FileFilter, CheckFileExists = true, Title = Def.Label };
+        var current = TextValue;
+        try
+        {
+            if (current.Length > 0 && System.IO.Path.GetDirectoryName(current) is { Length: > 0 } dir && System.IO.Directory.Exists(dir))
+                dialog.InitialDirectory = dir;
+        }
+        catch (ArgumentException) { /* elle yazılmış bozuk yol */ }
+        if (dialog.ShowDialog() == true) Write(dialog.FileName);
     }
 
     public string Label => Def.Label;
@@ -90,8 +109,10 @@ public sealed class SettingItemViewModel : ObservableObject
     public string TextValue
     {
         get => Def.Get(_target()) as string ?? "";
-        set => Write(value);
+        set => Write(value?.Trim() ?? "");
     }
+
+    public bool HasText => TextValue.Length > 0;
 
     public void Refresh() => OnPropertyChanged(string.Empty);
 }
@@ -154,9 +175,27 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
             }
             Sections.Add(section);
         }
+        TracksText = media is null ? "" : DescribeTracks(media);
         ApplyFilter();
         RefreshSummary();
     }
+
+    private static string DescribeTracks(MediaInfo m)
+    {
+        var lines = new List<string>();
+        if (m.Audio.Count > 0)
+            lines.Add("Ses: " + string.Join(", ", m.Audio.Select(a =>
+                $"{TrackSelector.DisplayName(a.Language)} ({CodecNames.Pretty(a.Codec)} {ChannelName(a.Channels)})")));
+        if (m.Subtitles.Count > 0)
+            lines.Add("Altyazı: " + string.Join(", ", m.Subtitles.Select(x =>
+                TrackSelector.DisplayName(x.Language) + (x.IsForced ? " (zorunlu)" : "") + (x.IsText ? "" : " (resim)"))));
+        return string.Join("\n", lines);
+    }
+
+    private static string ChannelName(int channels) => channels switch
+    {
+        1 => "mono", 2 => "stereo", 6 => "5.1", 8 => "7.1", 0 => "", _ => channels.ToString(CultureInfo.InvariantCulture) + " kanal"
+    };
 
     public string Title { get; }
     public string Subtitle { get; }
@@ -170,6 +209,9 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     [ObservableProperty] private string _resultText = "";
     [ObservableProperty] private string _estimateText = "";
     [ObservableProperty] private string _sourceText = "";
+    /// <summary>Kaynaktaki ses ve altyazı parçaları: "Dile göre" seçiminde neyin yazılacağını gösterir.</summary>
+    public string TracksText { get; private set; } = "";
+    public bool HasTracks => TracksText.Length > 0;
     [ObservableProperty] private bool _noResults;
     [ObservableProperty] private string _newPresetName = "";
     public ObservableCollection<string> Warnings { get; } = [];
@@ -235,6 +277,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
         var s = r.Settings;
         var codec = s.Video.Codec == VideoCodec.None || EncodeSettings.IsAudioOnly(s.Container)
             ? $"{s.Audio.Codec} ses"
+            : s.Container == Container.Gif ? "256 renk"
             : $"{s.Video.Codec}{(s.Video.TenBit ? " 10-bit" : "")}";
         ResultText = $"{codec} · {s.Container.ToString().ToUpperInvariant()}";
         SourceText = _media is null ? "—" : $"{_media.ShortDescription} · {Format.Bytes(_media.SizeBytes)}";

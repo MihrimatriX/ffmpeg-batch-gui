@@ -2,7 +2,7 @@ using FFmpegBatchGui.Core.Models;
 
 namespace FFmpegBatchGui.App.ViewModels;
 
-public enum SettingKind { Segmented, Dropdown, Toggle, Number, Slider, Text }
+public enum SettingKind { Segmented, Dropdown, Toggle, Number, Slider, Text, File }
 
 /// <summary>
 /// Bir ayarın tanımı: arayüz metni + EncodeSettings üzerindeki okuma/yazma.
@@ -28,6 +28,8 @@ public sealed class SettingDefinition
     public string OnText { get; init; } = "Açık";
     public string OffText { get; init; } = "Kapalı";
     public string Placeholder { get; init; } = "";
+    /// <summary>Dosya seçme penceresinin süzgeci (yalnızca <see cref="SettingKind.File"/>).</summary>
+    public string FileFilter { get; init; } = "Tüm dosyalar|*.*";
     /// <summary>Bu ayar yalnızca koşul doğruysa gösterilir (ör. ProRes profili yalnızca ProRes'te).</summary>
     public Func<EncodeSettings, bool>? VisibleWhen { get; init; }
 }
@@ -38,12 +40,13 @@ public static class SettingsSchema
 {
     public static readonly IReadOnlyList<SectionInfo> Sections =
     [
-        new("genel", "Genel", "Dosya türü ve hangi bölümün dönüştürüleceği"),
+        new("genel", "Genel", "Dosya türü, hangi bölümün dönüştürüleceği, hız ve karartma"),
         new("video", "Video", "Sıkıştırma yöntemi ve kalite"),
         new("goruntu", "Görüntü", "Boyut, kare hızı, kırpma ve filtreler"),
+        new("filigran", "Filigran", "Videonun üstüne logo ya da kanal işareti"),
         new("renk", "Renk ve HDR", "HDR koruma ve normal görüntüye çevirme"),
-        new("ses", "Ses", "Codec, kalite, kanallar ve seviye eşitleme"),
-        new("altyazi", "Altyazı", "Gömülü ve yanındaki altyazılar"),
+        new("ses", "Ses", "Parça seçimi, codec, kalite, kanallar ve ses düzeyi"),
+        new("altyazi", "Altyazı", "Gömülü ve yanındaki altyazılar, dil seçimi"),
         new("meta", "Meta veri ve bölümler", "Başlık, tarih, bölümler, web için hızlı başlatma"),
         new("ozel", "Özel argümanlar", "Arayüzde olmayan her FFmpeg seçeneği için"),
     ];
@@ -57,8 +60,8 @@ public static class SettingsSchema
         new()
         {
             Section = "genel", Label = "Dosya türü", Kind = SettingKind.Segmented,
-            Help = "MP4 her yerde açılır; MKV her türlü ses ve altyazıyı taşır", Flag = "-f", Keywords = "container kapsayıcı format uzantı",
-            Options = Enum((Container.Mp4, "MP4"), (Container.Mkv, "MKV"), (Container.WebM, "WebM"), (Container.Mov, "MOV"),
+            Help = "MP4 her yerde açılır; MKV her türlü ses ve altyazıyı taşır; GIF sessiz, kısa döngüler içindir", Flag = "-f", Keywords = "container kapsayıcı format uzantı gif",
+            Options = Enum((Container.Mp4, "MP4"), (Container.Mkv, "MKV"), (Container.WebM, "WebM"), (Container.Mov, "MOV"), (Container.Gif, "GIF"),
                            (Container.Mp3, "MP3"), (Container.M4a, "M4A"), (Container.Flac, "FLAC"), (Container.Opus, "Opus"), (Container.Wav, "WAV")),
             Get = s => s.Container, Set = (s, v) => s.Container = (Container)v!
         },
@@ -74,6 +77,26 @@ public static class SettingsSchema
             Help = "Bu saniyede bitir (boş = sona kadar)", Flag = "-t", Keywords = "trim kes bitiş",
             Get = s => s.TrimEnd, Set = (s, v) => s.TrimEnd = v as double?
         },
+        new()
+        {
+            Section = "genel", Label = "Hız", Kind = SettingKind.Segmented,
+            Help = "Hızlandırılmış çekim ya da ağır çekim; sesin perdesi korunur", Flag = "setpts + atempo", Keywords = "speed hız ağır çekim slow motion timelapse hızlandır",
+            Options = [new("0,25×", 0.25), new("0,5×", 0.5), new("Normal", 1.0), new("1,5×", 1.5), new("2×", 2.0), new("4×", 4.0)],
+            Get = s => s.Speed, Set = (s, v) => s.Speed = v is double d ? d : 1,
+            VisibleWhen = s => s.Video.Codec != VideoCodec.Copy && s.Audio.Codec != AudioCodec.Copy
+        },
+        new()
+        {
+            Section = "genel", Label = "Açılışta karart", Kind = SettingKind.Number, Unit = "sn",
+            Help = "Görüntü siyahtan, ses sessizlikten bu sürede gelir (boş = yok)", Flag = "fade / afade t=in", Keywords = "fade in karart açılış geçiş",
+            Get = s => s.FadeIn > 0 ? s.FadeIn : null, Set = (s, v) => s.FadeIn = (v as double?) ?? 0
+        },
+        new()
+        {
+            Section = "genel", Label = "Kapanışta karart", Kind = SettingKind.Number, Unit = "sn",
+            Help = "Sonda görüntü siyaha, ses sessizliğe bu sürede gider (boş = yok)", Flag = "fade / afade t=out", Keywords = "fade out karart kapanış geçiş",
+            Get = s => s.FadeOut > 0 ? s.FadeOut : null, Set = (s, v) => s.FadeOut = (v as double?) ?? 0
+        },
 
         // ---------------- Video
         new()
@@ -81,8 +104,22 @@ public static class SettingsSchema
             Section = "video", Label = "Codec", Kind = SettingKind.Segmented,
             Help = "AV1 en küçük dosyayı verir, H.264 en eski cihazlarda bile açılır", Flag = "-c:v", Keywords = "codec video",
             Options = Enum((VideoCodec.H264, "H.264"), (VideoCodec.Hevc, "HEVC"), (VideoCodec.Av1, "AV1"), (VideoCodec.Vp9, "VP9"),
-                           (VideoCodec.ProRes, "ProRes"), (VideoCodec.Ffv1, "FFV1"), (VideoCodec.Copy, "Kopyala"), (VideoCodec.None, "Video yok")),
-            Get = s => s.Video.Codec, Set = (s, v) => s.Video.Codec = (VideoCodec)v!
+                           (VideoCodec.ProRes, "ProRes"), (VideoCodec.DnxHr, "DNxHR"), (VideoCodec.Ffv1, "FFV1"), (VideoCodec.Copy, "Kopyala"), (VideoCodec.None, "Video yok")),
+            Get = s => s.Video.Codec, Set = (s, v) => s.Video.Codec = (VideoCodec)v!,
+            VisibleWhen = s => !IsGif(s) && !EncodeSettings.IsAudioOnly(s.Container)
+        },
+        new()
+        {
+            Section = "video", Label = "GIF kalitesi", Kind = SettingKind.Segmented,
+            Help = "Renk paleti videonun kendisinden üretilir; “Küçük dosya” 64 renk kullanır", Flag = "palettegen + paletteuse", Keywords = "gif palette dither renk",
+            Options = Enum((GifQuality.Best, "En iyi"), (GifQuality.Balanced, "Dengeli"), (GifQuality.Small, "Küçük dosya")),
+            Get = s => s.Video.GifQuality, Set = (s, v) => s.Video.GifQuality = (GifQuality)v!, VisibleWhen = IsGif
+        },
+        new()
+        {
+            Section = "video", Label = "GIF döngüsü", Kind = SettingKind.Toggle, OnText = "Sürekli tekrar eder", OffText = "Bir kez oynar",
+            Help = "Çoğu sohbet ve web sitesi sürekli dönen GIF bekler", Flag = "-loop 0", Keywords = "gif loop döngü tekrar",
+            Get = s => s.Video.GifLoop, Set = (s, v) => s.Video.GifLoop = v is true, VisibleWhen = IsGif
         },
         new()
         {
@@ -91,7 +128,7 @@ public static class SettingsSchema
             Options = Enum((EncoderBackend.Auto, "Otomatik (önce ekran kartı)"), (EncoderBackend.Nvenc, "NVIDIA NVENC"), (EncoderBackend.Qsv, "Intel Quick Sync"),
                            (EncoderBackend.Amf, "AMD AMF"), (EncoderBackend.Cpu, "İşlemci (x264/x265/SVT-AV1)")),
             Get = s => s.Video.Backend, Set = (s, v) => s.Video.Backend = (EncoderBackend)v!,
-            VisibleWhen = s => s.Video.Codec is VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9
+            VisibleWhen = IsEncodingLossy
         },
         new()
         {
@@ -150,7 +187,15 @@ public static class SettingsSchema
             Help = "HQ kurgu için standarttır; Proxy yavaş bilgisayarda akıcı kurgu sağlar", Flag = "-profile:v", Keywords = "prores",
             Options = Enum((ProResProfile.Proxy, "Proxy"), (ProResProfile.Lt, "LT"), (ProResProfile.Standard, "422"), (ProResProfile.Hq, "422 HQ"), (ProResProfile.FourFourFourFour, "4444")),
             Get = s => s.Video.ProResProfile, Set = (s, v) => s.Video.ProResProfile = (ProResProfile)v!,
-            VisibleWhen = s => s.Video.Codec == VideoCodec.ProRes
+            VisibleWhen = s => s.Video.Codec == VideoCodec.ProRes && IsReencodingVideo(s) && !IsGif(s)
+        },
+        new()
+        {
+            Section = "video", Label = "DNxHR profili", Kind = SettingKind.Segmented,
+            Help = "DaVinci Resolve ve Avid için kurgu formatı. HQ 8-bit, HQX 10-bit; LB yavaş bilgisayarda proxy içindir", Flag = "-profile:v dnxhr_hq", Keywords = "dnxhr dnxhd avid resolve kurgu",
+            Options = Enum((DnxHrProfile.Lb, "LB"), (DnxHrProfile.Sq, "SQ"), (DnxHrProfile.Hq, "HQ"), (DnxHrProfile.Hqx, "HQX 10-bit"), (DnxHrProfile.FourFourFour, "444")),
+            Get = s => s.Video.DnxHrProfile, Set = (s, v) => s.Video.DnxHrProfile = (DnxHrProfile)v!,
+            VisibleWhen = s => s.Video.Codec == VideoCodec.DnxHr && IsReencodingVideo(s) && !IsGif(s)
         },
         new()
         {
@@ -165,7 +210,7 @@ public static class SettingsSchema
             Help = "Eski televizyon ve telefonlarla uyum için", Flag = "-profile:v", Keywords = "profile level main high",
             Options = [new("Otomatik", null), new("baseline", "baseline"), new("main", "main"), new("high", "high"), new("main10", "main10")],
             Get = s => s.Video.Profile, Set = (s, v) => s.Video.Profile = v as string,
-            VisibleWhen = s => s.Video.Codec is VideoCodec.H264 or VideoCodec.Hevc
+            VisibleWhen = s => IsEncodingLossy(s) && s.Video.Codec is VideoCodec.H264 or VideoCodec.Hevc
         },
         new()
         {
@@ -210,7 +255,7 @@ public static class SettingsSchema
         {
             Section = "goruntu", Label = "Kare hızı", Kind = SettingKind.Segmented,
             Help = "En fazla bu kadar kare/sn; düşük kaynak artırılmaz", Flag = "fps=", Keywords = "fps framerate kare",
-            Options = [new("Kaynak", null), new("60", 60.0), new("30", 30.0), new("25", 25.0), new("24", 24.0)],
+            Options = [new("Kaynak", null), new("60", 60.0), new("30", 30.0), new("25", 25.0), new("24", 24.0), new("15", 15.0), new("10", 10.0)],
             Get = s => s.Picture.MaxFps, Set = (s, v) => s.Picture.MaxFps = v as double?, VisibleWhen = IsReencodingVideo
         },
         new()
@@ -221,10 +266,53 @@ public static class SettingsSchema
         },
         new()
         {
+            Section = "goruntu", Label = "Orana göre kırp", Kind = SettingKind.Segmented,
+            Help = "Görüntüyü ortadan bu en-boy oranına kırpar; yatay videoyu dikey paylaşım için 9:16 yapın", Flag = "crop", Keywords = "crop aspect oran 9:16 dikey kare reels shorts tiktok",
+            Options = [new("Kırpma", null), new("16:9", "16:9"), new("9:16", "9:16"), new("1:1", "1:1"), new("4:5", "4:5"), new("4:3", "4:3"), new("21:9", "21:9")],
+            Get = s => s.Picture.CropAspect, Set = (s, v) => s.Picture.CropAspect = v as string, VisibleWhen = IsReencodingVideo
+        },
+        new()
+        {
+            Section = "goruntu", Label = "Soldan kırp", Kind = SettingKind.Number, Unit = "piksel", Expert = true,
+            Help = "Sol kenardan atılacak piksel (boş = kırpma)", Flag = "crop=w:h:x:y", Keywords = "crop kırp sol elle manuel",
+            Get = s => Pixels(s.Picture.CropLeft), Set = (s, v) => s.Picture.CropLeft = Pixels(v), VisibleWhen = IsReencodingVideo
+        },
+        new()
+        {
+            Section = "goruntu", Label = "Sağdan kırp", Kind = SettingKind.Number, Unit = "piksel", Expert = true,
+            Help = "Sağ kenardan atılacak piksel", Flag = "crop=w:h:x:y", Keywords = "crop kırp sağ elle manuel",
+            Get = s => Pixels(s.Picture.CropRight), Set = (s, v) => s.Picture.CropRight = Pixels(v), VisibleWhen = IsReencodingVideo
+        },
+        new()
+        {
+            Section = "goruntu", Label = "Üstten kırp", Kind = SettingKind.Number, Unit = "piksel", Expert = true,
+            Help = "Üst kenardan atılacak piksel", Flag = "crop=w:h:x:y", Keywords = "crop kırp üst elle manuel",
+            Get = s => Pixels(s.Picture.CropTop), Set = (s, v) => s.Picture.CropTop = Pixels(v), VisibleWhen = IsReencodingVideo
+        },
+        new()
+        {
+            Section = "goruntu", Label = "Alttan kırp", Kind = SettingKind.Number, Unit = "piksel", Expert = true,
+            Help = "Alt kenardan atılacak piksel", Flag = "crop=w:h:x:y", Keywords = "crop kırp alt elle manuel",
+            Get = s => Pixels(s.Picture.CropBottom), Set = (s, v) => s.Picture.CropBottom = Pixels(v), VisibleWhen = IsReencodingVideo
+        },
+        new()
+        {
             Section = "goruntu", Label = "Döndür", Kind = SettingKind.Segmented,
             Help = "Telefonla yan çekilmiş videolar için", Flag = "transpose", Keywords = "rotate döndür",
             Options = [new("Yok", 0), new("90° sağa", 90), new("180°", 180), new("90° sola", 270)],
             Get = s => s.Picture.Rotate, Set = (s, v) => s.Picture.Rotate = (int)v!, VisibleWhen = IsReencodingVideo
+        },
+        new()
+        {
+            Section = "goruntu", Label = "Ayna görüntüsü", Kind = SettingKind.Toggle, OnText = "Yatay çevrildi", OffText = "Kapalı",
+            Help = "Ön kamerayla çekilen ters yazıları düzeltir", Flag = "hflip", Keywords = "flip ayna yatay çevir mirror",
+            Get = s => s.Picture.FlipHorizontal, Set = (s, v) => s.Picture.FlipHorizontal = v is true, VisibleWhen = IsReencodingVideo
+        },
+        new()
+        {
+            Section = "goruntu", Label = "Baş aşağı çevir", Kind = SettingKind.Toggle, Expert = true,
+            Help = "Görüntüyü dikey eksende ters çevirir", Flag = "vflip", Keywords = "flip dikey çevir baş aşağı",
+            Get = s => s.Picture.FlipVertical, Set = (s, v) => s.Picture.FlipVertical = v is true, VisibleWhen = IsReencodingVideo
         },
         new()
         {
@@ -246,6 +334,42 @@ public static class SettingsSchema
             Help = "Küçültürken keskinliği belirler", Flag = "flags=", Keywords = "scaler lanczos bicubic",
             Options = [new("Lanczos (keskin)", "lanczos"), new("Bicubic", "bicubic"), new("Bilinear (hızlı)", "bilinear"), new("Spline", "spline")],
             Get = s => s.Picture.Scaler, Set = (s, v) => s.Picture.Scaler = v as string ?? "lanczos", VisibleWhen = IsReencodingVideo
+        },
+
+        // ---------------- Filigran
+        new()
+        {
+            Section = "filigran", Label = "Logo dosyası", Kind = SettingKind.File, Placeholder = "Bir PNG seçin",
+            FileFilter = "Resimler|*.png;*.jpg;*.jpeg;*.webp;*.bmp|Tüm dosyalar|*.*",
+            Help = "Saydam arka planlı PNG en iyi sonucu verir (boş = filigran yok)", Flag = "movie + overlay", Keywords = "watermark filigran logo overlay kanal",
+            Get = s => s.Picture.Watermark.Path, Set = (s, v) => s.Picture.Watermark.Path = v as string ?? "", VisibleWhen = IsReencodingVideo
+        },
+        new()
+        {
+            Section = "filigran", Label = "Konum", Kind = SettingKind.Segmented,
+            Help = "Logonun videonun neresinde duracağı", Flag = "overlay=x:y", Keywords = "watermark filigran konum köşe",
+            Options = Enum((WatermarkPosition.TopLeft, "Sol üst"), (WatermarkPosition.TopRight, "Sağ üst"), (WatermarkPosition.BottomLeft, "Sol alt"),
+                           (WatermarkPosition.BottomRight, "Sağ alt"), (WatermarkPosition.Center, "Orta")),
+            Get = s => s.Picture.Watermark.Position, Set = (s, v) => s.Picture.Watermark.Position = (WatermarkPosition)v!, VisibleWhen = HasWatermark
+        },
+        new()
+        {
+            Section = "filigran", Label = "Boyut", Kind = SettingKind.Slider, Min = 3, Max = 60, LowLabel = "Küçük", HighLabel = "Büyük",
+            Help = "Logonun genişliği, video genişliğinin yüzdesi olarak", Flag = "scale=", Keywords = "watermark filigran boyut genişlik",
+            Get = s => s.Picture.Watermark.WidthPercent, Set = (s, v) => s.Picture.Watermark.WidthPercent = (double)v!, VisibleWhen = HasWatermark
+        },
+        new()
+        {
+            Section = "filigran", Label = "Görünürlük", Kind = SettingKind.Slider, Min = 10, Max = 100, LowLabel = "Soluk", HighLabel = "Tam görünür",
+            Help = "Düşük değer logoyu saydamlaştırır", Flag = "colorchannelmixer=aa=", Keywords = "watermark filigran opacity saydamlık",
+            Get = s => s.Picture.Watermark.Opacity, Set = (s, v) => s.Picture.Watermark.Opacity = (double)v!, VisibleWhen = HasWatermark
+        },
+        new()
+        {
+            Section = "filigran", Label = "Kenar boşluğu", Kind = SettingKind.Slider, Min = 0, Max = 15, LowLabel = "Kenara yapışık", HighLabel = "İçeride", Expert = true,
+            Help = "Kenardan uzaklık, video genişliğinin yüzdesi olarak", Flag = "overlay=W-w-N", Keywords = "watermark filigran margin boşluk",
+            Get = s => s.Picture.Watermark.MarginPercent, Set = (s, v) => s.Picture.Watermark.MarginPercent = (double)v!,
+            VisibleWhen = s => HasWatermark(s) && s.Picture.Watermark.Position != WatermarkPosition.Center
         },
 
         // ---------------- Renk
@@ -274,16 +398,26 @@ public static class SettingsSchema
         new()
         {
             Section = "ses", Label = "Ses parçaları", Kind = SettingKind.Segmented,
-            Help = "Hangi dillerin çıktıya gireceği", Flag = "-map 0:a", Keywords = "track dil language",
-            Options = Enum((AudioTrackSelection.All, "Tümü"), (AudioTrackSelection.FirstOnly, "Yalnızca ilki")),
-            Get = s => s.Audio.Tracks, Set = (s, v) => s.Audio.Tracks = (AudioTrackSelection)v!
+            Help = "Çok dilli dosyalarda hangi seslerin çıktıya gireceği", Flag = "-map 0:a", Keywords = "track dil language parça dublaj",
+            Options = Enum((AudioTrackSelection.All, "Tümü"), (AudioTrackSelection.FirstOnly, "Yalnızca ilki"), (AudioTrackSelection.ByLanguage, "Dile göre")),
+            Get = s => s.Audio.Tracks, Set = (s, v) => s.Audio.Tracks = (AudioTrackSelection)v!, VisibleWhen = HasAudio
         },
         new()
         {
-            Section = "ses", Label = "Codec", Kind = SettingKind.Segmented,
-            Help = "Opus en verimli, AAC en uyumlu, FLAC kayıpsız", Flag = "-c:a", Keywords = "audio codec aac opus flac mp3",
-            Options = Enum((AudioCodec.Aac, "AAC"), (AudioCodec.Opus, "Opus"), (AudioCodec.Mp3, "MP3"), (AudioCodec.Flac, "FLAC"), (AudioCodec.Pcm, "PCM"), (AudioCodec.Copy, "Kopyala"), (AudioCodec.None, "Ses yok")),
-            Get = s => s.Audio.Codec, Set = (s, v) => s.Audio.Codec = (AudioCodec)v!
+            Section = "ses", Label = "Ses dilleri", Kind = SettingKind.Text, Placeholder = "tr, en",
+            Help = "Virgülle ayırın. İlk yazdığınız dil açılışta çalan parça olur; dosyada yoksa ilk ses alınır", Flag = "-map 0:a:m:language", Keywords = "track dil language türkçe ingilizce tr en",
+            Get = s => s.Audio.Languages, Set = (s, v) => s.Audio.Languages = v as string ?? "",
+            VisibleWhen = s => HasAudio(s) && s.Audio.Tracks == AudioTrackSelection.ByLanguage
+        },
+        new()
+        {
+            Section = "ses", Label = "Codec", Kind = SettingKind.Dropdown,
+            Help = "AAC her yerde çalışır, Opus en verimlisidir; ev sineması için AC-3, kayıpsız arşiv için FLAC", Flag = "-c:a", Keywords = "audio codec aac opus flac mp3 ac3 eac3 dolby alac vorbis",
+            Options = Enum((AudioCodec.Aac, "AAC (en uyumlu)"), (AudioCodec.Opus, "Opus (en verimli)"), (AudioCodec.Mp3, "MP3"),
+                           (AudioCodec.Ac3, "AC-3 (Dolby Digital)"), (AudioCodec.Eac3, "E-AC-3 (Dolby Digital Plus)"), (AudioCodec.Vorbis, "Vorbis"),
+                           (AudioCodec.Flac, "FLAC (kayıpsız)"), (AudioCodec.Alac, "ALAC (Apple kayıpsız)"), (AudioCodec.Pcm, "PCM (sıkıştırılmamış)"),
+                           (AudioCodec.Copy, "Kopyala (yeniden kodlama yok)"), (AudioCodec.None, "Ses yok")),
+            Get = s => s.Audio.Codec, Set = (s, v) => s.Audio.Codec = (AudioCodec)v!, VisibleWhen = HasAudio
         },
         new()
         {
@@ -291,7 +425,7 @@ public static class SettingsSchema
             Help = "Konuşma için 96, müzik için 192+ yeterlidir", Flag = "-b:a", Keywords = "bitrate kbps",
             Options = [new("64", 64), new("96", 96), new("128", 128), new("160", 160), new("192", 192), new("256", 256), new("320 kbps", 320)],
             Get = s => s.Audio.BitrateKbps, Set = (s, v) => s.Audio.BitrateKbps = (int)v!,
-            VisibleWhen = s => s.Audio.Codec is AudioCodec.Aac or AudioCodec.Opus or AudioCodec.Mp3
+            VisibleWhen = s => HasAudio(s) && s.Audio.Codec is AudioCodec.Aac or AudioCodec.Opus or AudioCodec.Mp3 or AudioCodec.Ac3 or AudioCodec.Eac3 or AudioCodec.Vorbis
         },
         new()
         {
@@ -299,14 +433,22 @@ public static class SettingsSchema
             Help = "5.1 sesi telefonda dinlenecekse stereo'ya indirin", Flag = "-ac", Keywords = "stereo mono channels kanal",
             Options = [new("Kaynakla aynı", null), new("Stereo", 2), new("Mono", 1), new("5.1", 6)],
             Get = s => s.Audio.Channels, Set = (s, v) => s.Audio.Channels = v as int?,
-            VisibleWhen = s => s.Audio.Codec is not (AudioCodec.Copy or AudioCodec.None)
+            VisibleWhen = IsEncodingAudio
+        },
+        new()
+        {
+            Section = "ses", Label = "Ses düzeyi", Kind = SettingKind.Segmented,
+            Help = "Kısık kayıtları yükseltir; +6 dB yaklaşık iki kat yüksek duyulur. Çok artırmak sesi bozar", Flag = "volume=", Keywords = "volume gain ses düzeyi yükselt kıs db",
+            Options = [new("−12", -12.0), new("−6", -6.0), new("−3", -3.0), new("Aynı", 0.0), new("+3", 3.0), new("+6", 6.0), new("+12 dB", 12.0)],
+            Get = s => s.Audio.GainDb, Set = (s, v) => s.Audio.GainDb = v is double d ? d : 0,
+            VisibleWhen = s => IsEncodingAudio(s) && !s.Audio.Normalize
         },
         new()
         {
             Section = "ses", Label = "Ses seviyesini eşitle", Kind = SettingKind.Toggle, OnText = "Açık",
             Help = "Videolar arası ses yüksekliği farkını giderir (EBU R128)", Flag = "loudnorm", Keywords = "loudnorm normalize lufs seviye",
             Get = s => s.Audio.Normalize, Set = (s, v) => s.Audio.Normalize = v is true,
-            VisibleWhen = s => s.Audio.Codec is not (AudioCodec.Copy or AudioCodec.None)
+            VisibleWhen = IsEncodingAudio
         },
         new()
         {
@@ -314,13 +456,13 @@ public static class SettingsSchema
             Help = "YouTube/Spotify −14, podcast −16, yayın −23 LUFS", Flag = "I=", Keywords = "lufs loudnorm",
             Options = [new("−14 LUFS", -14.0), new("−16 LUFS", -16.0), new("−23 LUFS", -23.0)],
             Get = s => s.Audio.TargetLufs, Set = (s, v) => s.Audio.TargetLufs = (double)v!,
-            VisibleWhen = s => s.Audio.Normalize
+            VisibleWhen = s => IsEncodingAudio(s) && s.Audio.Normalize
         },
         new()
         {
             Section = "ses", Label = "Önce ölç, sonra uygula", Kind = SettingKind.Toggle, Expert = true,
             Help = "İki geçişli eşitleme daha doğrudur; ölçüm biraz zaman alır", Flag = "loudnorm measured_I", Keywords = "loudnorm 2pass",
-            Get = s => s.Audio.TwoPassNormalize, Set = (s, v) => s.Audio.TwoPassNormalize = v is true, VisibleWhen = s => s.Audio.Normalize
+            Get = s => s.Audio.TwoPassNormalize, Set = (s, v) => s.Audio.TwoPassNormalize = v is true, VisibleWhen = s => IsEncodingAudio(s) && s.Audio.Normalize
         },
         new()
         {
@@ -328,7 +470,7 @@ public static class SettingsSchema
             Help = "Çoğu video 48 kHz kullanır", Flag = "-ar", Keywords = "sample rate khz",
             Options = [new("Kaynakla aynı", null), new("48 kHz", 48000), new("44,1 kHz", 44100)],
             Get = s => s.Audio.SampleRate, Set = (s, v) => s.Audio.SampleRate = v as int?,
-            VisibleWhen = s => s.Audio.Codec is not (AudioCodec.Copy or AudioCodec.None)
+            VisibleWhen = IsEncodingAudio
         },
 
         // ---------------- Altyazı
@@ -343,7 +485,15 @@ public static class SettingsSchema
         {
             Section = "altyazi", Label = "Yanındaki altyazı dosyasını ekle", Kind = SettingKind.Toggle,
             Help = "Aynı adlı .srt / .ass dosyası aranır", Flag = "-i dosya.srt", Keywords = "srt ass sidecar",
-            Get = s => s.Subtitles.IncludeSidecar, Set = (s, v) => s.Subtitles.IncludeSidecar = v is true
+            Get = s => s.Subtitles.IncludeSidecar, Set = (s, v) => s.Subtitles.IncludeSidecar = v is true,
+            VisibleWhen = s => s.Subtitles.Mode != SubtitleMode.Drop
+        },
+        new()
+        {
+            Section = "altyazi", Label = "Altyazı dilleri", Kind = SettingKind.Text, Placeholder = "tr, en",
+            Help = "Yalnızca bu dillerdeki gömülü altyazılar alınır; yakarken ilk bulunan dil kullanılır (boş = tümü)", Flag = "-map 0:s:m:language", Keywords = "subtitle altyazı dil language türkçe tr en",
+            Get = s => s.Subtitles.Languages, Set = (s, v) => s.Subtitles.Languages = v as string ?? "",
+            VisibleWhen = s => s.Subtitles.Mode != SubtitleMode.Drop
         },
 
         // ---------------- Meta
@@ -384,9 +534,20 @@ public static class SettingsSchema
         },
     ];
 
+    private static bool IsGif(EncodeSettings s) => s.Container == Container.Gif;
+
+    /// <summary>GIF'te codec satırı gizlidir ama görüntü her zaman yeniden kodlanır.</summary>
     private static bool IsReencodingVideo(EncodeSettings s) =>
-        s.Video.Codec is not (VideoCodec.Copy or VideoCodec.None) && !EncodeSettings.IsAudioOnly(s.Container);
+        IsGif(s) || (s.Video.Codec is not (VideoCodec.Copy or VideoCodec.None) && !EncodeSettings.IsAudioOnly(s.Container));
 
     private static bool IsEncodingLossy(EncodeSettings s) =>
-        IsReencodingVideo(s) && s.Video.Codec is VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9;
+        !IsGif(s) && IsReencodingVideo(s) && s.Video.Codec is VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9;
+
+    private static bool HasAudio(EncodeSettings s) => !IsGif(s);
+    private static bool IsEncodingAudio(EncodeSettings s) => HasAudio(s) && s.Audio.Codec is not (AudioCodec.Copy or AudioCodec.None);
+    private static bool HasWatermark(EncodeSettings s) => IsReencodingVideo(s) && s.Picture.Watermark.IsEnabled;
+
+    /// <summary>0 piksel "kırpma yok" demektir; kutu boş görünür.</summary>
+    private static double? Pixels(int value) => value > 0 ? value : null;
+    private static int Pixels(object? value) => value is double d && d > 0 ? (int)Math.Round(d) : 0;
 }

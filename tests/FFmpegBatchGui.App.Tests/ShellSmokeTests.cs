@@ -334,4 +334,93 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
         });
         AssertNoErrors("Düzeltme");
     }
+
+    [Fact]
+    public void Settings_page_shows_only_the_rows_that_apply_to_the_chosen_file_type()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("ayarlar");
+            services.Settings.ExpertMode = true; // her satır ve her şablon (dosya seçici dahil) kurulsun
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            var window = Show(main);
+            try
+            {
+                main.Queue.SelectedJob = rows[0];
+                main.Queue.OpenSettingsCommand.Execute(null);
+                WpfHost.Pump();
+                var page = Assert.IsType<SettingsViewModel>(Find<SettingsView>(window)!.DataContext);
+
+                SettingItemViewModel? Row(string label) => page.Sections.SelectMany(s => s.Visible).FirstOrDefault(i => i.Label == label);
+                void Pick(string label, object value)
+                {
+                    var row = Row(label) ?? throw new InvalidOperationException($"“{label}” satırı görünmüyor.");
+                    row.SelectedOption = row.Options.First(o => Equals(o.Value, value));
+                    WpfHost.Pump();
+                }
+
+                // Kaynaktaki parçalar özet kartında yazar: "Dile göre" seçiminde ne yazılacağını gösterir.
+                Assert.Contains("Altyazı: Türkçe (tr)", page.TracksText);
+
+                // Filigran: dosya seçilmeden yalnızca dosya satırı, seçilince konum ve boyut satırları
+                Assert.NotNull(Row("Logo dosyası"));
+                Assert.Null(Row("Konum"));
+                Row("Logo dosyası")!.TextValue = "C:\\Logolar\\kanal.png";
+                WpfHost.Pump();
+                Assert.NotNull(Row("Konum"));
+                Assert.NotNull(Row("Görünürlük"));
+                Assert.Contains("movie=", page.CommandPreview);
+                Row("Boyut")!.SliderValue = 25;
+                WpfHost.Pump();
+                Row("Logo dosyası")!.ClearCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Null(Row("Konum"));
+                Assert.DoesNotContain("movie=", page.CommandPreview);
+
+                // Dile göre ses seçimi
+                Assert.Null(Row("Ses dilleri"));
+                Pick("Ses parçaları", AudioTrackSelection.ByLanguage);
+                Row("Ses dilleri")!.TextValue = "tr";
+                WpfHost.Pump();
+                Assert.Contains(page.Warnings, w => w.Contains("“tr” dilinde ses yok")); // örnek dosyanın sesi dilsiz
+
+                // Hız, kırpma, ses düzeyi
+                Pick("Hız", 2.0);
+                Pick("Orana göre kırp", "9:16");
+                Pick("Ses düzeyi", 6.0);
+                Row("Soldan kırp")!.NumberText = "40";
+                WpfHost.Pump();
+                Assert.Contains("setpts=PTS/2", page.CommandPreview);
+                Assert.Contains("volume=6dB", page.CommandPreview);
+                Assert.Contains("crop=", page.CommandPreview);
+
+                // DNxHR profili yalnızca DNxHR seçiliyken
+                Assert.Null(Row("DNxHR profili"));
+                Pick("Codec", VideoCodec.DnxHr);
+                Assert.NotNull(Row("DNxHR profili"));
+                Assert.Null(Row("Kalite seviyesi"));
+                Assert.Contains("dnxhr_hq", page.CommandPreview);
+
+                // GIF: ses ve codec satırları kaybolur, GIF'e özgü olanlar gelir
+                Pick("Dosya türü", Container.Gif);
+                Assert.NotNull(Row("GIF kalitesi"));
+                Assert.NotNull(Row("GIF döngüsü"));
+                Assert.Null(Row("Codec"));
+                Assert.Null(Row("Ses parçaları"));
+                Assert.Null(Row("DNxHR profili"));
+                Assert.NotNull(Row("Çözünürlük"));
+                Assert.Contains("palettegen", page.CommandPreview);
+                Assert.Contains(page.Warnings, w => w.Contains("kare hızı 15"));
+
+                // Arama uzman satırlarını da bulur
+                page.SearchText = "filigran";
+                WpfHost.Pump();
+                Assert.NotNull(Row("Logo dosyası"));
+                Assert.Null(Row("Çözünürlük"));
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Ayarlar");
+    }
 }

@@ -50,7 +50,8 @@ public static class FFprobeParser
                             ColorRange = Str(s, "color_range"),
                             FieldOrder = Str(s, "field_order"),
                             IsAttachedPicture = disposition.ValueKind == JsonValueKind.Object && Int(disposition, "attached_pic") == 1,
-                            FrameCount = Long(s, "nb_frames")
+                            FrameCount = Long(s, "nb_frames"),
+                            Rotation = RotationOf(s, tags)
                         });
                         break;
                     case "audio":
@@ -103,6 +104,20 @@ public static class FFprobeParser
             Audio = audio,
             Subtitles = subs
         };
+    }
+
+    /// <summary>
+    /// Döndürme bilgisi yeni dosyalarda "Display Matrix" yan verisinde, eski telefon kayıtlarında "rotate" etiketindedir.
+    /// </summary>
+    private static int RotationOf(JsonElement stream, JsonElement tags)
+    {
+        if (stream.TryGetProperty("side_data_list", out var list) && list.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in list.EnumerateArray())
+                if (item.ValueKind == JsonValueKind.Object && item.TryGetProperty("rotation", out _))
+                    return (int)Math.Round(Dbl(item, "rotation"));
+        }
+        return tags.ValueKind == JsonValueKind.Object ? (int)Math.Round(Dbl(tags, "rotate")) : 0;
     }
 
     public static double ParseRate(string? rate)

@@ -43,7 +43,17 @@
                      Text="{Binding TextValue, UpdateSourceTrigger=LostFocus}" Tag="{Binding Placeholder}" AutomationProperties.Name="{Binding Label}" />
         </DataTemplate>
 
-        <views:SettingTemplateSelector x:Key="Selector"
+        <DataTemplate x:Key="FileTemplate" DataType="{x:Type vm:SettingItemViewModel}">
+            <DockPanel MaxWidth="460" HorizontalAlignment="Stretch">
+                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Content="Kaldır" Command="{Binding ClearCommand}"
+                        Visibility="{Binding HasText, Converter={StaticResource BoolToVis}}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Gözat…" Command="{Binding BrowseCommand}" />
+                <TextBox Style="{StaticResource FieldBox}" Text="{Binding TextValue, UpdateSourceTrigger=LostFocus}" Tag="{Binding Placeholder}"
+                         ToolTip="{Binding TextValue}" AutomationProperties.Name="{Binding Label}" />
+            </DockPanel>
+        </DataTemplate>
+
+        <views:SettingTemplateSelector x:Key="Selector" File="{StaticResource FileTemplate}"
             Segmented="{StaticResource SegmentedTemplate}" Dropdown="{StaticResource DropdownTemplate}"
             Toggle="{StaticResource ToggleTemplate}" Number="{StaticResource NumberTemplate}"
             Slider="{StaticResource SliderTemplate}" Text="{StaticResource TextTemplate}" />
@@ -194,6 +204,8 @@
                                 <TextBlock Grid.Row="2" Text="Tahmini boyut" Foreground="{StaticResource Text3Brush}" Margin="0,0,16,0" />
                                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding EstimateText}" FontWeight="SemiBold" />
                             </Grid>
+                            <TextBlock Text="{Binding TracksText}" Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0"
+                                       Visibility="{Binding HasTracks, Converter={StaticResource BoolToVis}}" />
 
                             <ItemsControl ItemsSource="{Binding Warnings}" Margin="0,12,0,0">
                                 <ItemsControl.ItemTemplate>
