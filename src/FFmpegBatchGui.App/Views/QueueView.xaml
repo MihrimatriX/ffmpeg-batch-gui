@@ -340,6 +340,37 @@
                             <Run Text="{Binding SelectedJob.FromText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding SelectedJob.DurationText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding SelectedJob.SourceSizeText, Mode=OneWay}" />
                         </TextBlock>
 
+                        <!-- Kaynağın ayrıntıları: dosya, video, her ses ve altyazı parçası ayrı satırda -->
+                        <Expander Header="Medya ayrıntıları" Margin="0,12,0,0" Foreground="{StaticResource Text2Brush}" IsExpanded="{Binding ShowDetails}"
+                                  AutomationProperties.Name="Medya ayrıntıları" ToolTip="Dosyadaki video, ses ve altyazı parçaları"
+                                  Visibility="{Binding SelectedJob.HasDetails, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                            <Border Style="{StaticResource Sunken}" Margin="0,8,0,0">
+                                <StackPanel>
+                                    <ItemsControl ItemsSource="{Binding SelectedJob.Details}" Focusable="False" AutomationProperties.Name="Medya ayrıntıları listesi">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,0,10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="92" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Label}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" MinHeight="30" Padding="10,0" Margin="-10,0,0,0" Command="{Binding CopyDetailsCommand}"
+                                            ToolTip="Ayrıntıları düz metin olarak panoya kopyalar">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" />
+                                            <TextBlock Text="Panoya kopyala" FontSize="13" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </Expander>
+
                         <!-- Birden çok satır seçiliyken: tek dosyada birleştir -->
                         <Button Style="{StaticResource SecondaryButton}" Margin="0,14,0,0" MinHeight="40" HorizontalAlignment="Stretch" Command="{Binding MergeSelectedCommand}"
                                 ToolTip="Seçili dosyaları listedeki sırayla uç uca ekler (Ctrl+M)"

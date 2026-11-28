@@ -336,6 +336,64 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     }
 
     [Fact]
+    public void Media_details_list_every_track_of_the_selected_file()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("ayrintilar");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            var window = Show(main);
+            try
+            {
+                main.Queue.SelectedJob = rows[0];
+                WpfHost.Pump();
+                var expander = FindAll<Expander>(window).Single(e => Equals(e.Header, "Medya ayrıntıları"));
+                Assert.Equal(Visibility.Visible, expander.Visibility);
+                Assert.False(expander.IsExpanded);          // kapalı başlar: yan panel kalabalıklaşmasın
+
+                main.Queue.ShowDetails = true;
+                WpfHost.Pump();
+                Assert.True(expander.IsExpanded);
+                var list = FindAll<ItemsControl>(expander).Single(i => System.Windows.Automation.AutomationProperties.GetName(i) == "Medya ayrıntıları listesi");
+                Assert.Equal(["Dosya", "Video", "Ses", "Altyazı"], list.Items.Cast<MediaDetailRow>().Select(r => r.Label));
+                // Satırlar gerçekten çizildi: etiket solda, ayrıntı sağda
+                var texts = FindAll<TextBlock>(list).Select(t => t.Text).ToList();
+                Assert.Contains("H.264 · 1920×1080 · 30 fps · 8-bit · SDR · yuv420p", texts);
+                Assert.Contains("AAC · stereo · 48 kHz · 128 kbps · dili belirtilmemiş", texts);
+                Assert.Contains("SRT · metin · Türkçe (tr)", texts);
+                Assert.StartsWith("hazir.mp4" + Environment.NewLine + "Dosya: MP4 · 22:15 · 1,60 GB" + Environment.NewLine + "Video: H.264", rows[0].DetailsText);
+                Assert.True(main.Queue.CopyDetailsCommand.CanExecute(null));
+
+                // Açık kalır: başka dosyaya geçince o dosyanın ayrıntıları görünür
+                main.Queue.SelectedJob = rows[3];
+                WpfHost.Pump();
+                Assert.True(expander.IsExpanded);
+                Assert.Same(rows[3].Details, list.ItemsSource);
+                // İlerleme ve durum değişiklikleri listeyi baştan kurdurmaz
+                var before = rows[3].Details;
+                rows[3].Job.Progress = 0.5;
+                rows[3].Refresh();
+                Assert.Same(before, rows[3].Details);
+
+                // Analiz edilemeyen dosyada gösterilecek ayrıntı yoktur
+                main.Queue.SelectedJob = rows[4];
+                WpfHost.Pump();
+                Assert.Equal(Visibility.Collapsed, expander.Visibility);
+                Assert.Empty(rows[4].Details);
+
+                // Analiz sonradan biterse ayrıntılar gelir
+                rows[4].Job.Media = FFprobeParser.Parse(rows[4].Job.SourcePath, VideoJson);
+                WpfHost.Pump();
+                Assert.Equal(Visibility.Visible, expander.Visibility);
+                Assert.Equal(4, list.Items.Count);
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Medya ayrıntıları");
+    }
+
+    [Fact]
     public void Settings_page_shows_only_the_rows_that_apply_to_the_chosen_file_type()
     {
         host.Run(() =>

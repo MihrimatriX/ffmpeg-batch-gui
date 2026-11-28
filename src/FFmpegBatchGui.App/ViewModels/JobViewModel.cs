@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.App.Services;
 using FFmpegBatchGui.Core.Models;
+using FFmpegBatchGui.Core.Probing;
 using FFmpegBatchGui.Core.Transcoding;
 
 namespace FFmpegBatchGui.App.ViewModels;
@@ -12,6 +13,7 @@ public sealed class JobViewModel : ObservableObject
 {
     private readonly AppServices _services;
     private Plan? _plan;
+    private IReadOnlyList<MediaDetailRow>? _details;
 
     /// <summary>Ayarların bu dosyaya uyarlanmış hali ve seçilecek kodlayıcı. Hesabı pahalıdır (derin kopya), bu yüzden saklanır.</summary>
     private sealed record Plan(EncodeSettings Settings, ResolvedEncoder? Encoder);
@@ -53,6 +55,7 @@ public sealed class JobViewModel : ObservableObject
             case nameof(ConversionJob.Media):
             case nameof(ConversionJob.Settings):
             case nameof(ConversionJob.Preset):
+                if (e.PropertyName == nameof(ConversionJob.Media)) _details = null;
                 _plan = null;
                 OnPropertyChanged(string.Empty);
                 break;
@@ -129,6 +132,16 @@ public sealed class JobViewModel : ObservableObject
         : Job.Status == JobStatus.Failed ? "okunamadı" : "analiz ediliyor";
     public string SourceSizeText => Format.Bytes(Job.Media?.SizeBytes ?? new FileInfoSafe(Job.SourcePath).Length);
     public string FromText => Job.Media is { Merge: MergeMode.Filter } ? "Farklı biçimler" : Job.Media?.ShortDescription ?? "—";
+
+    // ---- medya ayrıntıları
+    /// <summary>
+    /// Kaynağın ayrıntıları: dosya, video, her ses ve altyazı parçası ayrı satırda. Analiz bitmeden boştur.
+    /// Liste saklanır; satır her yenilendiğinde (ilerleme, ayar değişikliği) panel baştan kurulmasın diye.
+    /// </summary>
+    public IReadOnlyList<MediaDetailRow> Details => _details ??= Job.Media is { } m ? MediaDetails.Describe(m) : [];
+    public bool HasDetails => Details.Count > 0;
+    /// <summary>Panoya kopyalanan düz metin; ilk satır dosya adıdır.</summary>
+    public string DetailsText => FileName + Environment.NewLine + MediaDetails.ToText(Details);
 
     // ---- birleştirilmiş iş
     public bool IsMerged => Job.IsMerged;

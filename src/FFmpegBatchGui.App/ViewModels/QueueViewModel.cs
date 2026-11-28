@@ -80,6 +80,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     [ObservableProperty] private bool _isRunning;
     [ObservableProperty] private bool _isPaused;
     [ObservableProperty] private bool _showCommand;
+    /// <summary>"Medya ayrıntıları" açık mı? Seçim değişse de açık kalır: dosyaları sırayla incelemek için.</summary>
+    [ObservableProperty] private bool _showDetails;
     [ObservableProperty] private string _summaryText = "Dosya ekleyerek başlayın.";
     [ObservableProperty] private double _overallProgress;
     [ObservableProperty] private string _runningPill = "";
@@ -547,6 +549,19 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     }
 
     [RelayCommand] private void ToggleCommand() => ShowCommand = !ShowCommand;
+
+    [RelayCommand]
+    private void CopyDetails()
+    {
+        if (SelectedJob is not { HasDetails: true } vm) return;
+        try
+        {
+            Clipboard.SetText(vm.DetailsText);
+            _nav.ShowBanner("Medya ayrıntıları panoya kopyalandı.", BannerKind.Success);
+        }
+        // Pano o anda başka bir uygulamada açıksa Windows reddeder; kullanıcı yeniden deneyebilir.
+        catch (System.Runtime.InteropServices.COMException) { _nav.ShowBanner("Pano şu anda kullanılamıyor; yeniden deneyin.", BannerKind.Warning); }
+    }
 
     // ------------------------------------------------------------ çalıştırma
 
