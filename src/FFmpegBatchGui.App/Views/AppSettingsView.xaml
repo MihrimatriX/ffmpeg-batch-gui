@@ -27,7 +27,7 @@
                             Visibility="{Binding Missing, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
                             <TextBlock Foreground="{StaticResource WarningTextBrush}" TextWrapping="Wrap" FontSize="14">
-                                FFmpeg bulunamadı. “Full” sürümlerden birini indirip klasörünü seçin: zscale, libvmaf, SVT-AV1 ve tüm donanım kodlayıcıları içerirler.
+                                FFmpeg bulunamadı. Aşağıdaki düğmeyle tek tıkla indirebilir ya da kendi indirdiğiniz “full” sürümün klasörünü seçebilirsiniz.
                             </TextBlock>
                             <WrapPanel Margin="0,10,0,0">
                                 <Button Style="{StaticResource SecondaryButton}" Content="gyan.dev (full)" Margin="0,0,8,0" Command="{Binding OpenLinkCommand}" CommandParameter="https://www.gyan.dev/ffmpeg/builds/" />
@@ -35,6 +35,23 @@
                             </WrapPanel>
                         </StackPanel>
                     </Border>
+
+                    <!-- Uygulama içinden indirme: yönetici izni ve PATH gerekmez -->
+                    <DockPanel Margin="0,16,0,0">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="İptal" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding CancelDownloadCommand}"
+                                Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="{Binding DownloadLabel}" Margin="16,0,0,0" VerticalAlignment="Top"
+                                Command="{Binding DownloadFFmpegCommand}" IsEnabled="{Binding CanDownload}" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="Wrap"
+                                       Text="Yaklaşık 150 MB indirilir (BtbN GPL derlemesi: SVT-AV1, zscale, libvmaf ve tüm donanım kodlayıcıları). Dosya denenip doğrulandıktan sonra kullanıcı klasörünüze kurulur; yönetici izni gerekmez." />
+                            <StackPanel Margin="0,10,0,0" Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}">
+                                <ProgressBar Height="6" Minimum="0" Maximum="100" Value="{Binding DownloadPercent, Mode=OneWay}"
+                                             IsIndeterminate="{Binding DownloadSizeKnown, Converter={StaticResource Not}}" AutomationProperties.Name="FFmpeg indirme ilerlemesi" />
+                                <TextBlock Text="{Binding DownloadText}" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
                 </StackPanel>
             </Border>
 

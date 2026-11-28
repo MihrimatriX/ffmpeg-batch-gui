@@ -27,21 +27,22 @@ FFmpeg tabanlı, Windows için toplu video / ses dönüştürücü. Sade bir kuy
 | Güvenlik | Çıktı önce `.part` olarak yazılır, ffprobe ile doğrulanır, sonra adlandırılır; takılan FFmpeg 2 dk sonra durdurulur; Windows Job Object ile uygulama çökse bile FFmpeg arkada kalmaz. Duraklatma ve düşük öncelik bütün süreç ağacına uygulanır; böylece FFmpeg Chocolatey ya da Scoop ile (aracı program üzerinden) kurulu olsa da çalışır |
 | Bitince | Ses + görev çubuğu bildirimi, görev çubuğunda ilerleme, çıktı klasörünü aç, CSV rapor, kaynağı arşive taşı / Geri Dönüşüm Kutusu, uyku / kapat |
 | İzlenen klasörler | Klasöre düşen yeni video, kopyalanması bitince kendiliğinden kuyruğa eklenip dönüştürülür |
+| FFmpeg kurulumu | FFmpeg yoksa **Ayarlar'dan tek tıkla indirilir**: dosya geçici klasöre iner, SHA-256'sı yayımlanan listeyle karşılaştırılır, `ffmpeg -version` ile denenir ve ancak ondan sonra yerine konur. Yönetici izni ve `PATH` değişikliği gerekmez |
 
 ## Kurulum ve çalıştırma
 
-Gereken: Windows 10/11, [.NET 10 SDK](https://dotnet.microsoft.com/download), FFmpeg.
+Gereken: Windows 10/11 ve [.NET 10 SDK](https://dotnet.microsoft.com/download). FFmpeg yoksa uygulama onu **Ayarlar → “FFmpeg'i indir ve kur”** ile kendisi indirir; aşağıdaki betik aynı derlemeyi komut satırından indirmek isteyenler içindir.
 
 ```powershell
 git clone <repo> FFmpegBatchGui
 cd FFmpegBatchGui
 dotnet build
-# FFmpeg'i uygulamanın yanına indir (BtbN GPL derlemesi: zimg, libvmaf, SVT-AV1, NVENC/QSV/AMF dahil)
+# İsteğe bağlı: FFmpeg'i uygulamanın yanına indir (BtbN GPL derlemesi: zimg, libvmaf, SVT-AV1, NVENC/QSV/AMF dahil)
 powershell -ExecutionPolicy Bypass -File tools\get-ffmpeg.ps1
 dotnet run --project src/FFmpegBatchGui.App
 ```
 
-FFmpeg şu sırayla aranır: Ayarlar'da seçilen klasör → uygulama klasörü (`ffmpeg\bin`) → `PATH`.
+FFmpeg şu sırayla aranır: Ayarlar'da seçilen klasör → uygulama klasörü (`ffmpeg\bin`) → uygulamanın indirdiği kopya (`%LocalAppData%\FFmpegBatchGui\ffmpeg\bin`) → `PATH`.
 
 Tek dosya yayın:
 
@@ -62,7 +63,8 @@ src/
     Output/                     # OutputPathResolver (klasör modları, şablon, çakışma)
     Queue/                      # BatchEngine, ConcurrencyGate (öncelikli), ErrorExplainer, HistoryStore,
                                 # ReportWriter, WatchFolderService
-    Processes/                  # ProcessRunner (iptal, takılma bekçisi), Job Object, duraklat/devam
+    Processes/                  # ProcessRunner (iptal, takılma bekçisi), Job Object, duraklat/devam,
+                                # FFmpegInstaller (indir, sağlama toplamını denetle, dene, yerine koy)
     Presets/                    # Yerleşik ön ayarlar, JSON deposu
   FFmpegBatchGui.App/           # WPF arayüzü (net10.0-windows)
     Themes/Theme.xaml           # Tasarım tokenları ve kontrol stilleri
@@ -70,7 +72,7 @@ src/
     Views/                      # XAML ekranları
     Infrastructure/             # WindowHelper (Mica, Snap Layouts), dönüştürücüler
 tests/
-  FFmpegBatchGui.Core.Tests/    # 162 test: birim + gerçek FFmpeg ile uçtan uca (kuyruk motoru dahil)
+  FFmpegBatchGui.Core.Tests/    # 178 test: birim + gerçek FFmpeg ile uçtan uca (kuyruk motoru dahil)
   FFmpegBatchGui.App.Tests/     # Arayüz duman testleri: pencere açılır, her sayfa gezilir (yalnızca Windows)
 tools/get-ffmpeg.ps1
 ```
@@ -85,7 +87,7 @@ tools/get-ffmpeg.ps1
 dotnet test
 ```
 
-**Çekirdek (162 test, her platformda).** `IntegrationTests`, PATH'te FFmpeg varsa gerçek dosyalar üretip 9 ön ayarla kuyruğu çalıştırır (iki geçişli loudnorm, altyazı yakma, yanındaki .srt'yi MKV'ye ekleme, klasör yapısını koruma + Türkçe karakter çevirisi, CSV rapor, VP9 iki geçişli hedef boyut, otomatik kırpma, iptal). `QueueEngineTests` kuyruk motorunu yine gerçek FFmpeg ile sınar: çalışırken ekleme, sıra değiştirme, tek işi durdurma, duraklatma, bekleyen işin ayarını değiştirme. `FeatureIntegrationTests` iki dilli bir kaynak üretip dile göre parça seçimini, kırpma + hız + karartma + filigranı, GIF'i ve ek codec'leri (DNxHR, AC-3, ALAC, Vorbis) çalıştırır ve çıktıyı ffprobe ile ölçer. FFmpeg yoksa bu testler atlanır.
+**Çekirdek (178 test, her platformda).** `IntegrationTests`, PATH'te FFmpeg varsa gerçek dosyalar üretip 9 ön ayarla kuyruğu çalıştırır (iki geçişli loudnorm, altyazı yakma, yanındaki .srt'yi MKV'ye ekleme, klasör yapısını koruma + Türkçe karakter çevirisi, CSV rapor, VP9 iki geçişli hedef boyut, otomatik kırpma, iptal). `QueueEngineTests` kuyruk motorunu yine gerçek FFmpeg ile sınar: çalışırken ekleme, sıra değiştirme, tek işi durdurma, duraklatma, bekleyen işin ayarını değiştirme. `FeatureIntegrationTests` iki dilli bir kaynak üretip dile göre parça seçimini, kırpma + hız + karartma + filigranı, GIF'i ve ek codec'leri (DNxHR, AC-3, ALAC, Vorbis) çalıştırır ve çıktıyı ffprobe ile ölçer. FFmpeg yoksa bu testler atlanır. `FFmpegInstallerTests` indirmeyi sahte bir sunucuya karşı sınar: tutmayan sağlama toplamı, çalışmayan dosya, eksik arşiv ve iptal durumlarında çalışan kurulumun yerinde kaldığını doğrular.
 
 **Arayüz (yalnızca Windows).** `FFmpegBatchGui.App.Tests` ana pencereyi ekran dışında gerçekten açar, her sayfayı örnek veriyle gezer ve tek bir bağlama hatasında ya da istisnada düşer. XAML'deki eksik kaynak ya da adı değişmiş komut derlemede yakalanmadığı için vardır. Linux/macOS'ta proje derlenir, `dotnet test` onu atlar.
 
@@ -95,9 +97,9 @@ dotnet test
 - [x] Kalıcı geçmiş, kapatırken onay
 - [x] Ses ve altyazı parçalarını dile göre seçme; orana göre ve elle kırpma, çevirme, hız, karartma, ses düzeyi, filigran
 - [x] GIF ve ek codec'ler (AC-3, E-AC-3, ALAC, Vorbis, DNxHR)
+- [x] Uygulama içinden FFmpeg indirme (sağlama toplamı denetimiyle)
 - [ ] Dosyaları birleştirme (concat)
 - [ ] VMAF hedefli kalite (ab-av1 benzeri örnek kodlamayla CRF arama)
-- [ ] Uygulama içinden FFmpeg indirme
 - [ ] Yan yana önizleme (kaynak / çıktı karesi, kaydırıcıyla), medya ayrıntıları paneli
 - [ ] Sürükleyerek sıralama, Windows bildirimleri (toast) ve sistem tepsisi
 - [ ] Açık tema, İngilizce arayüz (resx)

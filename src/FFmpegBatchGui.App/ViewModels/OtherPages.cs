@@ -347,6 +347,61 @@ public sealed partial class AppSettingsViewModel : ObservableObject
 
     [ObservableProperty] private string _version = "";
 
+    // ---- FFmpeg'i uygulama içinden indirme
+    private CancellationTokenSource? _download;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanDownload))] private bool _isDownloading;
+    [ObservableProperty] private string _downloadText = "";
+    [ObservableProperty] private double _downloadPercent;
+    [ObservableProperty] private bool _downloadSizeKnown;
+    public bool CanDownload => !IsDownloading;
+    public string DownloadLabel => Missing ? "FFmpeg'i indir ve kur" : "FFmpeg'i güncelle";
+
+    [RelayCommand]
+    private async Task DownloadFFmpeg()
+    {
+        if (IsDownloading) return;
+        if (_services.Engine.IsRunning)
+        {
+            _nav.ShowBanner("Dönüştürme sürerken FFmpeg değiştirilemez. Kuyruğun bitmesini bekleyin ya da durdurun.", BannerKind.Info);
+            return;
+        }
+
+        _download = new CancellationTokenSource();
+        IsDownloading = true;
+        DownloadPercent = 0;
+        DownloadSizeKnown = false;
+        DownloadText = "Bağlanılıyor…";
+        // Progress<T> oluşturulduğu iş parçacığına (arayüz) geri döner.
+        var progress = new Progress<InstallProgress>(p =>
+        {
+            DownloadSizeKnown = p.Fraction is not null;
+            DownloadPercent = (p.Fraction ?? 0) * 100;
+            DownloadText = p.BytesDone > 0
+                ? p.BytesTotal > 0 ? $"{p.Stage}: {Format.Bytes(p.BytesDone)} / {Format.Bytes(p.BytesTotal)}" : $"{p.Stage}: {Format.Bytes(p.BytesDone)}"
+                : p.Stage + "…";
+        });
+        try
+        {
+            var result = await _services.InstallFFmpegAsync(progress, _download.Token);
+            if (result.Ok)
+            {
+                Refresh();
+                _ffmpegChanged();
+                _nav.ShowBanner(result.Message, BannerKind.Success);
+            }
+            else if (!result.Canceled) _nav.ShowBanner(result.Message, BannerKind.Warning);
+        }
+        finally
+        {
+            IsDownloading = false;
+            DownloadText = "";
+            _download.Dispose();
+            _download = null;
+        }
+    }
+
+    [RelayCommand] private void CancelDownload() => _download?.Cancel();
+
     private async Task LoadVersionAsync()
     {
         if (_services.Locator.FFmpeg is not { } ff) { Version = ""; return; }

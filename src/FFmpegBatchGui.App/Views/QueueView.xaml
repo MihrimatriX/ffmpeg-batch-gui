@@ -142,7 +142,7 @@
             <Border Grid.Row="2" Margin="0,16,0,0" Padding="16,12" CornerRadius="12" Background="{StaticResource WarningSoftBrush}"
                     Visibility="{Binding FFmpegMissing, Converter={StaticResource BoolToVis}}">
                 <TextBlock TextWrapping="Wrap" Foreground="{StaticResource WarningTextBrush}">
-                    FFmpeg bulunamadı. ffmpeg.exe ve ffprobe.exe'yi uygulamanın yanına ya da PATH'e koyun veya Ayarlar'dan klasörünü seçin.
+                    FFmpeg bulunamadı. Ayarlar ekranından tek tıkla indirebilir ya da bilgisayarınızdaki FFmpeg klasörünü seçebilirsiniz.
                 </TextBlock>
             </Border>
 

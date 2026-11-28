@@ -31,7 +31,7 @@ public partial class App : Application
         _services.Watch.Apply(_services.Settings.WatchFolders);
 
         if (!_services.Locator.IsAvailable)
-            _main.ShowBanner("FFmpeg bulunamadı. ffmpeg.exe ve ffprobe.exe'yi seçmek için Ayarlar'a gidin.", BannerKind.Warning, "Ayarlar'a git",
+            _main.ShowBanner("FFmpeg bulunamadı. Ayarlar'dan tek tıkla indirebilir ya da klasörünü seçebilirsiniz.", BannerKind.Warning, "Ayarlar'a git",
                 () => _main.Navigate(_main.AppSettings));
         else
             await _services.DetectEncodersAsync();

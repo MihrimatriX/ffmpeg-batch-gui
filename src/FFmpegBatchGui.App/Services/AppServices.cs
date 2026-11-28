@@ -1,3 +1,4 @@
+using System.Net.Http;
 using FFmpegBatchGui.Core.Models;
 using FFmpegBatchGui.Core.Presets;
 using FFmpegBatchGui.Core.Probing;
@@ -63,6 +64,26 @@ public sealed class AppServices : IDisposable
             if (Encoders.Available.Any(e => e.EndsWith("_amf", StringComparison.Ordinal))) hw.Add("AMF");
             return hw.Count == 0 ? "Yalnızca işlemci kodlayıcıları" : string.Join(" · ", hw);
         }
+    }
+
+    /// <summary>
+    /// FFmpeg'i indirip kullanıcı klasörüne kurar ve ayarı o kopyaya çevirir. Ayar en öncelikli arama yeridir:
+    /// yalnızca temizlenseydi, uygulamanın yanındaki ya da elle seçilmiş eski bir kopya kullanılmaya devam eder,
+    /// indirme "başarılı" görünür ama hiçbir şey değişmezdi.
+    /// </summary>
+    public async Task<InstallResult> InstallFFmpegAsync(IProgress<InstallProgress>? progress, CancellationToken ct)
+    {
+        using var http = new HttpClient();
+        // GitHub adsız istemcileri reddeder; kişisel bilgi içermeyen genel bir ad gönderilir.
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("FFmpegBatchGui");
+        var result = await new FFmpegInstaller(http).InstallAsync(FFmpegInstaller.DefaultFolder, progress, ct);
+        if (!result.Ok) return result;
+
+        Settings.FFmpegPath = result.FFmpegPath ?? "";
+        Settings.FFprobePath = result.FFprobePath ?? "";
+        SaveSettings();
+        await DetectEncodersAsync();
+        return result;
     }
 
     public void SaveSettings() => Store.Save("settings.json", Settings);
