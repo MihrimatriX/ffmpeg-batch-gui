@@ -39,6 +39,12 @@ public static class SettingsNormalizer
             if (s.Audio.Codec == AudioCodec.None) s.Audio.Codec = forced;
         }
 
+        // GIF'te dosya türü belirleyicidir: codec satırı o sırada gizlidir, bu yüzden daha önce seçilmiş bir codec
+        // (ProRes, DNxHR, FFV1) aşağıdaki kurallarla kapsayıcıyı geri çevirmemelidir. Tersine, GIF'ten başka bir
+        // türe dönüldüğünde elde kalan GIF codec'i o türü yeniden GIF'e çevirmemelidir.
+        if (s.Container == Container.Gif) s.Video.Codec = VideoCodec.Gif;
+        else if (s.Video.Codec == VideoCodec.Gif) s.Video.Codec = VideoCodec.H264;
+
         if (s.Video.Codec == VideoCodec.ProRes && s.Container is not (Container.Mov or Container.Mkv))
         {
             w.Add("ProRes yalnızca MOV/MKV'ye yazılabilir; kapsayıcı MOV yapıldı.");
@@ -244,10 +250,8 @@ public static class SettingsNormalizer
     /// </summary>
     private static void NormalizeGif(EncodeSettings s, MediaInfo? media, List<string> w)
     {
-        if (s.Video.Codec == VideoCodec.Gif && s.Container != Container.Gif) s.Container = Container.Gif;
         if (s.Container != Container.Gif) return;
 
-        s.Video.Codec = VideoCodec.Gif;
         s.Video.Backend = EncoderBackend.Cpu;
         s.Video.TenBit = false;
         s.Audio.Codec = AudioCodec.None;

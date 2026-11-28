@@ -455,6 +455,47 @@ public class TracksAndEditingTests
         Assert.Contains("-loop -1", a);
     }
 
+    [Theory]
+    [InlineData(VideoCodec.DnxHr)]
+    [InlineData(VideoCodec.ProRes)]
+    [InlineData(VideoCodec.Ffv1)]
+    [InlineData(VideoCodec.Copy)]
+    public void Choosing_gif_wins_over_a_codec_picked_earlier(VideoCodec earlier)
+    {
+        // Codec satırı GIF seçiliyken gizlidir; önceki seçim dosya türünü MOV ya da MKV'ye geri çevirmemelidir.
+        var s = new EncodeSettings { Container = Container.Gif };
+        s.Video.Codec = earlier;
+        var r = SettingsNormalizer.Normalize(s, TestData.Sdr());
+
+        Assert.Equal(Container.Gif, r.Settings.Container);
+        Assert.Equal(VideoCodec.Gif, r.Settings.Video.Codec);
+        Assert.DoesNotContain(r.Warnings, x => x.Contains("kapsayıcı"));
+
+        var (a, _) = Build(TestData.Sdr(), s, "out.gif");
+        Assert.Contains("palettegen", a);
+        Assert.Contains("-c:v gif", a);
+    }
+
+    [Fact]
+    public void Leaving_gif_for_another_file_type_gives_a_normal_video_with_sound()
+    {
+        // GIF ön ayarından başlayıp dosya türünü MP4 yapan kullanıcı yine GIF ya da sessiz bir dosya almamalı.
+        var s = BuiltInPresets.All.First(p => p.Id == "gif-480").Settings.Clone();
+        s.Container = Container.Mp4;
+        var r = SettingsNormalizer.Normalize(s, TestData.Sdr());
+
+        Assert.Equal(Container.Mp4, r.Settings.Container);
+        Assert.Equal(VideoCodec.H264, r.Settings.Video.Codec);
+        Assert.NotEqual(AudioCodec.None, r.Settings.Audio.Codec);
+
+        // Eski bir kayıtta codec GIF olarak kalmış olsa bile seçilen dosya türü geçerlidir.
+        var stale = new EncodeSettings { Container = Container.Mkv };
+        stale.Video.Codec = VideoCodec.Gif;
+        var fixedUp = SettingsNormalizer.Normalize(stale, TestData.Sdr());
+        Assert.Equal(Container.Mkv, fixedUp.Settings.Container);
+        Assert.Equal(VideoCodec.H264, fixedUp.Settings.Video.Codec);
+    }
+
     // ------------------------------------------------------------------ ek codec'ler
 
     [Fact]

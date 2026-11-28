@@ -98,8 +98,10 @@ public static class BuiltInPresets
         P("gif-480", "GIF · 480p, 15 fps", "Araçlar", "gif", "Kısa, sessiz döngüler için. Paleti videonun kendisinden üretir; uzun videoda Başlangıç/Bitiş ile bölüm seçin.",
             s =>
             {
-                s.Container = Container.Gif; s.Video.Codec = VideoCodec.Gif; s.Picture.MaxHeight = 480; s.Picture.MaxFps = 15;
-                s.Audio.Codec = AudioCodec.None; s.Subtitles.Mode = SubtitleMode.Drop; s.Metadata.FastStart = false;
+                // Codec ve ses burada yazılmaz: GIF için ikisini de normalleştirici belirler. Böylece bu ön ayardan
+                // başlayıp dosya türünü MP4'e çeviren kullanıcı sessiz ya da codec'siz bir dosyayla karşılaşmaz.
+                s.Container = Container.Gif; s.Picture.MaxHeight = 480; s.Picture.MaxFps = 15;
+                s.Subtitles.Mode = SubtitleMode.Drop; s.Metadata.FastStart = false;
             }),
         P("audio-mp3", "Sesi çıkar · MP3 320", "Ses", "ses", "Videodan yalnızca ses.",
             s =>
