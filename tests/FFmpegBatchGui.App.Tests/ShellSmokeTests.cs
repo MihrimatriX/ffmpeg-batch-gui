@@ -312,6 +312,61 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     }
 
     [Fact]
+    public void Dragged_rows_land_before_or_after_the_row_under_the_pointer()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("surukle");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            var window = Show(main);
+            try
+            {
+                var view = Find<QueueView>(window)!;
+                var list = FindAll<ListBox>(view).Single(l => l.ContextMenu is not null);
+                ListBoxItem Container(JobViewModel row) => (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(row);
+                Point Inside(JobViewModel row, double fraction) =>
+                    Container(row).TransformToAncestor(list).Transform(new Point(40, Container(row).ActualHeight * fraction));
+
+                // İmleç satırın üst yarısındaysa önüne, alt yarısındaysa arkasına; listenin altındaki boşluk "en sona"
+                Assert.Equal((Container(rows[2]), false), view.DropTargetAt(Inside(rows[2], 0.25)));
+                Assert.Equal((Container(rows[2]), true), view.DropTargetAt(Inside(rows[2], 0.75)));
+                Assert.Equal((Container(rows[0]), false), view.DropTargetAt(Inside(rows[0], 0.1)));
+                Assert.Equal((Container(rows[4]), true), view.DropTargetAt(new Point(40, list.ActualHeight - 2)));
+
+                // Tek satır en başa
+                Assert.True(main.Queue.MoveRows([rows[4]], rows[0], after: false));
+                WpfHost.Pump();
+                Assert.Equal(["okunamadi.mkv", "hazir.mp4", "suruyor.mp4", "sorunlu.mp4", "bitti.mp4"], main.Queue.Jobs.Select(j => j.FileName));
+                Assert.Equal([0d, 1d, 2d, 3d, 4d], main.Queue.Jobs.Select(j => j.Job.QueuePosition));   // kuyruk motorunun okuduğu sıra
+                Assert.Equal([rows[4]], list.SelectedItems.Cast<JobViewModel>());
+                Assert.Same(rows[4], main.Queue.SelectedJob);
+
+                // Aralarında başka satır olan iki satır birlikte, kendi sıralarını koruyarak
+                Assert.True(main.Queue.MoveRows([rows[2], rows[0]], rows[3], after: true));
+                WpfHost.Pump();
+                Assert.Equal(["okunamadi.mkv", "suruyor.mp4", "bitti.mp4", "hazir.mp4", "sorunlu.mp4"], main.Queue.Jobs.Select(j => j.FileName));
+                Assert.Equal([rows[0], rows[2]], list.SelectedItems.Cast<JobViewModel>().OrderBy(j => main.Queue.Jobs.IndexOf(j)));
+
+                // Zaten durduğu yere bırakmak hiçbir şeyi değiştirmez (kuyruk boşuna kaydedilmez)
+                Assert.False(main.Queue.MoveRows([rows[1]], rows[1], after: false));
+                Assert.False(main.Queue.MoveRows([rows[3]], rows[1], after: true));
+                Assert.False(main.Queue.MoveRows([rows[0], rows[2]], rows[2], after: false));
+
+                // Süzgeç açıkken yer, görünen listeye göre değil asıl kuyruğa göre hesaplanır
+                main.Queue.SelectedFilter = main.Queue.Filters.First(f => f.Key == "err");
+                WpfHost.Pump();
+                Assert.True(main.Queue.MoveRows([rows[2]], rows[4], after: false));
+                WpfHost.Pump();
+                Assert.Equal(["sorunlu.mp4", "okunamadi.mkv", "suruyor.mp4", "bitti.mp4", "hazir.mp4"], main.Queue.Jobs.Select(j => j.FileName));
+                Assert.Equal([rows[2]], list.SelectedItems.Cast<JobViewModel>());
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Sürükleme");
+    }
+
+    [Fact]
     public void One_click_fix_applies_to_the_row_whose_button_was_pressed()
     {
         host.Run(() =>

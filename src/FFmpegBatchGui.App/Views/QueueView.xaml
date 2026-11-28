@@ -169,6 +169,8 @@
 
                     <ListBox x:Name="JobList" Grid.Row="1" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedJob}"
                              SelectionMode="Extended" SelectionChanged="OnSelectionChanged"
+                             AllowDrop="True" PreviewMouseLeftButtonDown="OnListPreviewMouseDown" PreviewMouseLeftButtonUp="OnListPreviewMouseUp"
+                             PreviewMouseMove="OnListPreviewMouseMove" DragOver="OnListDragOver" DragLeave="OnListDragLeave" Drop="OnListDrop"
                              ItemContainerStyle="{StaticResource JobRow}" Background="Transparent" BorderThickness="0"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Kuyruktaki dosyalar">
@@ -279,6 +281,9 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <!-- Satır sürüklenirken bırakılacağı yeri gösteren çizgi; konumu arka koddan verilir -->
+                    <Border x:Name="DropLine" Grid.Row="1" Height="2" Margin="12,0" CornerRadius="1" VerticalAlignment="Top" Background="{StaticResource AccentBrush}"
+                            IsHitTestVisible="False" Visibility="Collapsed" />
 
                     <!-- Boş durum -->
                     <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="40"
@@ -301,7 +306,7 @@
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                                 Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                         <TextBlock Text="&#xE898;" Style="{StaticResource Icon}" Foreground="{StaticResource AccentBrush}" FontSize="18" Margin="0,0,12,0" />
-                        <TextBlock Text="Daha fazla dosya ya da klasör sürükleyip bırakabilirsiniz. Satıra sağ tıklayınca diğer işlemler açılır." Style="{StaticResource BodyText}" FontSize="14" />
+                        <TextBlock Text="Daha fazla dosya ya da klasör sürükleyip bırakabilirsiniz. Sırayı değiştirmek için satırı sürükleyin; sağ tıklayınca diğer işlemler açılır." Style="{StaticResource BodyText}" FontSize="14" />
                     </StackPanel>
 
                     <DockPanel VerticalAlignment="Center" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">

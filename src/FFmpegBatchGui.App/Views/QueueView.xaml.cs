@@ -1,5 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
 using FFmpegBatchGui.App.ViewModels;
 
 namespace FFmpegBatchGui.App.Views;
@@ -27,6 +30,166 @@ public partial class QueueView : UserControl
         _bound = vm;
         if (_bound is not null) _bound.ReselectRequested += OnReselectRequested;
     }
+
+    // ------------------------------------------------------------ sürükleyerek sıralama
+
+    /// <summary>Kuyruk satırlarının sürüklendiğini belirten veri biçimi; dışarıdan sürüklenen dosyalarla karışmaz.</summary>
+    private const string RowFormat = "FFmpegBatchGui.KuyrukSatirlari";
+    /// <summary>Listenin üst ve alt kenarında, sürüklerken kaydırmayı başlatan şeridin yüksekliği.</summary>
+    private const double ScrollEdge = 28;
+
+    private Point? _pressedAt;
+    private JobViewModel? _pressedRow;
+    private bool _selectOnRelease;
+
+    private void OnListPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _pressedAt = null;
+        _pressedRow = null;
+        _selectOnRelease = false;
+        // Düğmeye (tek tıkla düzeltme), kaydırma çubuğuna ya da çift tıklamaya karışılmaz.
+        if (e.ClickCount > 1 || RowOf(e.OriginalSource) is not { DataContext: JobViewModel row } item || IsInteractive(e.OriginalSource, item)) return;
+
+        _pressedAt = e.GetPosition(JobList);
+        _pressedRow = row;
+        // Dosya Gezgini'ndeki gibi: seçili birkaç satırdan birine basınca seçim hemen düşmez. Sürüklenirse hepsi
+        // birlikte taşınır; sürüklemeden bırakılırsa yalnızca basılan satır seçili kalır.
+        if (item.IsSelected && JobList.SelectedItems.Count > 1 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            _selectOnRelease = true;
+            item.Focus();
+            e.Handled = true;
+        }
+    }
+
+    private void OnListPreviewMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_selectOnRelease && _pressedRow is { } row)
+        {
+            JobList.SelectedItems.Clear();
+            JobList.SelectedItem = row;
+        }
+        _pressedAt = null;
+        _pressedRow = null;
+        _selectOnRelease = false;
+    }
+
+    private void OnListPreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_pressedAt is not { } start || _pressedRow is not { } row || e.LeftButton != MouseButtonState.Pressed) return;
+        var now = e.GetPosition(JobList);
+        if (Math.Abs(now.X - start.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(now.Y - start.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+
+        // Basılan satır seçiliyse seçimin tamamı, değilse (Ctrl ile seçimden çıkarılmışsa) yalnızca o satır taşınır.
+        var rows = JobList.SelectedItems.Contains(row) ? JobList.SelectedItems.OfType<JobViewModel>().ToList() : [row];
+        _pressedAt = null;
+        _pressedRow = null;
+        _selectOnRelease = false;
+        JobList.ReleaseMouseCapture();   // liste, basılı tutup gezdirmeyi "seçimi genişlet" sayar; sürükleme başlarken bırakılır
+        try { DragDrop.DoDragDrop(JobList, new DataObject(RowFormat, rows), DragDropEffects.Move); }
+        finally { HideDropLine(); }
+    }
+
+    private void OnListDragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(RowFormat)) return;   // dosya sürükleniyor: aşağıdaki OnDragOver bakar
+        e.Handled = true;
+        var point = e.GetPosition(JobList);
+        ScrollNearEdge(point);
+        if (DropTargetAt(point) is var (target, after))
+        {
+            e.Effects = DragDropEffects.Move;
+            ShowDropLine(target, after);
+        }
+        else
+        {
+            e.Effects = DragDropEffects.None;
+            HideDropLine();
+        }
+    }
+
+    private void OnListDragLeave(object sender, DragEventArgs e) => HideDropLine();
+
+    private void OnListDrop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(RowFormat) is not List<JobViewModel> rows) return;   // dosyalar: aşağıdaki OnDrop
+        e.Handled = true;
+        var target = DropTargetAt(e.GetPosition(JobList));
+        HideDropLine();
+        if (target is var (item, after) && item.DataContext is JobViewModel row) Vm?.MoveRows(rows, row, after);
+    }
+
+    /// <summary>
+    /// Verilen noktaya bırakılırsa satırların hangi satırın önüne ya da arkasına gireceği: imleç satırın üst
+    /// yarısındaysa önüne, alt yarısındaysa arkasına. Son satırın altındaki boşluk "en sona" demektir.
+    /// </summary>
+    /// <param name="point">Listeye göre konum.</param>
+    public (ListBoxItem Row, bool After)? DropTargetAt(Point point)
+    {
+        ListBoxItem? last = null;
+        foreach (var item in JobList.Items)
+        {
+            // Sanallaştırma: ekranda olmayan satırların kabı yoktur.
+            if (JobList.ItemContainerGenerator.ContainerFromItem(item) is not ListBoxItem { IsVisible: true } row) continue;
+            var bounds = BoundsOf(row);
+            if (point.Y < bounds.Top) return (row, false);
+            if (point.Y < bounds.Bottom) return (row, point.Y >= bounds.Top + bounds.Height / 2);
+            last = row;
+        }
+        return last is null ? null : (last, true);
+    }
+
+    private Rect BoundsOf(ListBoxItem row) => row.TransformToAncestor(JobList).TransformBounds(new Rect(row.RenderSize));
+
+    private void ShowDropLine(ListBoxItem row, bool after)
+    {
+        var bounds = BoundsOf(row);
+        var y = Math.Clamp((after ? bounds.Bottom : bounds.Top) - DropLine.Height / 2, 0, Math.Max(0, JobList.ActualHeight - DropLine.Height));
+        DropLine.Margin = new Thickness(DropLine.Margin.Left, y, DropLine.Margin.Right, 0);
+        DropLine.Visibility = Visibility.Visible;
+    }
+
+    private void HideDropLine() => DropLine.Visibility = Visibility.Collapsed;
+
+    /// <summary>Sürüklerken imleç listenin kenarına gelince liste o yöne kayar (uzun kuyrukta hedefe ulaşabilmek için).</summary>
+    private void ScrollNearEdge(Point point)
+    {
+        if (FindChild<ScrollViewer>(JobList) is not { } scroll) return;
+        if (point.Y < ScrollEdge) scroll.LineUp();
+        else if (point.Y > JobList.ActualHeight - ScrollEdge) scroll.LineDown();
+    }
+
+    private static T? FindChild<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) return match;
+            if (FindChild<T>(child) is { } deeper) return deeper;
+        }
+        return null;
+    }
+
+    /// <summary>Tıklanan öğeden yukarı çıkarak içinde bulunduğu satırı bulur. Metin parçaları (Run) görsel ağaçta değildir.</summary>
+    private static ListBoxItem? RowOf(object source)
+    {
+        for (var d = source as DependencyObject; d is not null; d = ParentOf(d))
+            if (d is ListBoxItem row) return row;
+        return null;
+    }
+
+    private static bool IsInteractive(object source, ListBoxItem row)
+    {
+        for (var d = source as DependencyObject; d is not null && !ReferenceEquals(d, row); d = ParentOf(d))
+            if (d is ButtonBase or TextBoxBase or Thumb) return true;
+        return false;
+    }
+
+    private static DependencyObject? ParentOf(DependencyObject d) =>
+        d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+
+    // ------------------------------------------------------------ dışarıdan dosya bırakma
 
     private void OnDragOver(object sender, DragEventArgs e)
     {

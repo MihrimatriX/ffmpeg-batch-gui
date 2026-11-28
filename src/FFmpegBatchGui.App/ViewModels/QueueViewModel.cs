@@ -736,6 +736,34 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         NotifySelection();
     }
 
+    /// <summary>
+    /// Sürükleyip bırakma: satırları (kendi aralarındaki sırayı koruyarak) hedef satırın önüne ya da arkasına taşır.
+    /// Yer, görünen listeye göre değil asıl kuyruğa göre hesaplanır; süzgeç ya da arama açıkken de doğru yere düşer.
+    /// </summary>
+    /// <returns>Sıra değiştiyse true.</returns>
+    public bool MoveRows(IReadOnlyList<JobViewModel> rows, JobViewModel target, bool after)
+    {
+        var moving = rows.Where(Jobs.Contains).Distinct().OrderBy(j => Jobs.IndexOf(j)).ToList();
+        if (moving.Count == 0 || !Jobs.Contains(target)) return false;
+
+        var rest = Jobs.Where(j => !moving.Contains(j)).ToList();
+        // Hedef taşınanlardan biriyse (seçimin kendi üstüne bırakılması) blok, hedefin durduğu yerde toplanır.
+        var insertAt = moving.Contains(target)
+            ? Jobs.Take(Jobs.IndexOf(target)).Count(j => !moving.Contains(j))
+            : rest.IndexOf(target) + (after ? 1 : 0);
+        var desired = rest.Take(insertAt).Concat(moving).Concat(rest.Skip(insertAt)).ToList();
+        if (desired.SequenceEqual(Jobs)) return false;
+
+        var primary = SelectedJob;
+        for (var i = 0; i < desired.Count; i++) MoveTo(desired[i], i);
+
+        _selection = moving;
+        SelectedJob = primary is not null && moving.Contains(primary) ? primary : moving[0];
+        ReselectRequested?.Invoke(moving);
+        NotifySelection();
+        return true;
+    }
+
     private void MoveTo(JobViewModel job, int index)
     {
         var from = Jobs.IndexOf(job);

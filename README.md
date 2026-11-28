@@ -9,7 +9,7 @@ FFmpeg tabanlı, Windows için toplu video / ses dönüştürücü. Sade bir kuy
 
 | | |
 |---|---|
-| Kuyruk | Sürükle bırak, klasör tarama (alt klasörler), ffprobe analizi, küçük resim, süzgeçler, çoklu seçim, sağ tık menüsü, kalıcı kuyruk (kapanıp açılınca geri gelir) |
+| Kuyruk | Sürükle bırak, klasör tarama (alt klasörler), ffprobe analizi, küçük resim, süzgeçler, çoklu seçim, sağ tık menüsü, **satırları sürükleyerek sıralama** (birkaç satır birlikte taşınır; çizgi bırakılacak yeri gösterir), kalıcı kuyruk (kapanıp açılınca geri gelir) |
 | Canlı kuyruk | Kuyruk çalışırken **dosya eklenir**, sıra değiştirilir (`Alt+↑/↓`, `Alt+Home/End`), tek dosya başlatılır (`Ctrl+Enter`) ya da durdurulur, bekleyen dosyanın ayarı değiştirilir |
 | Hızlı ayarlar | Ön ayar seçimi, 4 isimli kalite seviyesi (her biri tahmini boyutla), boyut karşılaştırması, kullanılacak kodlayıcı, komut önizleme |
 | Tüm ayarlar | 70+ ayar, şemadan üretilir; **Basit / Uzman** modu; arama FFmpeg bayrak adlarıyla da çalışır (`keyint`, `loudnorm`, `-bf`); her satırda karşılık gelen bayrak; canlı komut ve uyarılar |
@@ -108,7 +108,8 @@ dotnet test
 - [x] VMAF hedefli kalite (ab-av1 benzeri örnek kodlamayla CRF arama)
 - [x] Medya ayrıntıları paneli (her ses ve altyazı parçası ayrı satırda)
 - [ ] Yan yana önizleme (kaynak / çıktı karesi, kaydırıcıyla)
-- [ ] Sürükleyerek sıralama, Windows bildirimleri (toast) ve sistem tepsisi
+- [x] Kuyrukta sürükleyerek sıralama
+- [ ] Windows bildirimleri (toast) ve sistem tepsisi
 - [ ] Açık tema, İngilizce arayüz (resx)
 - [ ] Kurulum paketi ve GitHub Release, Explorer sağ tık menüsü (“FFmpeg Batch GUI ile dönüştür”), tek örnek
 
