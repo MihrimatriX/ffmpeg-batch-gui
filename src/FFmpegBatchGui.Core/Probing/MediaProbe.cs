@@ -29,13 +29,14 @@ public sealed class MediaProbe(FFmpegLocator locator)
     public async Task<string?> CreateThumbnailAsync(MediaInfo media, string cacheDir, CancellationToken ct)
     {
         var ffmpeg = locator.FFmpeg;
-        if (ffmpeg is null || media.PrimaryVideo is null) return null;
+        if (ffmpeg is null || media.Video.Count == 0) return null;
         Directory.CreateDirectory(cacheDir);
         var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(media.Path + media.SizeBytes)))[..16];
         var output = Path.Combine(cacheDir, hash + ".jpg");
         if (File.Exists(output)) return output;
 
-        var at = media.Duration.TotalSeconds > 4 ? media.Duration.TotalSeconds * 0.15 : 0;
+        // Kapak resmi tek karedir; ileri sarılırsa hiç kare çıkmaz.
+        var at = media.PrimaryVideo is not null && media.Duration.TotalSeconds > 4 ? media.Duration.TotalSeconds * 0.15 : 0;
         var (code, _, _) = await ProcessRunner.CaptureAsync(ffmpeg,
             ["-hide_banner", "-loglevel", "error", "-ss", at.ToString("0.##", CultureInfo.InvariantCulture), "-i", media.Path,
              "-frames:v", "1", "-vf", "scale=160:-2", "-q:v", "4", "-y", output], ct, TimeSpan.FromSeconds(30)).ConfigureAwait(false);
@@ -45,7 +46,7 @@ public sealed class MediaProbe(FFmpegLocator locator)
     public sealed record VerificationResult(bool Ok, string Message);
 
     /// <summary>Çıktının süresi ve akış sayısı beklenenle eşleşiyor mu?</summary>
-    public async Task<VerificationResult> VerifyAsync(string output, TimeSpan expectedDuration, bool expectVideo, int expectedAudio, CancellationToken ct)
+    public async Task<VerificationResult> VerifyAsync(string output, TimeSpan expectedDuration, bool expectVideo, int expectedAudio, CancellationToken ct, TimeSpan? durationTolerance = null)
     {
         MediaInfo info;
         try { info = await ProbeAsync(output, ct).ConfigureAwait(false); }
@@ -54,7 +55,7 @@ public sealed class MediaProbe(FFmpegLocator locator)
         if (expectVideo && info.PrimaryVideo is null) return new(false, "Çıktıda video akışı yok.");
         if (info.Audio.Count < expectedAudio) return new(false, $"Çıktıda {expectedAudio} ses akışı bekleniyordu, {info.Audio.Count} bulundu.");
 
-        var tolerance = Math.Max(1.0, expectedDuration.TotalSeconds * 0.02);
+        var tolerance = Math.Max(durationTolerance?.TotalSeconds ?? 1.0, expectedDuration.TotalSeconds * 0.02);
         if (expectedDuration > TimeSpan.Zero && Math.Abs(info.Duration.TotalSeconds - expectedDuration.TotalSeconds) > tolerance)
             return new(false, $"Süre uyuşmuyor: beklenen {expectedDuration:hh\\:mm\\:ss}, çıktı {info.Duration:hh\\:mm\\:ss}.");
 

@@ -125,9 +125,40 @@ public class ErrorExplainerTests
     [Fact]
     public void Falls_back_to_last_error_line()
     {
-        var e = ErrorExplainer.Explain(["something", "Error while opening encoder", ""]);
-        Assert.Contains("Error while opening encoder", e.Message);
+        var e = ErrorExplainer.Explain(["something", "Error muxing a packet", ""]);
+        Assert.Contains("Error muxing a packet", e.Message);
     }
+
+    [Fact]
+    public void Ordinary_stream_listing_is_not_mistaken_for_a_subtitle_or_layout_error()
+    {
+        // "Subtitle:" ve "channel layout" sözcükleri sağlıklı bir dökümde de geçer.
+        var e = ErrorExplainer.Explain([
+            "  Stream #0:2(tur): Subtitle: subrip (default)",
+            "[aac @ 0x1] Using a PCE to encode channel layout \"5.1(side)\"",
+            "[out#0/mp4 @ 0x2] Error muxing a packet",
+            "Conversion failed!"]);
+        Assert.Equal(FixAction.OpenSettings, e.Action);
+        Assert.Contains("Error muxing a packet", e.Message);
+    }
+
+    [Fact]
+    public void Encoder_open_failure_quotes_the_real_cause()
+    {
+        var e = ErrorExplainer.Explain([
+            "[libx264 @ 0x55d] Error setting profile high10.",
+            "[vost#0:0/libx264 @ 0x55e] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.",
+            "Conversion failed!"]);
+        Assert.Contains("Error setting profile high10.", e.Message);
+    }
+
+    [Theory]
+    [InlineData("[h264_nvenc @ 0x1] 10 bit encode not supported", FixAction.UseEightBit)]
+    [InlineData("[mp4 @ 0x1] Could not find tag for codec pcm_s16le in stream #1, codec not currently supported in container", FixAction.UseMkv)]
+    [InlineData("Unrecognized option 'foo'.", FixAction.ClearCustomArguments)]
+    [InlineData("Subtitle encoding currently only possible from text to text or bitmap to bitmap", FixAction.DropSubtitles)]
+    public void Known_errors_carry_a_one_click_fix(string line, FixAction expected) =>
+        Assert.Equal(expected, ErrorExplainer.Explain([line, "Conversion failed!"]).Action);
 }
 
 public class PresetTests

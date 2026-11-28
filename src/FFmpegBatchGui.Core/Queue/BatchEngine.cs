@@ -13,6 +13,8 @@ public sealed record BatchSummary(int Completed, int Failed, int Skipped, int Ca
 /// <summary>
 /// Kuyruk motoru. Her iş, kodlayıcısının türüne göre (ekran kartı / işlemci) ayrı bir kapıdan geçer;
 /// böylece NVENC oturum sınırı ile CPU kodlayıcılarının çok çekirdek kullanımı ayrı ayrı yönetilir.
+/// Kuyruk çalışırken yeni iş eklenebilir (<see cref="TryEnqueue"/>), tek bir iş durdurulabilir ve
+/// bekleyenlerin sırası değiştirilebilir (<see cref="ConversionJob.QueuePosition"/>).
 /// </summary>
 public sealed class BatchEngine
 {
@@ -21,14 +23,25 @@ public sealed class BatchEngine
     private readonly Func<EncoderCatalog> _catalog;
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _jobCts = new();
     private readonly ConcurrentDictionary<Guid, Process> _processes = new();
+    private readonly ConcurrentDictionary<Guid, ConversionJob> _running = new();
     private readonly HashSet<string> _reservedOutputs = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly object _sync = new();
+    private readonly List<Task> _tasks = [];
+    private readonly Dictionary<Guid, Task> _jobTasks = [];
+    private readonly List<ConversionJob> _session = [];
     private CancellationTokenSource? _queueCts;
+    private BatchOptions _options = new();
+    private string _ffmpeg = "";
+    private bool _accepting;
+    private TaskCompletionSource? _resume;
 
     public ConcurrencyGate GpuGate { get; } = new(2);
     public ConcurrencyGate CpuGate { get; } = new(1);
     public bool IsRunning { get; private set; }
     public bool IsPaused { get; private set; }
 
+    /// <summary>İş bitti, başarısız oldu, atlandı ya da iptal edildi (hiç başlamadan sıradan çıkan işler için tetiklenmez).</summary>
     public event Action<ConversionJob>? JobFinished;
     public event Action<BatchSummary>? QueueFinished;
 
@@ -41,123 +54,258 @@ public sealed class BatchEngine
 
     public async Task<BatchSummary> RunAsync(IReadOnlyList<ConversionJob> jobs, BatchOptions options, CancellationToken ct = default)
     {
-        if (IsRunning) throw new InvalidOperationException("Kuyruk zaten çalışıyor.");
         var ffmpeg = _locator.FFmpeg ?? throw new FileNotFoundException("ffmpeg bulunamadı.");
-        IsRunning = true;
+        List<ConversionJob> ordered;
+        CancellationTokenSource queueCts;
+        lock (_sync)
+        {
+            if (IsRunning) throw new InvalidOperationException("Kuyruk zaten çalışıyor.");
+            IsRunning = true;
+            IsPaused = false;
+            _resume = null;
+            _ffmpeg = ffmpeg;
+            _options = options;
+            _queueCts = queueCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            _session.Clear();
+            _tasks.Clear();
+            _jobTasks.Clear();
+            _accepting = true;
+
+            // İlk grup sırayla başlatılır; sonradan eklenenler ve kapıda bekleyenler önceliğe göre ilerler.
+            ordered = jobs.Where(j => j.CanStart).OrderBy(Priority).ThenBy(j => j.AddedAt).ToList();
+            foreach (var j in ordered) MarkQueued(j);
+        }
         var sw = Stopwatch.StartNew();
-        _queueCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         GpuGate.Limit = options.GpuParallel;
         CpuGate.Limit = options.CpuParallel;
         lock (_reservedOutputs) _reservedOutputs.Clear();
 
-        var ordered = (options.Order switch
-        {
-            QueueOrder.ShortestFirst => jobs.OrderBy(j => j.Media?.Duration ?? TimeSpan.MaxValue),
-            QueueOrder.SmallestFirst => jobs.OrderBy(j => j.Media?.SizeBytes ?? long.MaxValue),
-            _ => jobs.OrderBy(j => j.AddedAt)
-        }).Where(j => j.CanStart).ToList();
-
-        foreach (var j in ordered) { j.ResetForRun(); j.Status = JobStatus.Queued; }
-
         try
         {
-            var tasks = ordered.Select(j => RunJobWithPolicyAsync(ffmpeg, j, options, _queueCts.Token)).ToList();
-            await Task.WhenAll(tasks).ConfigureAwait(false);
+            foreach (var j in ordered)
+            {
+                var task = RunJobWithPolicyAsync(j);
+                lock (_sync)
+                {
+                    _tasks.Add(task);
+                    _jobTasks[j.Id] = task;
+                }
+            }
+
+            // Çalışırken eklenen işler de bitene kadar beklenir.
+            while (true)
+            {
+                Task[] pending;
+                lock (_sync)
+                {
+                    _tasks.RemoveAll(t => t.IsCompleted);
+                    if (_tasks.Count == 0)
+                    {
+                        _accepting = false;
+                        break;
+                    }
+                    pending = [.. _tasks];
+                }
+                await Task.WhenAll(pending).ConfigureAwait(false);
+            }
         }
         finally
         {
-            IsRunning = false;
-            IsPaused = false;
-            _queueCts.Dispose();
-            _queueCts = null;
+            lock (_sync)
+            {
+                _accepting = false;
+                IsRunning = false;
+                IsPaused = false;
+                _resume?.TrySetResult();
+                _resume = null;
+                _queueCts = null;
+            }
+            queueCts.Dispose();
         }
 
+        List<ConversionJob> session;
+        lock (_sync) session = [.. _session];
         var summary = new BatchSummary(
-            ordered.Count(j => j.Status == JobStatus.Completed),
-            ordered.Count(j => j.Status == JobStatus.Failed),
-            ordered.Count(j => j.Status == JobStatus.Skipped),
-            ordered.Count(j => j.Status == JobStatus.Canceled),
-            ordered.Where(j => j.Status == JobStatus.Completed).Sum(j => j.Media?.SizeBytes ?? 0),
-            ordered.Sum(j => j.OutputSize),
+            session.Count(j => j.Status == JobStatus.Completed),
+            session.Count(j => j.Status == JobStatus.Failed),
+            session.Count(j => j.Status == JobStatus.Skipped),
+            session.Count(j => j.Status == JobStatus.Canceled),
+            session.Where(j => j.Status == JobStatus.Completed).Sum(j => j.Media?.SizeBytes ?? 0),
+            session.Where(j => j.Status == JobStatus.Completed).Sum(j => j.OutputSize),
             sw.Elapsed);
 
-        if (options.WriteReport && ordered.Count > 0) TryWriteReport(ordered);
+        if (options.WriteReport && session.Count > 0) TryWriteReport(session.Where(j => j.IsFinished).ToList());
         QueueFinished?.Invoke(summary);
         return summary;
     }
 
-    public void CancelAll() => _queueCts?.Cancel();
+    /// <summary>
+    /// Çalışan kuyruğa iş ekler. Kuyruk çalışmıyorsa (ya da tam o anda bitiyorsa) false döner;
+    /// çağıran o zaman <see cref="RunAsync"/> ile yeni bir tur başlatır.
+    /// </summary>
+    public bool TryEnqueue(ConversionJob job)
+    {
+        lock (_sync)
+        {
+            if (!_accepting || _queueCts is null || _queueCts.IsCancellationRequested) return false;
+            if (!job.CanStart) return job.IsActive;
+            MarkQueued(job);
+            // Aynı iş az önce iptal edilip yeniden eklendiyse önceki turun temizliği (geçici dosya, kapı) bitmeden başlamasın.
+            _jobTasks.TryGetValue(job.Id, out var previous);
+            // Çağıran çoğunlukla arayüz iş parçacığıdır; işin eşzamanlı kısmı (klasör oluşturma, süreç başlatma) orada çalışmasın.
+            var task = Task.Run(async () =>
+            {
+                if (previous is not null) await previous.ConfigureAwait(false);
+                await RunJobWithPolicyAsync(job).ConfigureAwait(false);
+            });
+            _tasks.Add(task);
+            _jobTasks[job.Id] = task;
+            return true;
+        }
+    }
+
+    private void MarkQueued(ConversionJob job)
+    {
+        job.ResetForRun();
+        job.Status = JobStatus.Queued;
+        if (!_session.Contains(job)) _session.Add(job);
+    }
+
+    /// <summary>Kapıda bekleyenler arasında sıra: küçük değer önce.</summary>
+    private double Priority(ConversionJob j) => _options.Order switch
+    {
+        QueueOrder.ShortestFirst => j.Media?.Duration.TotalSeconds ?? double.MaxValue,
+        QueueOrder.SmallestFirst => j.Media?.SizeBytes ?? double.MaxValue,
+        _ => j.QueuePosition
+    };
+
+    public void CancelAll()
+    {
+        CancellationTokenSource? cts;
+        lock (_sync) cts = _queueCts;
+        try { cts?.Cancel(); } catch (ObjectDisposedException) { }
+    }
 
     public void CancelJob(ConversionJob job)
     {
-        if (_jobCts.TryGetValue(job.Id, out var cts)) cts.Cancel();
+        if (!_jobCts.TryGetValue(job.Id, out var cts)) return;
+        try { cts.Cancel(); } catch (ObjectDisposedException) { }
     }
 
     public void PauseAll()
     {
+        lock (_sync)
+        {
+            if (!IsRunning || IsPaused) return;
+            IsPaused = true;
+            _resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
         foreach (var p in _processes.Values) ProcessSuspender.Suspend(p);
-        IsPaused = true;
         foreach (var id in _processes.Keys) SetStatus(id, JobStatus.Paused);
     }
 
     public void ResumeAll()
     {
+        TaskCompletionSource? resume;
+        lock (_sync)
+        {
+            if (!IsPaused) return;
+            IsPaused = false;
+            resume = _resume;
+            _resume = null;
+        }
         foreach (var p in _processes.Values) ProcessSuspender.Resume(p);
-        IsPaused = false;
         foreach (var id in _processes.Keys) SetStatus(id, JobStatus.Running);
+        resume?.TrySetResult();
     }
 
-    private readonly ConcurrentDictionary<Guid, ConversionJob> _running = new();
+    /// <summary>Duraklatılmışken yeni iş başlatılmaz; devam edilene kadar burada beklenir.</summary>
+    private Task WaitWhilePausedAsync(CancellationToken ct)
+    {
+        Task? resume;
+        lock (_sync) resume = IsPaused ? _resume?.Task : null;
+        return resume is null ? Task.CompletedTask : resume.WaitAsync(ct);
+    }
+
     private void SetStatus(Guid id, JobStatus status)
     {
-        if (_running.TryGetValue(id, out var j)) j.Status = status;
+        if (_running.TryGetValue(id, out var j) && j.Status is JobStatus.Running or JobStatus.Paused) j.Status = status;
     }
 
-    private async Task RunJobWithPolicyAsync(string ffmpeg, ConversionJob job, BatchOptions options, CancellationToken queueToken)
+    private async Task RunJobWithPolicyAsync(ConversionJob job)
     {
-        await RunJobAsync(ffmpeg, job, options, queueToken, forceCpu: false).ConfigureAwait(false);
-
-        if (job.Status == JobStatus.Failed && options.OnError == ErrorPolicy.RetryOnce && !queueToken.IsCancellationRequested)
+        try
         {
-            var hw = job.EncoderUsed is not null && (job.EncoderUsed.Contains("nvenc") || job.EncoderUsed.Contains("qsv") || job.EncoderUsed.Contains("amf"));
-            job.AppendLog(hw ? "Donanım kodlayıcısı başarısız oldu, işlemciyle yeniden deneniyor." : "Bir kez yeniden deneniyor.");
-            job.ResetForRun();
-            await RunJobAsync(ffmpeg, job, options, queueToken, forceCpu: hw).ConfigureAwait(false);
+            var options = _options;
+            var queueToken = _queueCts?.Token ?? new CancellationToken(canceled: true);
+            await RunJobAsync(job, options, queueToken, forceCpu: false).ConfigureAwait(false);
+
+            if (job.Status == JobStatus.Failed && options.OnError == ErrorPolicy.RetryOnce && !queueToken.IsCancellationRequested)
+            {
+                var hw = job.EncoderUsed is not null && (job.EncoderUsed.Contains("nvenc") || job.EncoderUsed.Contains("qsv") || job.EncoderUsed.Contains("amf"));
+                var firstError = job.Error;
+                job.ResetForRun();
+                job.AppendLog(hw ? "Donanım kodlayıcısı başarısız oldu, işlemciyle yeniden deneniyor." : "Bir kez yeniden deneniyor.");
+                if (firstError is not null) job.AppendLog("İlk denemenin hatası: " + firstError);
+                job.Status = JobStatus.Queued;
+                await RunJobAsync(job, options, queueToken, forceCpu: hw).ConfigureAwait(false);
+            }
+
+            if (job.Status == JobStatus.Failed && options.OnError == ErrorPolicy.StopQueue) CancelAll();
+        }
+        catch (Exception ex)
+        {
+            // RunJobAsync her şeyi kendi içinde yakalar; buraya düşen beklenmedik bir durumdur ve kuyruğu düşürmemelidir.
+            job.Error = ex.Message;
+            job.Status = JobStatus.Failed;
+            job.AppendLog("Hata: " + ex);
         }
 
-        if (job.Status == JobStatus.Failed && options.OnError == ErrorPolicy.StopQueue)
-            _queueCts?.Cancel();
-
-        JobFinished?.Invoke(job);
+        if (!job.IsFinished) return; // hiç başlamadan sıradan çıktı (Hazır'a döndü)
+        try { JobFinished?.Invoke(job); }
+        catch (Exception ex) { job.AppendLog("Bildirim hatası: " + ex.Message); }
     }
 
-    private async Task RunJobAsync(string ffmpeg, ConversionJob job, BatchOptions options, CancellationToken queueToken, bool forceCpu)
+    private async Task RunJobAsync(ConversionJob job, BatchOptions options, CancellationToken queueToken, bool forceCpu)
     {
         using var jobCts = CancellationTokenSource.CreateLinkedTokenSource(queueToken);
         _jobCts[job.Id] = jobCts;
         var ct = jobCts.Token;
+        var ffmpeg = _ffmpeg;
         ConcurrencyGate? gate = null;
         string? tempOutput = null;
         string? passLog = null;
+        var started = false;
 
         try
         {
-            job.Media ??= await _probe.ProbeAsync(job.SourcePath, ct).ConfigureAwait(false);
-            var media = job.Media;
+            MediaInfo media;
+            EncodeSettings s;
+            ResolvedEncoder? encoder;
+            IReadOnlyList<string> warnings;
+            while (true)
+            {
+                // Kapıya girmeden önce yalnızca tür (ekran kartı / işlemci) gerekir. Dosya henüz analiz edilmediyse
+                // video içerdiği varsayılır; analiz kapıdan geçtikten sonra yapılır ki sıra, analizin ne kadar
+                // sürdüğüne göre değil kuyruk sırasına göre belirlensin.
+                var wanted = Prepare(job, job.Media, forceCpu).Encoder?.Resource == ResourceKind.Gpu ? GpuGate : CpuGate;
+                await wanted.WaitAsync(ct, () => Priority(job)).ConfigureAwait(false);
+                gate = wanted;
+                await WaitWhilePausedAsync(ct).ConfigureAwait(false);
+                job.Media ??= await _probe.ProbeAsync(job.SourcePath, ct).ConfigureAwait(false);
+                media = job.Media;
 
-            var normalized = SettingsNormalizer.Normalize(job.Settings, media);
-            var s = normalized.Settings;
-            foreach (var w in normalized.Warnings) job.AppendLog("Uyarı: " + w);
-            if (forceCpu) s.Video.Backend = EncoderBackend.Cpu;
+                // Sırada beklerken ayarlar değiştirilebilir. Kodlayıcı türü de değiştiyse (ekran kartı ↔ işlemci)
+                // yanlış kapıdan geçilmiş olur; yer bırakılıp doğru kapıda yeniden beklenir.
+                (s, encoder, warnings) = Prepare(job, media, forceCpu);
+                if ((encoder?.Resource == ResourceKind.Gpu ? GpuGate : CpuGate) == gate) break;
+                gate.Release();
+                gate = null;
+            }
+            foreach (var w in warnings) job.AppendLog("Uyarı: " + w);
+            job.EncoderUsed = encoder?.Name ?? s.Audio.Codec.ToString();
 
-            var encoder = media.HasVideo ? _catalog().Resolve(s.Video.Codec, s.Video.Backend) : null;
-            if (encoder is null && s.Video.Codec != VideoCodec.None && media.HasVideo)
-                throw new InvalidOperationException("Uygun video kodlayıcısı bulunamadı.");
-            job.EncoderUsed = encoder?.Name ?? (s.Audio.Codec.ToString());
-
-            gate = encoder?.Resource == ResourceKind.Gpu ? GpuGate : CpuGate;
-            await gate.WaitAsync(ct).ConfigureAwait(false);
-
+            started = true;
             job.Status = IsPaused ? JobStatus.Paused : JobStatus.Running;
             job.StartedAt = DateTime.Now;
             _running[job.Id] = job;
@@ -177,8 +325,8 @@ public sealed class BatchEngine
             }
             if (output is null)
             {
-                job.Status = JobStatus.Skipped;
                 job.Error = "Aynı adlı çıktı zaten var; ayarlara göre atlandı.";
+                job.Status = JobStatus.Skipped;
                 return;
             }
             job.OutputPath = output;
@@ -276,6 +424,7 @@ public sealed class BatchEngine
                     foreach (var l in result.StderrTail.TakeLast(15)) job.AppendLog(l);
                     job.Error = "FFmpeg 2 dakikadır yanıt vermiyordu ve durduruldu.";
                     job.SuggestedFix = "Kodlayıcıyı ya da hız ayarını değiştirip yeniden deneyin.";
+                    job.FixAction = FixAction.OpenSettings;
                     job.Status = JobStatus.Failed;
                     return;
                 }
@@ -285,6 +434,7 @@ public sealed class BatchEngine
                     foreach (var l in result.StderrTail.TakeLast(15)) job.AppendLog(l);
                     job.Error = explained.Message;
                     job.SuggestedFix = explained.Fix;
+                    job.FixAction = explained.Action;
                     job.Status = JobStatus.Failed;
                     return;
                 }
@@ -295,7 +445,10 @@ public sealed class BatchEngine
             {
                 job.Phase = "Doğrulanıyor";
                 var expectedAudio = s.Audio.Codec == AudioCodec.None ? 0 : s.Audio.Tracks == AudioTrackSelection.All ? media.Audio.Count : Math.Min(1, media.Audio.Count);
-                var check = await _probe.VerifyAsync(tempOutput, duration, encoder is not null, expectedAudio, ct).ConfigureAwait(false);
+                // Kopyalamada kesim anahtar kareye yuvarlanır; süre birkaç saniye oynayabilir.
+                var copyTrim = encoder?.Name == "copy" && (s.TrimStart is > 0 || s.TrimEnd is > 0);
+                var check = await _probe.VerifyAsync(tempOutput, duration, encoder is not null, expectedAudio, ct,
+                    copyTrim ? TimeSpan.FromSeconds(15) : null).ConfigureAwait(false);
                 job.AppendLog(check.Message);
                 if (!check.Ok)
                 {
@@ -328,8 +481,9 @@ public sealed class BatchEngine
         }
         catch (OperationCanceledException)
         {
-            job.Status = JobStatus.Canceled;
+            // Hiç başlamamış iş "iptal edildi" sayılmaz; yeniden başlatılmaya hazır bekler.
             job.Phase = null;
+            job.Status = started ? JobStatus.Canceled : JobStatus.Ready;
         }
         catch (Exception ex)
         {
@@ -341,13 +495,25 @@ public sealed class BatchEngine
         finally
         {
             gate?.Release();
-            job.FinishedAt = DateTime.Now;
+            if (started) job.FinishedAt = DateTime.Now;
             _jobCts.TryRemove(job.Id, out _);
             _processes.TryRemove(job.Id, out _);
             _running.TryRemove(job.Id, out _);
             if (tempOutput is not null) TryDelete(tempOutput);
             if (passLog is not null) CleanupPassLogs(passLog);
         }
+    }
+
+    private (EncodeSettings Settings, ResolvedEncoder? Encoder, IReadOnlyList<string> Warnings) Prepare(ConversionJob job, MediaInfo? media, bool forceCpu)
+    {
+        var normalized = SettingsNormalizer.Normalize(job.Settings, media);
+        var s = normalized.Settings;
+        if (forceCpu) s.Video.Backend = EncoderBackend.Cpu;
+        var hasVideo = media?.HasVideo ?? true;
+        var encoder = hasVideo ? _catalog().Resolve(s.Video.Codec, s.Video.Backend) : null;
+        if (encoder is null && s.Video.Codec != VideoCodec.None && hasVideo)
+            throw new InvalidOperationException("Uygun video kodlayıcısı bulunamadı.");
+        return (s, encoder, normalized.Warnings);
     }
 
     private static void EnsureDiskSpace(string dir, long needed)
@@ -368,14 +534,27 @@ public sealed class BatchEngine
         var dir = Path.GetDirectoryName(source);
         if (dir is null) return null;
         var stem = Path.GetFileNameWithoutExtension(source);
-        foreach (var ext in new[] { ".srt", ".ass", ".ssa", ".vtt" })
+        string[] extensions = [".srt", ".ass", ".ssa", ".vtt"];
+        foreach (var ext in extensions)
         {
             var p = Path.Combine(dir, stem + ext);
             if (File.Exists(p)) return p;
-            var tr = Path.Combine(dir, stem + ".tr" + ext);
-            if (File.Exists(tr)) return tr;
         }
-        return null;
+        // Dil ekli adlar: "Film.tr.srt", "Film.en.forced.srt"… Türkçe önce, sonra alfabetik.
+        try
+        {
+            return Directory.EnumerateFiles(dir, "*")
+                .Where(f => extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)
+                            && Path.GetFileName(f).StartsWith(stem + ".", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(f => IsTurkish(Path.GetFileName(f)[(stem.Length + 1)..]) ? 0 : 1)
+                .ThenBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+
+        static bool IsTurkish(string suffix) =>
+            suffix.StartsWith("tr.", StringComparison.OrdinalIgnoreCase) || suffix.StartsWith("tur.", StringComparison.OrdinalIgnoreCase)
+            || suffix.StartsWith("turkish.", StringComparison.OrdinalIgnoreCase) || suffix.StartsWith("türkçe.", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void ApplySourceAction(ConversionJob job, BatchOptions o)

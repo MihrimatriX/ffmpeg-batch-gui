@@ -9,11 +9,16 @@ public sealed record MediaInfo
     public string FormatName { get; init; } = "";
     public long BitRate { get; init; }
     public int ChapterCount { get; init; }
+    /// <summary>MKV'ye gömülü yazı tipleri gibi ek dosyalar (ASS altyazıların doğru görünmesi için gerekir).</summary>
+    public int AttachmentCount { get; init; }
     public IReadOnlyList<VideoStreamInfo> Video { get; init; } = [];
     public IReadOnlyList<AudioStreamInfo> Audio { get; init; } = [];
     public IReadOnlyList<SubtitleStreamInfo> Subtitles { get; init; } = [];
 
-    public VideoStreamInfo? PrimaryVideo => Video.FirstOrDefault(v => !v.IsAttachedPicture) ?? Video.FirstOrDefault();
+    /// <summary>Gerçek video akışı. MP3/M4A içindeki kapak resmi video sayılmaz.</summary>
+    public VideoStreamInfo? PrimaryVideo => Video.FirstOrDefault(v => !v.IsAttachedPicture);
+    /// <summary>Ses dosyasına gömülü kapak resmi (küçük resim için).</summary>
+    public VideoStreamInfo? CoverArt => Video.FirstOrDefault(v => v.IsAttachedPicture);
     public bool HasVideo => PrimaryVideo is not null;
     public bool HasAudio => Audio.Count > 0;
 
@@ -71,6 +76,7 @@ public sealed record AudioStreamInfo
     public long BitRate { get; init; }
     public string? Language { get; init; }
     public string? Title { get; init; }
+    public bool IsDefault { get; init; }
 }
 
 public sealed record SubtitleStreamInfo
@@ -82,6 +88,8 @@ public sealed record SubtitleStreamInfo
 
     /// <summary>Metin tabanlı mı (srt/ass/mov_text/webvtt)? PGS/DVD gibi resim altyazılar MP4'e yazılamaz.</summary>
     public bool IsText => Codec is "subrip" or "srt" or "ass" or "ssa" or "mov_text" or "webvtt" or "text";
+    public bool IsDefault { get; init; }
+    public bool IsForced { get; init; }
 }
 
 public static class CodecNames

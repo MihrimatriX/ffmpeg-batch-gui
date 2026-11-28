@@ -4,6 +4,9 @@ namespace FFmpegBatchGui.Core.Models;
 
 public enum JobStatus { Analyzing, Ready, Queued, Running, Paused, Completed, Failed, Canceled, Skipped }
 
+/// <summary>Hata açıklamasının yanında sunulan, tek tıkla uygulanabilen düzeltme.</summary>
+public enum FixAction { None, UseCpuEncoder, UseMkv, DownmixStereo, UseEightBit, DropSubtitles, ClearCustomArguments, OpenSettings }
+
 /// <summary>
 /// Kuyruktaki tek bir dosya. Özellikler arka plan iş parçacığından da güncellenir;
 /// WPF, INotifyPropertyChanged bildirimlerini UI iş parçacığına kendisi taşır.
@@ -25,6 +28,12 @@ public sealed partial class ConversionJob : ObservableObject
     public string FileName => System.IO.Path.GetFileName(SourcePath);
     public DateTime AddedAt { get; } = DateTime.Now;
 
+    /// <summary>
+    /// Listedeki sıra. Kuyruk motoru boşalan yere sıradaki işi seçerken bunu okur; arayüz, kullanıcı satırı
+    /// taşıdığında günceller. Böylece sıra kuyruk çalışırken de değiştirilebilir.
+    /// </summary>
+    public double QueuePosition { get; set; }
+
     [ObservableProperty] private MediaInfo? _media;
     [ObservableProperty] private Preset _preset;
     [ObservableProperty] private EncodeSettings _settings;
@@ -39,6 +48,8 @@ public sealed partial class ConversionJob : ObservableObject
     [ObservableProperty] private string? _phase;
     [ObservableProperty] private string? _error;
     [ObservableProperty] private string? _suggestedFix;
+    /// <summary>Önerilen düzeltme tek tıkla uygulanabiliyorsa ne yapılacağı.</summary>
+    [ObservableProperty] private FixAction _fixAction;
     [ObservableProperty] private string? _outputPath;
     [ObservableProperty] private long _outputSize;
     [ObservableProperty] private string? _encoderUsed;
@@ -68,17 +79,19 @@ public sealed partial class ConversionJob : ObservableObject
 
     public bool IsFinished => Status is JobStatus.Completed or JobStatus.Failed or JobStatus.Canceled or JobStatus.Skipped;
     public bool CanStart => Status is JobStatus.Ready or JobStatus.Failed or JobStatus.Canceled;
+    public bool IsActive => Status is JobStatus.Queued or JobStatus.Running or JobStatus.Paused;
 
     partial void OnStatusChanged(JobStatus value)
     {
         OnPropertyChanged(nameof(IsFinished));
         OnPropertyChanged(nameof(CanStart));
+        OnPropertyChanged(nameof(IsActive));
     }
 
     public void ResetForRun()
     {
-        Progress = 0; Fps = 0; Speed = 0; Remaining = null; Error = null; SuggestedFix = null;
-        OutputSize = 0; StartedAt = null; FinishedAt = null; Phase = null;
+        Progress = 0; Fps = 0; Speed = 0; Remaining = null; Error = null; SuggestedFix = null; FixAction = FixAction.None;
+        OutputSize = 0; OutputPath = null; StartedAt = null; FinishedAt = null; Phase = null; Command = "";
     }
 
     public void ApplyPreset(Preset preset)

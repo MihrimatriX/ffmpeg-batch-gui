@@ -18,6 +18,7 @@ public static class FFprobeParser
         var video = new List<VideoStreamInfo>();
         var audio = new List<AudioStreamInfo>();
         var subs = new List<SubtitleStreamInfo>();
+        var attachments = 0;
 
         if (root.TryGetProperty("streams", out var streams))
         {
@@ -62,7 +63,8 @@ public static class FFprobeParser
                             SampleRate = Int(s, "sample_rate"),
                             BitRate = Long(s, "bit_rate"),
                             Language = tags.ValueKind == JsonValueKind.Object ? Str(tags, "language") : null,
-                            Title = tags.ValueKind == JsonValueKind.Object ? Str(tags, "title") : null
+                            Title = tags.ValueKind == JsonValueKind.Object ? Str(tags, "title") : null,
+                            IsDefault = disposition.ValueKind == JsonValueKind.Object && Int(disposition, "default") == 1
                         });
                         break;
                     case "subtitle":
@@ -71,8 +73,13 @@ public static class FFprobeParser
                             Index = index,
                             Codec = codec,
                             Language = tags.ValueKind == JsonValueKind.Object ? Str(tags, "language") : null,
-                            Title = tags.ValueKind == JsonValueKind.Object ? Str(tags, "title") : null
+                            Title = tags.ValueKind == JsonValueKind.Object ? Str(tags, "title") : null,
+                            IsDefault = disposition.ValueKind == JsonValueKind.Object && Int(disposition, "default") == 1,
+                            IsForced = disposition.ValueKind == JsonValueKind.Object && Int(disposition, "forced") == 1
                         });
+                        break;
+                    case "attachment":
+                        attachments++;
                         break;
                 }
             }
@@ -91,6 +98,7 @@ public static class FFprobeParser
             FormatName = format.ValueKind == JsonValueKind.Object ? Str(format, "format_name") ?? "" : "",
             BitRate = format.ValueKind == JsonValueKind.Object ? Long(format, "bit_rate") : 0,
             ChapterCount = root.TryGetProperty("chapters", out var ch) && ch.ValueKind == JsonValueKind.Array ? ch.GetArrayLength() : 0,
+            AttachmentCount = attachments,
             Video = video,
             Audio = audio,
             Subtitles = subs

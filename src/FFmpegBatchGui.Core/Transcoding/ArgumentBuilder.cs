@@ -48,8 +48,14 @@ public static class ArgumentBuilder
         if (s.TrimStart is > 0) a.AddRange(["-ss", F(s.TrimStart.Value)]);
         a.AddRange(["-i", m.Path]);
 
-        var sidecar = !firstPass && s.Subtitles.Mode == SubtitleMode.Keep && r.SidecarSubtitle is not null ? r.SidecarSubtitle : null;
-        if (sidecar is not null) a.AddRange(["-i", sidecar]);
+        var sidecar = !firstPass && s.Subtitles.Mode == SubtitleMode.Keep && r.SidecarSubtitle is not null && SubtitleCodecFor(s.Container, "subrip") is not null
+            ? r.SidecarSubtitle : null;
+        if (sidecar is not null)
+        {
+            // Kırpma varsa altyazı dosyası da aynı saniyeden okunur; yoksa satırlar kayar.
+            if (s.TrimStart is > 0) a.AddRange(["-ss", F(s.TrimStart.Value)]);
+            a.AddRange(["-i", sidecar]);
+        }
 
         if (s.TrimEnd is > 0)
             a.AddRange(["-t", F(Math.Max(0.1, s.TrimEnd.Value - (s.TrimStart ?? 0)))]);
@@ -64,11 +70,19 @@ public static class ArgumentBuilder
 
         List<SubtitleStreamInfo> subtitleMaps = firstPass ? [] : SubtitlePlan(s, m);
         foreach (var sub in subtitleMaps) a.AddRange(["-map", $"0:{sub.Index}"]);
-        if (sidecar is not null && SubtitleCodecFor(s.Container, m) is not null) a.AddRange(["-map", "1:0"]);
+        if (sidecar is not null) a.AddRange(["-map", "1:0"]);
+        // MKV'ye gömülü yazı tipleri: ASS altyazılar bunlar olmadan yanlış görünür.
+        if (!firstPass && s.Container == Container.Mkv && s.Subtitles.Mode == SubtitleMode.Keep && m.AttachmentCount > 0 && subtitleMaps.Count > 0)
+            a.AddRange(["-map", "0:t"]);
 
         // ---- Video ----
         if (!hasVideoOut) a.Add("-vn");
-        else if (isCopy) a.AddRange(["-c:v", "copy"]);
+        else if (isCopy)
+        {
+            a.AddRange(["-c:v", "copy"]);
+            // Apple cihazlar HEVC'yi yalnızca hvc1 etiketiyle oynatır (MKV'den gelen akış hev1 olur)
+            if (v!.Codec == "hevc" && s.Container is Container.Mp4 or Container.Mov) a.AddRange(["-tag:v", "hvc1"]);
+        }
         else
         {
             var filters = VideoFilters(r);
@@ -93,7 +107,7 @@ public static class ArgumentBuilder
 
         // ---- Altyazı ----
         if (firstPass || s.Subtitles.Mode != SubtitleMode.Keep || (subtitleMaps.Count == 0 && sidecar is null)) a.Add("-sn");
-        else if (SubtitleCodecFor(s.Container, m) is string sc) a.AddRange(["-c:s", sc]);
+        else a.AddRange(SubtitleCodecArgs(s.Container, subtitleMaps, sidecar is not null));
 
         // ---- Meta veri ----
         if (!firstPass)
@@ -157,12 +171,26 @@ public static class ArgumentBuilder
 
         if (s.Subtitles.Mode == SubtitleMode.BurnIn && r.Pass != 1)
         {
+            string? burn = null;
             if (r.SidecarSubtitle is not null)
-                f.Add($"subtitles={FilterPath(r.SidecarSubtitle)}");
+                burn = $"subtitles={FilterPath(r.SidecarSubtitle)}";
             else if (r.Media.Subtitles.FirstOrDefault(x => x.IsText) is not null)
             {
                 var textIndex = r.Media.Subtitles.TakeWhile(x => !x.IsText).Count();
-                f.Add($"subtitles={FilterPath(r.Media.Path)}:si={textIndex}");
+                burn = $"subtitles={FilterPath(r.Media.Path)}:si={textIndex}";
+            }
+            if (burn is not null)
+            {
+                // -ss girişten önce olduğu için kareler 0'dan başlar; altyazı filtresi ise dosyadaki asıl zamana bakar.
+                // Filtreden önce zaman damgası kırpma kadar ileri, sonra geri alınır.
+                if (s.TrimStart is > 0)
+                {
+                    var shift = F(s.TrimStart.Value);
+                    f.Add($"setpts=PTS+{shift}/TB");
+                    f.Add(burn);
+                    f.Add($"setpts=PTS-{shift}/TB");
+                }
+                else f.Add(burn);
             }
         }
         return f;
@@ -190,7 +218,7 @@ public static class ArgumentBuilder
         {
             case EncoderBackend.Nvenc:
                 a.AddRange(["-preset", vs.Speed switch { SpeedPreset.Fast => "p3", SpeedPreset.Slow => "p7", _ => "p5" }]);
-                a.AddRange(["-tune", string.IsNullOrWhiteSpace(vs.Tune) ? "hq" : vs.Tune]);
+                a.AddRange(["-tune", TuneFor(name, vs.Tune) ?? "hq"]);
                 if (usesBitrate)
                     a.AddRange(["-rc", "vbr", "-b:v", K(bitrateKbps), "-maxrate", K(bitrateKbps * 3 / 2), "-bufsize", K(bitrateKbps * 2), "-multipass", "fullres"]);
                 else
@@ -232,11 +260,22 @@ public static class ArgumentBuilder
                             if (r.Pass == 0) a.AddRange(["-maxrate", K(bitrateKbps * 3 / 2), "-bufsize", K(bitrateKbps * 2)]);
                         }
                         else a.AddRange(["-crf", q]);
-                        if (!string.IsNullOrWhiteSpace(vs.Tune)) a.AddRange(["-tune", vs.Tune]);
-                        if (r.Pass > 0 && r.PassLogFile is not null)
+                        if (TuneFor(name, vs.Tune) is { } tune) a.AddRange(["-tune", tune]);
+                        if (name == "libx264")
                         {
-                            if (name == "libx264") a.AddRange(["-pass", r.Pass.ToString(CultureInfo.InvariantCulture), "-passlogfile", r.PassLogFile]);
-                            else a.AddRange(["-x265-params", $"pass={r.Pass}:stats={X265Path(r.PassLogFile)}"]);
+                            if (r.Pass > 0 && r.PassLogFile is not null)
+                                a.AddRange(["-pass", r.Pass.ToString(CultureInfo.InvariantCulture), "-passlogfile", r.PassLogFile]);
+                            if (vs.Lookahead is int xla) a.AddRange(["-rc-lookahead", xla.ToString(CultureInfo.InvariantCulture)]);
+                            if (!vs.AdaptiveQuantization) a.AddRange(["-aq-mode", "0"]);
+                        }
+                        else
+                        {
+                            // x265 kendi seçeneklerini tek bir -x265-params içinde, ':' ile ayrılmış ister
+                            var x265 = new List<string>();
+                            if (r.Pass > 0 && r.PassLogFile is not null) { x265.Add($"pass={r.Pass}"); x265.Add($"stats={X265Path(r.PassLogFile)}"); }
+                            if (vs.Lookahead is int hla) x265.Add($"rc-lookahead={hla.ToString(CultureInfo.InvariantCulture)}");
+                            if (!vs.AdaptiveQuantization) x265.Add("aq-mode=0");
+                            if (x265.Count > 0) a.AddRange(["-x265-params", string.Join(':', x265)]);
                         }
                         break;
 
@@ -274,8 +313,8 @@ public static class ArgumentBuilder
         }
         if (vs.BFrames is int bf && name is not ("prores_ks" or "ffv1" or "libvpx-vp9" or "libsvtav1"))
             a.AddRange(["-bf", bf.ToString(CultureInfo.InvariantCulture)]);
-        if (!string.IsNullOrWhiteSpace(vs.Profile) && name is not ("prores_ks" or "ffv1"))
-            a.AddRange(["-profile:v", vs.Profile]);
+        if (!string.IsNullOrWhiteSpace(vs.Profile) && enc.Codec is VideoCodec.H264 or VideoCodec.Hevc)
+            a.AddRange(["-profile:v", ProfileFor(name, vs.Profile)]);
 
         if (PixelFormat(r) is string pf) a.AddRange(["-pix_fmt", pf]);
         a.AddRange(ColorArgs(r));
@@ -361,20 +400,84 @@ public static class ArgumentBuilder
         };
     }
 
-    private static string? SubtitleCodecFor(Container c, MediaInfo m) => c switch
+    /// <summary>Kaynak altyazı codec'i hedef kapsayıcıda hangi codec'le yazılır? null = bu kapsayıcı altyazı taşımaz.</summary>
+    private static string? SubtitleCodecFor(Container c, string sourceCodec) => c switch
     {
-        // MKV mov_text taşıyamaz; MP4 kaynaklı metin altyazılar SRT'ye çevrilir.
-        Container.Mkv => m.Subtitles.Any(x => x.Codec == "mov_text") ? "srt" : "copy",
+        // MKV mov_text taşıyamaz; MP4 kaynaklı metin altyazılar SRT'ye çevrilir. Gerisi (ASS, PGS, SRT) aynen kopyalanır.
+        Container.Mkv => sourceCodec == "mov_text" ? "srt" : "copy",
         Container.Mp4 or Container.Mov => "mov_text",
         Container.WebM => "webvtt",
         _ => null
     };
 
+    /// <summary>
+    /// Akış başına altyazı codec'i. Tek bir "-c:s" tüm akışlara uygulanır; MKV'de mov_text ile PGS yan yanaysa
+    /// biri çevrilmeli, diğeri kopyalanmalıdır. Bu yüzden ortak codec verilir, farklı olanlar "-c:s:N" ile ezilir.
+    /// </summary>
+    private static List<string> SubtitleCodecArgs(Container c, List<SubtitleStreamInfo> mapped, bool hasSidecar)
+    {
+        var codecs = mapped.Select(x => SubtitleCodecFor(c, x.Codec)).ToList();
+        if (hasSidecar) codecs.Add(SubtitleCodecFor(c, "subrip"));
+        var common = codecs.GroupBy(x => x).OrderByDescending(g => g.Count()).First().Key;
+        if (common is null) return [];
+
+        var args = new List<string> { "-c:s", common };
+        for (var i = 0; i < codecs.Count; i++)
+            if (codecs[i] is { } codec && codec != common)
+                args.AddRange([$"-c:s:{i}", codec]);
+        return args;
+    }
+
+    /// <summary>
+    /// "İnce ayar" değeri kodlayıcıya göre geçerli mi? x264, x265 ve NVENC'in tune adları birbirinden farklıdır;
+    /// geçersiz ad ffmpeg'i başlamadan düşürür. Karşılığı yoksa null döner ve seçenek hiç yazılmaz.
+    /// </summary>
+    public static string? TuneFor(string encoder, string? tune)
+    {
+        if (string.IsNullOrWhiteSpace(tune)) return null;
+        tune = tune.Trim().ToLowerInvariant();
+        return encoder switch
+        {
+            "libx264" => tune switch
+            {
+                "film" or "animation" or "grain" or "stillimage" or "fastdecode" or "zerolatency" => tune,
+                "ll" => "zerolatency",
+                _ => null
+            },
+            "libx265" => tune switch
+            {
+                "grain" or "animation" or "fastdecode" or "zerolatency" => tune,
+                "ll" => "zerolatency",
+                _ => null
+            },
+            _ when encoder.EndsWith("_nvenc", StringComparison.Ordinal) => tune switch
+            {
+                "hq" or "ll" or "ull" or "lossless" => tune,
+                "zerolatency" => "ll",
+                _ => null
+            },
+            _ => null
+        };
+    }
+
+    private static string ProfileFor(string encoder, string profile) =>
+        // AMF "baseline" yerine "constrained_baseline" adını kullanır
+        encoder == "h264_amf" && profile == "baseline" ? "constrained_baseline" : profile;
+
     // ------------------------------------------------------------------ yardımcılar
 
-    /// <summary>Filtre grafiği içinde Windows yolu: ters eğik çizgi → /, iki nokta ve tırnak kaçışlı.</summary>
-    public static string FilterPath(string path) =>
-        "'" + path.Replace("\\", "/").Replace(":", "\\:").Replace("'", "\\'") + "'";
+    /// <summary>
+    /// Filtre grafiği içinde dosya yolu. İki ayrı kaçış katmanı vardır:
+    /// 1) filtre seçeneği ayrıştırıcısı: <c>\</c>, <c>:</c> ve <c>'</c> ters eğik çizgiyle kaçırılır;
+    /// 2) filtre grafiği ayrıştırıcısı: tümü tek tırnağa alınır (virgül, köşeli parantez, noktalı virgül korunur),
+    ///    tırnağın içinde kaçış olmadığı için kesme işareti <c>'\''</c> biçiminde yazılır.
+    /// Windows yolundaki ters eğik çizgiler önce / yapılır.
+    /// </summary>
+    public static string FilterPath(string path)
+    {
+        var option = path.Replace("\\", "/").Replace(":", "\\:").Replace("'", "\\'");
+        return "'" + option.Replace("'", "'\\''") + "'";
+    }
 
     private static string X265Path(string path) => path.Replace("\\", "/").Replace(":", "\\:");
 

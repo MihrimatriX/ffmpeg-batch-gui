@@ -49,12 +49,15 @@ public static class SettingsNormalizer
         }
         if (s.Container == Container.WebM)
         {
-            if (s.Video.Codec is not (VideoCodec.Vp9 or VideoCodec.Av1 or VideoCodec.None))
+            // Kaynak zaten WebM'in taşıyabildiği bir codec'teyse kopyalamak serbesttir.
+            var videoCopyOk = s.Video.Codec == VideoCodec.Copy && media?.PrimaryVideo?.Codec is "vp8" or "vp9" or "av1";
+            if (s.Video.Codec is not (VideoCodec.Vp9 or VideoCodec.Av1 or VideoCodec.None) && !videoCopyOk)
             {
                 w.Add("WebM yalnızca VP9 ve AV1 taşır; video codec'i VP9 yapıldı.");
                 s.Video.Codec = VideoCodec.Vp9;
             }
-            if (s.Audio.Codec is not (AudioCodec.Opus or AudioCodec.None))
+            var audioCopyOk = s.Audio.Codec == AudioCodec.Copy && media is { Audio.Count: > 0 } && media.Audio.All(a => a.Codec is "opus" or "vorbis");
+            if (s.Audio.Codec is not (AudioCodec.Opus or AudioCodec.None) && !audioCopyOk)
             {
                 w.Add("WebM için ses codec'i Opus yapıldı.");
                 s.Audio.Codec = AudioCodec.Opus;
@@ -86,6 +89,11 @@ public static class SettingsNormalizer
                 w.Add("Video kopyalanırken boyut, kırpma, filtre ve altyazı yakma uygulanamaz.");
         }
 
+        NormalizeTrim(s, media, w);
+
+        if (s.Subtitles.Mode == SubtitleMode.BurnIn && media is { Subtitles.Count: > 0 } && !media.Subtitles.Any(x => x.IsText))
+            w.Add("Kaynaktaki altyazılar resim tabanlı (PGS/DVD); videoya yalnızca metin altyazılar ve yanındaki .srt/.ass dosyası yakılabilir.");
+
         var v = media?.PrimaryVideo;
         if (v is not null && s.Video.Codec is not (VideoCodec.Copy or VideoCodec.None))
         {
@@ -104,6 +112,9 @@ public static class SettingsNormalizer
                 s.Color.ToneMapToSdr = false; // SDR kaynağa ton eşleme anlamsız
         }
 
+        // HDR bloğu 10-bit'i açabildiği için codec seçenekleri ondan sonra ayıklanır.
+        NormalizeEncoderOptions(s, w);
+
         if (s.Video.RateControl == RateControl.TargetSize && media is not null && media.Duration.TotalSeconds > 0)
         {
             var kbps = TargetSizeCalculator.VideoKbps(s, media);
@@ -118,5 +129,77 @@ public static class SettingsNormalizer
         }
 
         return new Result(s, w);
+    }
+
+    /// <summary>
+    /// Codec değiştirildiğinde önceki codec'e ait seçenekler ayarlarda kalır (ör. H.264'e dönülünce "main10").
+    /// ffmpeg bunları reddedip kodlamayı başlatmaz; burada ayıklanır.
+    /// </summary>
+    private static void NormalizeEncoderOptions(EncodeSettings s, List<string> w)
+    {
+        var vs = s.Video;
+        switch (vs.Codec)
+        {
+            case VideoCodec.H264:
+                if (vs.TenBit)
+                {
+                    w.Add("H.264'te 10-bit çoğu cihazda oynatılmaz ve ekran kartı kodlayıcıları desteklemez; 8-bit kullanılacak. 10-bit için HEVC ya da AV1 seçin.");
+                    vs.TenBit = false;
+                }
+                if (vs.Profile is not (null or "" or "baseline" or "main" or "high"))
+                {
+                    w.Add($"“{vs.Profile}” profili H.264'te yok; profil otomatik seçilecek.");
+                    vs.Profile = null;
+                }
+                break;
+
+            case VideoCodec.Hevc:
+                if (vs.Profile is not (null or "" or "main" or "main10"))
+                {
+                    w.Add($"“{vs.Profile}” profili HEVC'de yok; profil otomatik seçilecek.");
+                    vs.Profile = null;
+                }
+                else if (vs.Profile == "main10" && !vs.TenBit)
+                {
+                    w.Add("main10 profili için 10-bit açıldı.");
+                    vs.TenBit = true;
+                }
+                else if (vs.Profile == "main" && vs.TenBit)
+                {
+                    w.Add("10-bit HEVC main10 profili gerektirir; profil otomatik seçilecek.");
+                    vs.Profile = null;
+                }
+                break;
+
+            default:
+                // AV1, VP9, ProRes, FFV1: -profile:v adları farklıdır ya da yoktur
+                vs.Profile = null;
+                break;
+        }
+        if (string.IsNullOrWhiteSpace(vs.Profile)) vs.Profile = null;
+        if (string.IsNullOrWhiteSpace(vs.Tune)) vs.Tune = null;
+        if (vs.BFrames is < 0) vs.BFrames = null;
+        if (vs.Lookahead is < 0) vs.Lookahead = null;
+        if (vs.KeyframeSeconds is <= 0) vs.KeyframeSeconds = null;
+        if (s.Picture.Rotate is not (0 or 90 or 180 or 270)) s.Picture.Rotate = 0;
+    }
+
+    private static void NormalizeTrim(EncodeSettings s, MediaInfo? media, List<string> w)
+    {
+        if (s.TrimStart is <= 0) s.TrimStart = null;
+        if (s.TrimEnd is <= 0) s.TrimEnd = null;
+        var total = media?.Duration.TotalSeconds ?? 0;
+
+        if (s.TrimStart is double start && total > 0 && start >= total)
+        {
+            w.Add("Başlangıç saniyesi videonun süresinden büyük; kırpma uygulanmayacak.");
+            s.TrimStart = null;
+            s.TrimEnd = null;
+        }
+        if (s.TrimEnd is double end && end <= (s.TrimStart ?? 0))
+        {
+            w.Add("Bitiş saniyesi başlangıçtan önce; video sonuna kadar dönüştürülecek.");
+            s.TrimEnd = null;
+        }
     }
 }

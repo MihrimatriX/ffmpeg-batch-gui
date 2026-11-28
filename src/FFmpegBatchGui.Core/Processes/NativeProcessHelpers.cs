@@ -84,21 +84,41 @@ internal static class ChildProcessTracker
     private static extern bool AssignProcessToJobObject(nint job, nint process);
 }
 
-/// <summary>Duraklat / devam et: NtSuspendProcess, ffmpeg'in tüm iş parçacıklarını dondurur.</summary>
+/// <summary>
+/// Duraklat / devam et. Windows'ta NtSuspendProcess ffmpeg'in tüm iş parçacıklarını dondurur;
+/// Linux ve macOS'ta aynı işi SIGSTOP / SIGCONT yapar.
+/// </summary>
 public static class ProcessSuspender
 {
     public static bool Suspend(Process p)
     {
-        if (!OperatingSystem.IsWindows()) return false;
-        try { return !p.HasExited && NtSuspendProcess(p.Handle) == 0; } catch { return false; }
+        try
+        {
+            if (p.HasExited) return false;
+            return OperatingSystem.IsWindows() ? NtSuspendProcess(p.Handle) == 0 : Signal(p.Id, stop: true);
+        }
+        catch { return false; }
     }
 
     public static bool Resume(Process p)
     {
-        if (!OperatingSystem.IsWindows()) return false;
-        try { return !p.HasExited && NtResumeProcess(p.Handle) == 0; } catch { return false; }
+        try
+        {
+            if (p.HasExited) return false;
+            return OperatingSystem.IsWindows() ? NtResumeProcess(p.Handle) == 0 : Signal(p.Id, stop: false);
+        }
+        catch { return false; }
+    }
+
+    private static bool Signal(int pid, bool stop)
+    {
+        // Sinyal numaraları platforma göre değişir: Linux'ta SIGSTOP=19, SIGCONT=18; macOS/BSD'de 17 ve 19.
+        var linux = OperatingSystem.IsLinux();
+        var signal = stop ? (linux ? 19 : 17) : (linux ? 18 : 19);
+        return kill(pid, signal) == 0;
     }
 
     [DllImport("ntdll.dll")] private static extern int NtSuspendProcess(nint processHandle);
     [DllImport("ntdll.dll")] private static extern int NtResumeProcess(nint processHandle);
+    [DllImport("libc", SetLastError = true)] private static extern int kill(int pid, int sig);
 }

@@ -27,7 +27,12 @@ public sealed class JsonStore
         catch (JsonException)
         {
             // Bozuk dosyayı kenara al, varsayılanla devam et
-            try { File.Copy(path, path + ".bozuk", overwrite: true); } catch (IOException) { }
+            try { File.Copy(path, path + ".bozuk", overwrite: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Dosya kilitli ya da okunamıyor: uygulama açılabilsin diye varsayılanla devam et
         }
         return fallback();
     }
