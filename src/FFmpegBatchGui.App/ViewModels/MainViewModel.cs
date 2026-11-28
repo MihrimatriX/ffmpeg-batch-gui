@@ -26,7 +26,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         Queue = new QueueViewModel(services, this);
         Export = new ExportViewModel(services, this, () => Queue.Jobs.ToList());
         Presets = new PresetsViewModel(services, this, Queue.ReloadPresets);
-        History = new HistoryViewModel(Queue.Jobs);
+        History = new HistoryViewModel(services, this, paths => Queue.AddPathsAsync(paths));
         AppSettings = new AppSettingsViewModel(services, this, Queue.NotifyFFmpegChanged);
 
         NavItems =
@@ -211,9 +211,12 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         Application.Current.Dispatcher.BeginInvoke(async () =>
         {
             var preset = _services.Presets.Find(rule.PresetId) ?? _services.Presets.Default(_services.Settings.DefaultPresetId);
-            await Queue.AddPathsAsync([path], preset);
+            var added = await Queue.AddPathsAsync([path], preset);
+            if (added.Count == 0) return;
             ShowBanner($"İzlenen klasörden eklendi: {Path.GetFileName(path)}");
-            if (!Queue.IsRunning) await Queue.StartCommand.ExecuteAsync(null);
+            // Kuyruk çalışıyorsa dosya zaten ona katıldı. Çalışmıyorsa yalnızca bu dosya başlatılır;
+            // kullanıcının henüz hazırladığı diğer dosyalara dokunulmaz.
+            if (!Queue.IsRunning) await Queue.StartJobsAsync(added, quiet: true);
         });
     }
 }

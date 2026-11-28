@@ -4,6 +4,7 @@
     <Project Path="src/FFmpegBatchGui.Core/FFmpegBatchGui.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/FFmpegBatchGui.App.Tests/FFmpegBatchGui.App.Tests.csproj" />
     <Project Path="tests/FFmpegBatchGui.Core.Tests/FFmpegBatchGui.Core.Tests.csproj" />
   </Folder>
 </Solution>

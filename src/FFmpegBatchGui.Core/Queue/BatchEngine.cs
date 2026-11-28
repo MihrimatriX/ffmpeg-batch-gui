@@ -82,15 +82,20 @@ public sealed class BatchEngine
 
         try
         {
-            foreach (var j in ordered)
+            // Buraya kadarki kısım çağıranın iş parçacığında (arayüz) biter ve kuyruk o andan itibaren iş kabul eder.
+            // İşlerin başlatılması (klasör oluşturma, süreç açma) ise havuzda, tek döngüde ve sırayla yapılır.
+            await Task.Run(() =>
             {
-                var task = RunJobWithPolicyAsync(j);
-                lock (_sync)
+                foreach (var j in ordered)
                 {
-                    _tasks.Add(task);
-                    _jobTasks[j.Id] = task;
+                    var task = RunJobWithPolicyAsync(j);
+                    lock (_sync)
+                    {
+                        _tasks.Add(task);
+                        _jobTasks[j.Id] = task;
+                    }
                 }
-            }
+            }, CancellationToken.None).ConfigureAwait(false);
 
             // Çalışırken eklenen işler de bitene kadar beklenir.
             while (true)

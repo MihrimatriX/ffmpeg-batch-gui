@@ -16,20 +16,24 @@ public sealed class AppServices : IDisposable
     public FFmpegLocator Locator { get; }
     public MediaProbe Probe { get; }
     public BatchEngine Engine { get; }
+    public HistoryStore History { get; }
     public WatchFolderService Watch { get; } = new();
     public EncoderCatalog Encoders { get; private set; } = EncoderCatalog.SoftwareOnly;
     public bool EncodersDetected { get; private set; }
 
     public event Action? EncodersChanged;
 
-    public AppServices()
+    /// <param name="store">Testler için: veriler %AppData% yerine verilen klasöre yazılır.</param>
+    public AppServices(JsonStore? store = null)
     {
-        Store = new JsonStore();
+        Store = store ?? new JsonStore();
         Settings = Store.Load("settings.json", () => new AppSettings());
         Presets = new PresetLibrary(Store);
         Locator = new FFmpegLocator(() => Settings.FFmpegPath, () => Settings.FFprobePath);
         Probe = new MediaProbe(Locator);
         Engine = new BatchEngine(Locator, Probe, () => Encoders);
+        History = new HistoryStore(Store);
+        Engine.JobFinished += job => History.Add(job);
     }
 
     public async Task DetectEncodersAsync()

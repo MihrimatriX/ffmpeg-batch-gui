@@ -10,6 +10,7 @@ FFmpeg tabanlı, Windows için toplu video / ses dönüştürücü. Sade bir kuy
 | | |
 |---|---|
 | Kuyruk | Sürükle bırak, klasör tarama (alt klasörler), ffprobe analizi, küçük resim, süzgeçler, çoklu seçim, sağ tık menüsü, kalıcı kuyruk (kapanıp açılınca geri gelir) |
+| Canlı kuyruk | Kuyruk çalışırken **dosya eklenir**, sıra değiştirilir (`Alt+↑/↓`, `Alt+Home/End`), tek dosya başlatılır (`Ctrl+Enter`) ya da durdurulur, bekleyen dosyanın ayarı değiştirilir |
 | Hızlı ayarlar | Ön ayar seçimi, 4 isimli kalite seviyesi (her biri tahmini boyutla), boyut karşılaştırması, kullanılacak kodlayıcı, komut önizleme |
 | Tüm ayarlar | 50+ ayar, şemadan üretilir; **Basit / Uzman** modu; arama FFmpeg bayrak adlarıyla da çalışır (`keyint`, `loudnorm`, `-bf`); her satırda karşılık gelen bayrak; canlı komut ve uyarılar |
 | Kodlayıcılar | NVENC, Quick Sync, AMF, x264, x265, SVT-AV1, libvpx-VP9, ProRes, FFV1, kopyalama. Donanım kodlayıcıları açılışta **tek karelik deneme kodlamasıyla doğrulanır** |
@@ -19,6 +20,8 @@ FFmpeg tabanlı, Windows için toplu video / ses dönüştürücü. Sade bir kuy
 | Altyazı | Koru (kapsayıcıya uygun codec'e çevrilir; PGS MP4'e yazılmaz), kaldır, videoya yak, yanındaki .srt/.ass'ı ekle |
 | Dışa aktarma | Kaynağın yanına / tek klasör / klasör yapısını koru, ad şablonu (`{ad}_{önayar}_{tarih}`), Türkçe karakter çevirisi, çakışma politikası |
 | Toplu işlem | Ekran kartı ve işlemci için **ayrı paralel iş sınırı** (çalışırken değiştirilebilir), sıra, hata politikası (işlemciyle yeniden dene), disk alanı kontrolü, düşük öncelik, duraklat/devam |
+| Hatalar | FFmpeg hataları Türkçe açıklanır; çoğu için **tek tıkla düzeltme** (işlemci kodlayıcıya geç, MKV yap, 8-bit'e geç, stereo'ya indir, altyazıyı çıkar, özel argümanları temizle) |
+| Geçmiş | Biten, iptal edilen ve sorunlu işler komutu ve günlüğüyle **kalıcı** tutulur (`history.json`); çıktıyı göster, yeniden kuyruğa ekle |
 | Güvenlik | Çıktı önce `.part` olarak yazılır, ffprobe ile doğrulanır, sonra adlandırılır; takılan FFmpeg 2 dk sonra durdurulur; Windows Job Object ile uygulama çökse bile FFmpeg arkada kalmaz |
 | Bitince | Ses + görev çubuğu bildirimi, görev çubuğunda ilerleme, çıktı klasörünü aç, CSV rapor, kaynağı arşive taşı / Geri Dönüşüm Kutusu, uyku / kapat |
 | İzlenen klasörler | Klasöre düşen yeni video, kopyalanması bitince kendiliğinden kuyruğa eklenip dönüştürülür |
@@ -54,7 +57,8 @@ src/
     Transcoding/                # ArgumentBuilder, SettingsNormalizer, EncoderCatalog, ProgressParser,
                                 # TargetSizeCalculator, Analyzers (loudnorm, cropdetect), ArgSplitter
     Output/                     # OutputPathResolver (klasör modları, şablon, çakışma)
-    Queue/                      # BatchEngine, ConcurrencyGate, ErrorExplainer, ReportWriter, WatchFolderService
+    Queue/                      # BatchEngine, ConcurrencyGate (öncelikli), ErrorExplainer, HistoryStore,
+                                # ReportWriter, WatchFolderService
     Processes/                  # ProcessRunner (iptal, takılma bekçisi), Job Object, duraklat/devam
     Presets/                    # Yerleşik ön ayarlar, JSON deposu
   FFmpegBatchGui.App/           # WPF arayüzü (net10.0-windows)
@@ -62,11 +66,13 @@ src/
     ViewModels/                 # Main, Queue, Settings (şemadan), Export, Presets, History, AppSettings
     Views/                      # XAML ekranları
     Infrastructure/             # WindowHelper (Mica, Snap Layouts), dönüştürücüler
-tests/FFmpegBatchGui.Core.Tests # 46 test: birim + gerçek FFmpeg ile uçtan uca
+tests/
+  FFmpegBatchGui.Core.Tests/    # 90 test: birim + gerçek FFmpeg ile uçtan uca (kuyruk motoru dahil)
+  FFmpegBatchGui.App.Tests/     # Arayüz duman testleri: pencere açılır, her sayfa gezilir (yalnızca Windows)
 tools/get-ffmpeg.ps1
 ```
 
-**Akış:** dosya eklenir → `MediaProbe` ffprobe JSON'unu `MediaInfo`'ya çevirir → kullanıcı ayarları `SettingsNormalizer` ile kapsayıcıya uygun hale getirilir (ör. WebM'de AAC → Opus, uyarıyla) → `EncoderCatalog` doğrulanmış en iyi kodlayıcıyı seçer → `BatchEngine` işi ekran kartı ya da işlemci kapısından geçirir → ölçüm geçişleri (kırpma, loudnorm) → `ArgumentBuilder` argüman listesini üretir (asla kabuk dizesi değil) → `ProcessRunner` FFmpeg'i `-progress pipe:1` ile çalıştırır → `ProgressParser` ilerlemeyi okur → `.part` dosyası doğrulanıp adlandırılır.
+**Akış:** dosya eklenir → `MediaProbe` ffprobe JSON'unu `MediaInfo`'ya çevirir → kullanıcı ayarları `SettingsNormalizer` ile kapsayıcıya uygun hale getirilir (ör. WebM'de AAC → Opus, uyarıyla) → `EncoderCatalog` doğrulanmış en iyi kodlayıcıyı seçer → `BatchEngine` işi ekran kartı ya da işlemci kapısından geçirir (kapı, sıradaki işi listedeki yerine göre seçer; sıra çalışırken değişebilir) → ölçüm geçişleri (kırpma, loudnorm) → `ArgumentBuilder` argüman listesini üretir (asla kabuk dizesi değil) → `ProcessRunner` FFmpeg'i `-progress pipe:1` ile çalıştırır → `ProgressParser` ilerlemeyi okur → `.part` dosyası doğrulanıp adlandırılır.
 
 **Yeni ayar eklemek:** `EncodeSettings`'e alan → `ArgumentBuilder`'da karşılığı → `SettingsSchema.Build()`'e bir satır. “Tüm ayarlar” ekranı, arama ve Basit/Uzman ayrımı kendiliğinden gelir.
 
@@ -76,16 +82,22 @@ tools/get-ffmpeg.ps1
 dotnet test
 ```
 
-46 test. `IntegrationTests`, PATH'te FFmpeg varsa gerçek dosyalar üretip 9 ön ayarla kuyruğu çalıştırır (iki geçişli loudnorm, altyazı yakma, yanındaki .srt'yi MKV'ye ekleme, klasör yapısını koruma + Türkçe karakter çevirisi, CSV rapor, VP9 iki geçişli hedef boyut, otomatik kırpma, iptal). FFmpeg yoksa bu testler atlanır.
+**Çekirdek (90 test, her platformda).** `IntegrationTests`, PATH'te FFmpeg varsa gerçek dosyalar üretip 9 ön ayarla kuyruğu çalıştırır (iki geçişli loudnorm, altyazı yakma, yanındaki .srt'yi MKV'ye ekleme, klasör yapısını koruma + Türkçe karakter çevirisi, CSV rapor, VP9 iki geçişli hedef boyut, otomatik kırpma, iptal). `QueueEngineTests` kuyruk motorunu yine gerçek FFmpeg ile sınar: çalışırken ekleme, sıra değiştirme, tek işi durdurma, duraklatma, bekleyen işin ayarını değiştirme. FFmpeg yoksa bu testler atlanır.
+
+**Arayüz (yalnızca Windows).** `FFmpegBatchGui.App.Tests` ana pencereyi ekran dışında gerçekten açar, her sayfayı örnek veriyle gezer ve tek bir bağlama hatasında ya da istisnada düşer. XAML'deki eksik kaynak ya da adı değişmiş komut derlemede yakalanmadığı için vardır. Linux/macOS'ta proje derlenir, `dotnet test` onu atlar.
 
 ## Yol haritası
 
-- [ ] Çalışan kuyruğa canlı ekleme (şu an yeni dosyalar bir sonraki “Başlat”ta işlenir)
-- [ ] Yan yana önizleme (kaynak / çıktı karesi, kaydırıcıyla)
+- [x] Çalışan kuyruğa canlı ekleme, sıra değiştirme, tek dosyayı başlat/durdur
+- [x] Kalıcı geçmiş, kapatırken onay
+- [ ] Ses ve altyazı parçalarını tek tek seçme; elle kırpma, hız, ses düzeyi, filigran
+- [ ] GIF ve ek codec'ler (AC-3, E-AC-3, ALAC, DNxHR), dosyaları birleştirme
 - [ ] VMAF hedefli kalite (ab-av1 benzeri örnek kodlamayla CRF arama)
-- [ ] Explorer sağ tık menüsü (“FFmpeg Batch GUI ile dönüştür”)
-- [ ] Windows bildirimleri (toast) ve sistem tepsisi
-- [ ] İngilizce arayüz (resx)
+- [ ] Uygulama içinden FFmpeg indirme
+- [ ] Yan yana önizleme (kaynak / çıktı karesi, kaydırıcıyla), medya ayrıntıları paneli
+- [ ] Sürükleyerek sıralama, Windows bildirimleri (toast) ve sistem tepsisi
+- [ ] Açık tema, İngilizce arayüz (resx)
+- [ ] Kurulum paketi ve GitHub Release, Explorer sağ tık menüsü (“FFmpeg Batch GUI ile dönüştür”), tek örnek
 
 ## Lisans notu
 

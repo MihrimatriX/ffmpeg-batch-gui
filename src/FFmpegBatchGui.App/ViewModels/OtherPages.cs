@@ -5,9 +5,11 @@ using System.Text.Json;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.App.Services;
 using FFmpegBatchGui.Core.Models;
 using FFmpegBatchGui.Core.Processes;
+using FFmpegBatchGui.Core.Queue;
 using Microsoft.Win32;
 
 namespace FFmpegBatchGui.App.ViewModels;
@@ -148,27 +150,163 @@ public sealed partial class PresetsViewModel : ObservableObject
     }
 }
 
-/// <summary>Biten, iptal edilen ve hatalı işler; günlük ve komutla.</summary>
-public sealed partial class HistoryViewModel : ObservableObject
+/// <summary>Geçmiş ekranındaki bir satır: kalıcı kaydı okunur metinlere çevirir.</summary>
+public sealed class HistoryItemViewModel(HistoryEntry entry)
 {
-    public HistoryViewModel(ObservableCollection<JobViewModel> jobs)
+    private static readonly System.Globalization.CultureInfo Tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+
+    public HistoryEntry Entry { get; } = entry;
+    public string FileName => Path.GetFileName(Entry.SourcePath);
+    public string SourcePath => Entry.SourcePath;
+    public string PresetName => Entry.PresetName;
+    public string Command => string.IsNullOrEmpty(Entry.Command) ? "Bu dosya için FFmpeg çalıştırılmadı." : Entry.Command;
+    public string LogText => Entry.Log;
+
+    public string StatusKind => Entry.Status switch
     {
-        Jobs = jobs;
-        View = new System.Windows.Data.ListCollectionView(jobs) { Filter = o => o is JobViewModel j && j.Job.IsFinished };
+        JobStatus.Completed => "done",
+        JobStatus.Failed => "err",
+        _ => "skip"
+    };
+
+    public string StatusLabel => Entry.Status switch
+    {
+        JobStatus.Completed => "Bitti",
+        JobStatus.Failed => "Sorun var",
+        JobStatus.Canceled => "İptal edildi",
+        JobStatus.Skipped => "Atlandı",
+        _ => Entry.Status.ToString()
+    };
+
+    public string WhenText => Entry.FinishedAt.Date == DateTime.Today
+        ? "bugün " + Entry.FinishedAt.ToString("HH:mm", Tr)
+        : Entry.FinishedAt.ToString("d MMM HH:mm", Tr);
+
+    public string DetailText
+    {
+        get
+        {
+            if (Entry.Status != JobStatus.Completed) return Entry.Error ?? StatusLabel;
+            var took = Entry.ElapsedSeconds > 0 ? Format.Duration(TimeSpan.FromSeconds(Entry.ElapsedSeconds)) + " sürdü" : "";
+            if (Entry.SourceBytes <= 0 || Entry.OutputBytes <= 0) return took;
+            var change = (Entry.OutputBytes / (double)Entry.SourceBytes - 1) * 100;
+            return $"{took} · {Format.Bytes(Entry.OutputBytes)} ({(change <= 0 ? "−" : "+")}{Math.Abs(change):0}%)";
+        }
     }
 
-    public ObservableCollection<JobViewModel> Jobs { get; }
-    public System.ComponentModel.ICollectionView View { get; }
-    [ObservableProperty] private JobViewModel? _selected;
+    public bool Matches(string query) =>
+        FileName.Contains(query, StringComparison.CurrentCultureIgnoreCase) || PresetName.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+}
 
-    public void Refresh() => View.Refresh();
+/// <summary>
+/// Biten, iptal edilen ve sorunlu işlerin kalıcı kaydı (history.json). Kuyruktan temizlenen ya da önceki
+/// oturumlarda biten dosyalar da burada durur; komut ve günlükle birlikte.
+/// </summary>
+public sealed partial class HistoryViewModel : ObservableObject, ISearchable
+{
+    private readonly AppServices _services;
+    private readonly INavigator _nav;
+    private readonly Func<IEnumerable<string>, Task> _requeue;
+
+    public HistoryViewModel(AppServices services, INavigator nav, Func<IEnumerable<string>, Task> requeue)
+    {
+        _services = services;
+        _nav = nav;
+        _requeue = requeue;
+        // Kayıtlar motorun iş parçacığından eklenir
+        services.History.Changed += () =>
+        {
+            if (Application.Current?.Dispatcher is { } d) d.BeginInvoke(Refresh);
+            else Refresh();
+        };
+        Refresh();
+    }
+
+    public ObservableCollection<HistoryItemViewModel> Items { get; } = [];
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasSelection))]
+    private HistoryItemViewModel? _selected;
+    [ObservableProperty] private string _searchText = "";
+    [ObservableProperty] private string _summaryText = "";
+    [ObservableProperty] private bool _isEmpty = true;
+
+    public string SearchPlaceholder => "Geçmişte ara";
+    public bool HasSelection => Selected is not null;
+
+    partial void OnSearchTextChanged(string value) => Refresh();
+
+    public void Refresh()
+    {
+        var keep = Selected?.Entry.Id;
+        var all = _services.History.Entries;
+        var query = SearchText.Trim();
+
+        Items.Clear();
+        foreach (var e in all)
+        {
+            var item = new HistoryItemViewModel(e);
+            if (query.Length == 0 || item.Matches(query)) Items.Add(item);
+        }
+        Selected = Items.FirstOrDefault(i => i.Entry.Id == keep) ?? Items.FirstOrDefault();
+        IsEmpty = Items.Count == 0;
+
+        var done = all.Where(e => e.Status == JobStatus.Completed).ToList();
+        var saved = done.Sum(e => e.SourceBytes > 0 && e.OutputBytes > 0 ? e.SourceBytes - e.OutputBytes : 0);
+        SummaryText = all.Count == 0
+            ? "Biten, iptal edilen ve sorunlu dönüştürmeler burada birikir."
+            : $"{all.Count} kayıt · {done.Count} tanesi başarılı" + (saved > 0 ? $" · toplam {Format.Bytes(saved)} yer kazanıldı" : "");
+    }
 
     [RelayCommand]
     private void CopyLog()
     {
         if (Selected is null) return;
-        try { Clipboard.SetText(Selected.Command + Environment.NewLine + Environment.NewLine + Selected.LogText); }
+        try
+        {
+            Clipboard.SetText(Selected.Command + Environment.NewLine + Environment.NewLine + Selected.LogText);
+            _nav.ShowBanner("Komut ve günlük panoya kopyalandı.", BannerKind.Success);
+        }
         catch (System.Runtime.InteropServices.COMException) { }
+    }
+
+    [RelayCommand]
+    private void OpenOutput()
+    {
+        var path = Selected?.Entry.OutputPath;
+        if (path is not null && File.Exists(path))
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+        else if (path is not null && Path.GetDirectoryName(path) is { } dir && Directory.Exists(dir))
+            Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
+        else
+            _nav.ShowBanner("Çıktı dosyası artık yerinde değil.", BannerKind.Info);
+    }
+
+    /// <summary>Kaynağı yeniden kuyruğa ekler (varsayılan ön ayarla; ayarlar kuyrukta değiştirilebilir).</summary>
+    [RelayCommand]
+    private async Task Requeue()
+    {
+        if (Selected is not { } item) return;
+        if (!File.Exists(item.SourcePath))
+        {
+            _nav.ShowBanner("Kaynak dosya artık yerinde değil.", BannerKind.Warning);
+            return;
+        }
+        await _requeue([item.SourcePath]);
+    }
+
+    [RelayCommand]
+    private void Remove()
+    {
+        if (Selected is { } item) _services.History.Remove(item.Entry);
+    }
+
+    [RelayCommand]
+    private void Clear()
+    {
+        var count = _services.History.Entries.Count;
+        if (count == 0) return;
+        _nav.ShowBanner($"Geçmişteki {count} kayıt silinsin mi? Çıktı dosyalarına dokunulmaz.", BannerKind.Warning, "Geçmişi temizle",
+            () => _services.History.Clear());
     }
 }
 

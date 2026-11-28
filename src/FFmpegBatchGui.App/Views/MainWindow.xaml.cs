@@ -1,8 +1,10 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shell;
 using FFmpegBatchGui.App.Infrastructure;
+using FFmpegBatchGui.App.ViewModels;
 
 namespace FFmpegBatchGui.App.Views;
 
@@ -35,6 +37,30 @@ public partial class MainWindow : Window
         }
         WindowHelper.EnableSnapLayouts(this, MaxButton);
         UpdateMaximizeState();
+    }
+
+    /// <summary>Oturum kapanırken (Windows'u kapat, oturumu kapat) soru sorulmaz.</summary>
+    public bool SkipCloseConfirmation { get; set; }
+
+    /// <summary>
+    /// Dönüştürme sürerken pencere kapatılırsa önce sorar; onaylanırsa işleri durdurur ve FFmpeg'in yarım
+    /// dosyaları silmesini bekleyip öyle kapanır. Bekleyen dosyalar kuyrukta kalır ve bir sonraki açılışta geri gelir.
+    /// </summary>
+    protected override async void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel || SkipCloseConfirmation || DataContext is not MainViewModel { Queue.IsRunning: true } vm) return;
+
+        e.Cancel = true;
+        var answer = MessageBox.Show(this,
+            "Dönüştürme sürüyor. Çıkarsanız o an dönüştürülen dosyalar yarıda kesilir; kuyruktaki dosyalar bir sonraki açılışta geri gelir.\n\nYine de çıkılsın mı?",
+            "Dönüştürme sürüyor", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+
+        SkipCloseConfirmation = true;
+        IsEnabled = false;
+        try { await vm.Queue.StopAndWaitAsync(); }
+        finally { Close(); }
     }
 
     private void UpdateMaximizeState()

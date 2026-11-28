@@ -37,6 +37,13 @@ public partial class App : Application
             await _services.DetectEncodersAsync();
     }
 
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        // Windows kapanırken onay penceresi kapanışı kilitlemesin; OnExit işleri durdurur ve kuyruğu kaydeder.
+        if (MainWindow is MainWindow window) window.SkipCloseConfirmation = true;
+        base.OnSessionEnding(e);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         try
