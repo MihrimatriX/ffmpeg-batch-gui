@@ -1,4 +1,5 @@
 using System.Net.Http;
+using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.Core.Models;
 using FFmpegBatchGui.Core.Presets;
 using FFmpegBatchGui.Core.Probing;
@@ -19,6 +20,8 @@ public sealed class AppServices : IDisposable
     public BatchEngine Engine { get; }
     public HistoryStore History { get; }
     public WatchFolderService Watch { get; } = new();
+    /// <summary>Dosya Gezgini'ndeki sağ tık satırı. Testler kendi kayıt defteri köküyle değiştirir.</summary>
+    public ExplorerMenu Explorer { get; init; } = new();
     public EncoderCatalog Encoders { get; private set; } = EncoderCatalog.SoftwareOnly;
     public bool EncodersDetected { get; private set; }
 

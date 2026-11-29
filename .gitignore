@@ -6,3 +6,4 @@ publish/
 *.suo
 TestResults/
 ffmpeg/
+dist/

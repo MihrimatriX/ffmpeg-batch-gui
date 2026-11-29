@@ -372,6 +372,35 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         }
     }
 
+    // ---- Dosya Gezgini'ndeki sağ tık satırı
+    public bool ExplorerMenuOn
+    {
+        get => _services.Explorer.State == ExplorerMenuState.On;
+        set
+        {
+            try
+            {
+                if (value) _services.Explorer.Register();
+                else _services.Explorer.Unregister();
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+            {
+                _nav.ShowBanner("Sağ tık menüsü değiştirilemedi: " + ex.Message, BannerKind.Warning);
+            }
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ExplorerMenuNote));
+        }
+    }
+
+    /// <summary>Kayıt başka bir kopyayı gösteriyorsa bunu söyler; yoksa boş.</summary>
+    public string ExplorerMenuNote => _services.Explorer.State == ExplorerMenuState.Stale
+        ? $"Menü şu an başka bir kopyaya bağlı ({_services.Explorer.RegisteredExe}). Anahtarı açarsanız bu kopyaya bağlanır."
+        : "";
+
+    public string AppVersion { get; } = "FFmpeg Batch GUI " + (typeof(AppSettingsViewModel).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? "");
+
     // ---- sistem tepsisi
     public bool ShowTrayIcon
     {

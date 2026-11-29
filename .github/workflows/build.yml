@@ -25,3 +25,12 @@ jobs:
         with:
           name: FFmpegBatchGui-win-x64
           path: publish
+      # Yayın akışıyla (release.yml) aynı adımlar: kurulum paketi her değişiklikte derlenir ve gerçekten denenir.
+      - name: Kurulum paketi, taşınabilir zip ve SHA-256 listesi
+        run: ./tools/build-installer.ps1 -PublishDir publish -OutDir dist
+      - name: Kurulum paketini dene (kur, denetle, kaldır)
+        run: ./tools/test-installer.ps1 -Installer (Get-ChildItem dist -Filter *-setup.exe).FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FFmpegBatchGui-kurulum
+          path: dist

@@ -151,6 +151,15 @@ public static class WindowHelper
         FlashWindowEx(ref info);
     }
 
+    [DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(int processId);
+
+    /// <summary>
+    /// Windows, arka plandaki bir programın kendini öne almasına izin vermez. İkinci kez açılan kopya (kullanıcının
+    /// az önce başlattığı, öne geçme hakkı olan süreç) bu hakkı çalışan kopyaya devreder; o da penceresini öne alabilir.
+    /// </summary>
+    public static void AllowForeground() => AllowSetForegroundWindow(-1 /* ASFW_ANY */);
+
     [DllImport("powrprof.dll", SetLastError = true)]
     private static extern bool SetSuspendState(bool hibernate, bool forceCritical, bool disableWakeEvent);
 

@@ -1179,4 +1179,58 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
         });
         AssertNoErrors("Açık tema");
     }
+
+    [Fact]
+    public void Settings_page_switches_the_explorer_menu_and_shows_the_version()
+    {
+        // Gerçek sağ tık menüsü yerine geçici bir kayıt defteri anahtarı: makinenin menüsüne dokunulmaz
+        var root = @"Software\FFmpegBatchGui.Tests\" + Guid.NewGuid().ToString("N");
+        try
+        {
+            host.Run(() =>
+            {
+                var explorer = new ExplorerMenu(root, @"C:\Programlar\FFmpegBatchGui.exe");
+                using var services = new AppServices(new JsonStore(Path.Combine(host.DataFolder, "gezgin"))) { Explorer = explorer };
+                var main = new MainViewModel(services);
+                var window = Show(main);
+                try
+                {
+                    main.SelectedNav = main.NavItems.First(n => n.Key == "settings");
+                    WpfHost.Pump();
+                    var view = Find<AppSettingsView>(window)!;
+                    var toggle = FindAll<CheckBox>(view).Single(c => System.Windows.Automation.AutomationProperties.GetName(c) == "Sağ tık menüsüne ekle");
+
+                    Assert.False(toggle.IsChecked);
+                    toggle.IsChecked = true;
+                    WpfHost.Pump();
+                    Assert.Equal(ExplorerMenuState.On, explorer.State);
+                    Assert.Equal("", main.AppSettings.ExplorerMenuNote);
+
+                    toggle.IsChecked = false;
+                    WpfHost.Pump();
+                    Assert.Equal(ExplorerMenuState.Off, explorer.State);
+
+                    // Menü başka bir kopyaya bağlıyken anahtar kapalı görünür ve nedeni yazar; açınca bu kopyaya bağlanır
+                    new ExplorerMenu(root, @"D:\Baska\FFmpegBatchGui.exe").Register();
+                    Assert.False(main.AppSettings.ExplorerMenuOn);
+                    Assert.Contains(@"D:\Baska\FFmpegBatchGui.exe", main.AppSettings.ExplorerMenuNote);
+                    main.AppSettings.ExplorerMenuOn = true;
+                    WpfHost.Pump();
+                    Assert.Equal(ExplorerMenuState.On, explorer.State);
+                    Assert.True(toggle.IsChecked);
+                    Assert.Equal("", main.AppSettings.ExplorerMenuNote);
+
+                    // Sürüm satırı derlemenin sürüm numarasını taşır (elle yazılmış sabit bir metin değil)
+                    Assert.Matches(@"^FFmpeg Batch GUI \d+\.\d+\.\d+", main.AppSettings.AppVersion);
+                    Assert.Contains(FindAll<TextBlock>(view), text => text.Inlines.OfType<System.Windows.Documents.Run>().Any(run => run.Text == main.AppSettings.AppVersion));
+                }
+                finally { window.Close(); }
+            });
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
+        }
+        AssertNoErrors("Dosya Gezgini ayarı");
+    }
 }

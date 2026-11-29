@@ -5,19 +5,53 @@ using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.App.Services;
 using FFmpegBatchGui.App.ViewModels;
 using FFmpegBatchGui.App.Views;
+using FFmpegBatchGui.Core.Processes;
 
 namespace FFmpegBatchGui.App;
 
 public partial class App : Application
 {
+    /// <summary>
+    /// Tek kopya kilidinin adı. Kurulum paketi de çalışan kopyayı bu adla tanır (installer/FFmpegBatchGui.iss, AppMutex);
+    /// biri değişirse öteki de değişmeli.
+    /// </summary>
+    public const string InstanceName = "FFmpegBatchGui.SingleInstance";
+
     private AppServices? _services;
     private MainViewModel? _main;
     private TrayIcon? _tray;
+    private SingleInstance? _instance;
+    private readonly List<string> _incoming = [];
+    private DispatcherTimer? _incomingTimer;
+    private bool _queueRestored;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandled;
+
+        // Kurulum paketinin çağırdığı, pencere açmayan komut (sağ tık menüsünü yaz ya da sil)
+        if (ExplorerMenu.TryRunCommand(e.Args) is { } exitCode)
+        {
+            Shutdown(exitCode);
+            return;
+        }
+
+        // Komut satırından, "Birlikte aç" ile ya da sağ tık menüsünden gelen dosya ve klasörler
+        var startupFiles = e.Args.Where(a => File.Exists(a) || Directory.Exists(a)).Select(Path.GetFullPath).ToList();
+
+        // Uygulama zaten açıksa dosyalar ona yollanır ve bu kopya kapanır. Ulaşılamıyorsa (öteki kopya o an
+        // kapanıyor olabilir) bu kopya olağan biçimde açılır.
+        _instance = new SingleInstance(InstanceName);
+        if (!_instance.IsOwner)
+        {
+            WindowHelper.AllowForeground();
+            if (await _instance.SendAsync(startupFiles, TimeSpan.FromSeconds(10)))
+            {
+                Shutdown();
+                return;
+            }
+        }
 
         _services = new AppServices();
         // Pencere açılmadan önce: kayıtlı görünüm açıksa ilk kare de açık çizilsin.
@@ -38,10 +72,17 @@ public partial class App : Application
             _tray = null;
         }
 
-        // Komut satırından ya da "Birlikte aç" ile gelen dosyalar
-        var startupFiles = e.Args.Where(a => File.Exists(a) || Directory.Exists(a)).ToList();
+        // Uygulama taşındıysa sağ tık menüsü eski yeri gösterir; sessizce düzeltilir.
+        try { _services.Explorer.RepairIfMoved(); }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException) { }
+
+        // Öteki kopyalar hemen dinlenir (bekletilirlerse vazgeçip ayrı pencere açarlar); getirdikleri dosyalar,
+        // kayıtlı kuyruk geri gelene kadar bekletilir ve onun arkasına eklenir.
+        _instance.Received += OnFilesFromAnotherCopy;
+        _instance.Listen();
 
         await _main.Queue.RestoreQueueAsync();
+        _queueRestored = true;
         if (startupFiles.Count > 0) await _main.Queue.AddPathsAsync(startupFiles);
         _services.Watch.Apply(_services.Settings.WatchFolders);
 
@@ -51,6 +92,33 @@ public partial class App : Application
         else
             await _services.DetectEncodersAsync();
     }
+
+    /// <summary>
+    /// Başka bir kopya açılmak istedi: pencere öne gelir, getirdiği dosyalar kuyruğa eklenir. Gezgin'de 20 dosya
+    /// seçilince 20 ayrı ileti gelir; kısa bir süre biriktirilip tek seferde eklenir.
+    /// </summary>
+    private void OnFilesFromAnotherCopy(IReadOnlyList<string> paths) => Dispatcher.BeginInvoke(() =>
+    {
+        (MainWindow as MainWindow)?.RestoreFromTray();
+        if (paths.Count == 0 || _main is null) return;
+
+        _incoming.AddRange(paths);
+        if (_incomingTimer is null)
+        {
+            _incomingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+            _incomingTimer.Tick += async (_, _) =>
+            {
+                if (!_queueRestored) return;    // açılış sürüyor: bir sonraki vuruşta yeniden bakılır
+                _incomingTimer.Stop();
+                var batch = _incoming.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                _incoming.Clear();
+                _main.Navigate(_main.Queue);
+                await _main.Queue.AddPathsAsync(batch);
+            };
+        }
+        _incomingTimer.Stop();
+        _incomingTimer.Start();
+    });
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
@@ -63,6 +131,7 @@ public partial class App : Application
     {
         try
         {
+            _instance?.Dispose();
             AppTheme.StopWatching();
             _tray?.Dispose();
             _services?.Engine.CancelAll();
