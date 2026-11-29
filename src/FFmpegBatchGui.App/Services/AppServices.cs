@@ -59,13 +59,13 @@ public sealed class AppServices : IDisposable
     {
         get
         {
-            if (Locator.FFmpeg is null) return "FFmpeg bulunamadı";
-            if (!EncodersDetected) return "Kodlayıcılar algılanıyor…";
+            if (Locator.FFmpeg is null) return Loc.T("FFmpeg bulunamadı");
+            if (!EncodersDetected) return Loc.T("Kodlayıcılar algılanıyor…");
             var hw = new List<string>();
             if (Encoders.Available.Any(e => e.EndsWith("_nvenc", StringComparison.Ordinal))) hw.Add("NVENC");
             if (Encoders.Available.Any(e => e.EndsWith("_qsv", StringComparison.Ordinal))) hw.Add("Quick Sync");
             if (Encoders.Available.Any(e => e.EndsWith("_amf", StringComparison.Ordinal))) hw.Add("AMF");
-            return hw.Count == 0 ? "Yalnızca işlemci kodlayıcıları" : string.Join(" · ", hw);
+            return hw.Count == 0 ? Loc.T("Yalnızca işlemci kodlayıcıları") : string.Join(" · ", hw);
         }
     }
 

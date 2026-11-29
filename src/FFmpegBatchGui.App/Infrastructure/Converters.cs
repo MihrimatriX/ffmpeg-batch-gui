@@ -6,26 +6,24 @@ namespace FFmpegBatchGui.App.Infrastructure;
 
 public static class Format
 {
-    private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
-
     public static string Bytes(long bytes)
     {
         if (bytes <= 0) return "—";
         double mb = bytes / 1048576.0;
-        if (mb >= 1024) return (mb / 1024).ToString("0.0", Tr) + " GB";
-        if (mb < 10) return mb.ToString("0.0", Tr) + " MB";
-        return mb.ToString("0", Tr) + " MB";
+        if (mb >= 1024) return (mb / 1024).ToString("0.0", Loc.Culture) + " GB";
+        if (mb < 10) return mb.ToString("0.0", Loc.Culture) + " MB";
+        return mb.ToString("0", Loc.Culture) + " MB";
     }
 
     public static string Duration(TimeSpan t)
     {
         if (t <= TimeSpan.Zero) return "—";
-        if (t.TotalHours >= 1) return $"{(int)t.TotalHours} sa {t.Minutes} dk";
-        if (t.TotalMinutes >= 1) return $"{t.Minutes} dk {t.Seconds} sn";
-        return $"{Math.Max(1, (int)Math.Round(t.TotalSeconds))} sn";
+        if (t.TotalHours >= 1) return Loc.T("{0} sa {1} dk", (int)t.TotalHours, t.Minutes);
+        if (t.TotalMinutes >= 1) return Loc.T("{0} dk {1} sn", t.Minutes, t.Seconds);
+        return Loc.T("{0} sn", Math.Max(1, (int)Math.Round(t.TotalSeconds)));
     }
 
-    public static string Number(double value, string format = "0.#") => value.ToString(format, Tr);
+    public static string Number(double value, string format = "0.#") => value.ToString(format, Loc.Culture);
 }
 
 public sealed class BoolToVisibilityConverter : IValueConverter

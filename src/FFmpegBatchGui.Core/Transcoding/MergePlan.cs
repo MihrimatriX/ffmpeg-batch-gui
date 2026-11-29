@@ -23,19 +23,19 @@ public static class MergePlan
     /// </summary>
     public static MediaInfo Combine(IReadOnlyList<MediaInfo> parts)
     {
-        if (parts.Count < 2) throw new InvalidOperationException("Birleştirmek için en az iki dosya gerekir.");
-        if (parts.Any(p => p.IsMerged)) throw new InvalidOperationException("Zaten birleştirilmiş bir iş yeniden birleştirilemez; önce ayırın.");
+        if (parts.Count < 2) throw new InvalidOperationException(Loc.T("Birleştirmek için en az iki dosya gerekir."));
+        if (parts.Any(p => p.IsMerged)) throw new InvalidOperationException(Loc.T("Zaten birleştirilmiş bir iş yeniden birleştirilemez; önce ayırın."));
 
         var withVideo = parts.Count(p => p.HasVideo);
         if (withVideo != 0 && withVideo != parts.Count)
         {
             var odd = parts.First(p => !p.HasVideo);
-            throw new InvalidOperationException($"Video dosyalarıyla yalnızca ses içeren dosyalar birleştirilemez: {Path.GetFileName(odd.Path)}");
+            throw new InvalidOperationException(Loc.T("Video dosyalarıyla yalnızca ses içeren dosyalar birleştirilemez: {0}", Path.GetFileName(odd.Path)));
         }
         if (withVideo == 0 && parts.Any(p => !p.HasAudio))
         {
             var odd = parts.First(p => !p.HasAudio);
-            throw new InvalidOperationException($"Bu dosyada ne video ne ses var: {Path.GetFileName(odd.Path)}");
+            throw new InvalidOperationException(Loc.T("Bu dosyada ne video ne ses var: {0}", Path.GetFileName(odd.Path)));
         }
 
         var first = parts[0];
@@ -100,34 +100,34 @@ public static class MergePlan
             var v = p.PrimaryVideo;
             if (v0 is not null && v is not null)
             {
-                if (v.Codec != v0.Codec) return $"video codec'i farklı: {CodecNames.Pretty(v0.Codec)} ve {CodecNames.Pretty(v.Codec)}";
+                if (v.Codec != v0.Codec) return Loc.T("video codec'i farklı: {0} ve {1}", CodecNames.Pretty(v0.Codec), CodecNames.Pretty(v.Codec));
                 if (v.Width != v0.Width || v.Height != v0.Height || v.Rotation != v0.Rotation)
-                    return $"çözünürlük farklı: {v0.DisplayWidth}×{v0.DisplayHeight} ve {v.DisplayWidth}×{v.DisplayHeight}";
+                    return Loc.T("çözünürlük farklı: {0}×{1} ve {2}×{3}", v0.DisplayWidth, v0.DisplayHeight, v.DisplayWidth, v.DisplayHeight);
                 if (Math.Abs(v.FrameRate - v0.FrameRate) > 0.02)
-                    return $"kare hızı farklı: {Fps(v0.FrameRate)} ve {Fps(v.FrameRate)}";
-                if (v.PixelFormat != v0.PixelFormat) return $"renk biçimi farklı: {v0.PixelFormat} ve {v.PixelFormat}";
+                    return Loc.T("kare hızı farklı: {0} ve {1}", Fps(v0.FrameRate), Fps(v.FrameRate));
+                if (v.PixelFormat != v0.PixelFormat) return Loc.T("renk biçimi farklı: {0} ve {1}", v0.PixelFormat, v.PixelFormat);
             }
             // Liste dosyası akışları sıra numarasıyla eşler: sıra farklıysa ses, görüntünün yerine geçer.
-            if (p.Video.Count != first.Video.Count || v?.Index != v0?.Index) return "akış düzeni farklı";
+            if (p.Video.Count != first.Video.Count || v?.Index != v0?.Index) return Loc.T("akış düzeni farklı");
 
             if (p.Audio.Count != first.Audio.Count)
-                return p.Audio.Count == 0 || first.Audio.Count == 0 ? "bazı dosyalarda ses yok" : "ses parçası sayısı farklı";
+                return p.Audio.Count == 0 || first.Audio.Count == 0 ? Loc.T("bazı dosyalarda ses yok") : Loc.T("ses parçası sayısı farklı");
             for (var i = 0; i < p.Audio.Count; i++)
             {
                 var (a0, a) = (first.Audio[i], p.Audio[i]);
-                if (a.Codec != a0.Codec) return $"ses codec'i farklı: {CodecNames.Pretty(a0.Codec)} ve {CodecNames.Pretty(a.Codec)}";
-                if (a.SampleRate != a0.SampleRate || a.Channels != a0.Channels) return "ses biçimi farklı (örnekleme hızı ya da kanal sayısı)";
-                if (a.Index != a0.Index) return "akış düzeni farklı";
+                if (a.Codec != a0.Codec) return Loc.T("ses codec'i farklı: {0} ve {1}", CodecNames.Pretty(a0.Codec), CodecNames.Pretty(a.Codec));
+                if (a.SampleRate != a0.SampleRate || a.Channels != a0.Channels) return Loc.T("ses biçimi farklı (örnekleme hızı ya da kanal sayısı)");
+                if (a.Index != a0.Index) return Loc.T("akış düzeni farklı");
             }
             // Aynı codec farklı dosya türlerinde farklı paketlenir (MP4'te uzunluk önekli, TS'te başlangıç kodlu);
             // kopyalanarak eklenince ikinci parça bozuk oynar.
             if (p.FormatName != first.FormatName)
-                return $"dosya türü farklı: {Path.GetExtension(first.Path).TrimStart('.').ToUpperInvariant()} ve {Path.GetExtension(p.Path).TrimStart('.').ToUpperInvariant()}";
+                return Loc.T("dosya türü farklı: {0} ve {1}", Path.GetExtension(first.Path).TrimStart('.').ToUpperInvariant(), Path.GetExtension(p.Path).TrimStart('.').ToUpperInvariant());
         }
         return null;
     }
 
-    private static string Fps(double fps) => fps.ToString("0.##", CultureInfo.GetCultureInfo("tr-TR"));
+    private static string Fps(double fps) => fps.ToString("0.##", Loc.Culture);
 
     /// <summary>
     /// concat ayrıştırıcısının okuduğu liste. Yol tek tırnak içine alınır; tırnağın içinde kaçış olmadığı için

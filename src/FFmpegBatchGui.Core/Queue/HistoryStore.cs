@@ -33,7 +33,7 @@ public sealed class HistoryEntry
             Parts = job.IsMerged ? job.Parts.ToList() : null,
             OutputPath = job.OutputPath,
             PresetId = job.Preset.Id,
-            PresetName = job.IsCustomized ? job.Preset.Name + " · özel" : job.Preset.Name,
+            PresetName = job.IsCustomized ? job.Preset.Name + Loc.T(" · özel") : job.Preset.Name,
             Status = job.Status,
             SourceBytes = job.Media?.SizeBytes ?? 0,
             OutputBytes = job.OutputSize,

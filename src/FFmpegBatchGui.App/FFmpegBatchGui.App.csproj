@@ -32,6 +32,8 @@
     <!-- WinForms'un örtük using'leri WPF türleriyle çakışır (Application, Button, Color…); gereken yerde açıkça yazılır. -->
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
+    <!-- Loc.T("…"): arayüz metinlerinin çevirisi -->
+    <Using Include="FFmpegBatchGui.Core" />
   </ItemGroup>
 
 </Project>

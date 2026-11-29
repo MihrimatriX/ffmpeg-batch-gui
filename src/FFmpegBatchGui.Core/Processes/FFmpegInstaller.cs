@@ -48,7 +48,7 @@ public sealed class FFmpegInstaller
             work = Path.Combine(targetFolder, "indirme-" + Guid.NewGuid().ToString("N")[..8]);
             Directory.CreateDirectory(work);
 
-            progress?.Report(new InstallProgress("Bağlanılıyor"));
+            progress?.Report(new InstallProgress(Loc.T("Bağlanılıyor")));
             var expected = await TryGetExpectedHashAsync(ct).ConfigureAwait(false);
 
             var zip = Path.Combine(work, ArchiveName);
@@ -56,7 +56,7 @@ public sealed class FFmpegInstaller
             using (var response = await _http.GetAsync(_baseUrl + ArchiveName, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
             {
                 if (!response.IsSuccessStatusCode)
-                    return new InstallResult(false, $"İndirme başarısız: sunucu {(int)response.StatusCode} yanıtını verdi. Biraz sonra yeniden deneyin ya da FFmpeg'i elle indirip klasörünü seçin.");
+                    return new InstallResult(false, Loc.T("İndirme başarısız: sunucu {0} yanıtını verdi. Biraz sonra yeniden deneyin ya da FFmpeg'i elle indirip klasörünü seçin.", (int)response.StatusCode));
 
                 var total = response.Content.Headers.ContentLength ?? 0;
                 using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -79,19 +79,19 @@ public sealed class FFmpegInstaller
                             if (done - lastReport >= 1024 * 1024)
                             {
                                 lastReport = done;
-                                progress?.Report(new InstallProgress("İndiriliyor", done, total));
+                                progress?.Report(new InstallProgress(Loc.T("İndiriliyor"), done, total));
                             }
                         }
-                        progress?.Report(new InstallProgress("İndiriliyor", done, Math.Max(total, done)));
+                        progress?.Report(new InstallProgress(Loc.T("İndiriliyor"), done, Math.Max(total, done)));
                     }
                 }
                 actual = Convert.ToHexString(sha.GetHashAndReset());
             }
 
             if (expected is not null && !expected.Equals(actual, StringComparison.OrdinalIgnoreCase))
-                return new InstallResult(false, "İndirilen dosya yayımlanan sağlama toplamıyla uyuşmuyor (bozuk ya da yarım inmiş olabilir). Hiçbir şey kurulmadı; yeniden deneyin.");
+                return new InstallResult(false, Loc.T("İndirilen dosya yayımlanan sağlama toplamıyla uyuşmuyor (bozuk ya da yarım inmiş olabilir). Hiçbir şey kurulmadı; yeniden deneyin."));
 
-            progress?.Report(new InstallProgress("Açılıyor"));
+            progress?.Report(new InstallProgress(Loc.T("Açılıyor")));
             string[] tools = ["ffmpeg.exe", "ffprobe.exe"];
             using (var archive = ZipFile.OpenRead(zip))
             {
@@ -100,36 +100,36 @@ public sealed class FFmpegInstaller
                     // Arşivdeki yol asla dosya sistemi yolu olarak kullanılmaz: yalnızca adı eşleşen girdi, sabit bir ada açılır.
                     var entry = archive.Entries.FirstOrDefault(e => e.FullName.Replace('\\', '/').EndsWith("/bin/" + tool, StringComparison.OrdinalIgnoreCase))
                                 ?? archive.Entries.FirstOrDefault(e => e.Name.Equals(tool, StringComparison.OrdinalIgnoreCase));
-                    if (entry is null) return new InstallResult(false, $"İndirilen arşivde {tool} yok. Hiçbir şey kurulmadı.");
+                    if (entry is null) return new InstallResult(false, Loc.T("İndirilen arşivde {0} yok. Hiçbir şey kurulmadı.", tool));
                     ct.ThrowIfCancellationRequested();
                     entry.ExtractToFile(Path.Combine(work, tool), overwrite: true);
                 }
             }
 
-            progress?.Report(new InstallProgress("Deneniyor"));
+            progress?.Report(new InstallProgress(Loc.T("Deneniyor")));
             if (!await _selfTest(Path.Combine(work, tools[0]), ct).ConfigureAwait(false))
-                return new InstallResult(false, "İndirilen FFmpeg çalıştırılamadı (virüsten koruma engellemiş olabilir). Hiçbir şey kurulmadı.");
+                return new InstallResult(false, Loc.T("İndirilen FFmpeg çalıştırılamadı (virüsten koruma engellemiş olabilir). Hiçbir şey kurulmadı."));
 
             var bin = Path.Combine(targetFolder, "bin");
             Directory.CreateDirectory(bin);
             foreach (var tool in tools) File.Move(Path.Combine(work, tool), Path.Combine(bin, tool), overwrite: true);
 
             return new InstallResult(true,
-                expected is not null ? "FFmpeg indirildi, sağlama toplamı doğrulandı ve kuruldu." : "FFmpeg indirildi ve kuruldu (sağlama toplamı listesi alınamadığı için bu denetim atlandı).",
+                expected is not null ? Loc.T("FFmpeg indirildi, sağlama toplamı doğrulandı ve kuruldu.") : Loc.T("FFmpeg indirildi ve kuruldu (sağlama toplamı listesi alınamadığı için bu denetim atlandı)."),
                 Path.Combine(bin, tools[0]), Path.Combine(bin, tools[1]), ChecksumVerified: expected is not null);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return new InstallResult(false, "İndirme iptal edildi.", Canceled: true);
+            return new InstallResult(false, Loc.T("İndirme iptal edildi."), Canceled: true);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            return new InstallResult(false, "Sunucuya ulaşılamadı: " + ex.Message + " İnternet bağlantınızı denetleyin.");
+            return new InstallResult(false, Loc.T("Sunucuya ulaşılamadı: ") + ex.Message + Loc.T(" İnternet bağlantınızı denetleyin."));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             // Çalışan bir dönüştürme ffmpeg.exe'yi kilitliyorsa File.Move buraya düşer.
-            return new InstallResult(false, "Dosyalar yerine yazılamadı: " + ex.Message + " Dönüştürme sürüyorsa bitmesini bekleyin.");
+            return new InstallResult(false, Loc.T("Dosyalar yerine yazılamadı: ") + ex.Message + Loc.T(" Dönüştürme sürüyorsa bitmesini bekleyin."));
         }
         finally
         {

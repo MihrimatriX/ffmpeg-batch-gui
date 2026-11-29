@@ -19,6 +19,12 @@ function Get-MenuCommand([string]$Where) {
     return $null
 }
 
+function Get-MenuLabel([string]$Where) {
+    $key = Get-Item -LiteralPath "HKCU:\Software\Classes\$Where\shell\FFmpegBatchGui" -ErrorAction SilentlyContinue
+    if ($key) { return $key.GetValue("") }
+    return $null
+}
+
 $setup = (Resolve-Path -LiteralPath $Installer).Path
 $dir = Join-Path $env:LOCALAPPDATA "Programs\FFmpeg Batch GUI"
 $exe = Join-Path $dir "FFmpegBatchGui.exe"
@@ -40,11 +46,16 @@ if (Get-ChildItem -LiteralPath $dir -Filter *.pdb -Recurse) { throw "Hata ayıkl
 
 # Sağ tık menüsünü kurulum değil uygulamanın kendisi yazar ("--explorer-menu on"); kurulu kopyayı göstermeli
 $expected = "`"$exe`" `"%1`""
+# Satırın yazısı arayüz dilindedir; ayar dosyası olmayan bir makinede bu, Windows'un dilidir. Türkçe olmayan bir
+# makinede İngilizce çıkması, çevirilerin (en\FFmpegBatchGui.Core.resources.dll) pakete girdiğini de gösterir.
+$expectedLabel = if ((Get-UICulture).TwoLetterISOLanguageName -eq "tr") { "FFmpeg Batch GUI ile dönüştür" } else { "Convert with FFmpeg Batch GUI" }
 foreach ($where in @("SystemFileAssociations\.mkv", "SystemFileAssociations\.mp3", "Directory")) {
     $command = Get-MenuCommand $where
     if ($command -ne $expected) { throw "Sağ tık menüsü ($where): beklenen '$expected', bulunan '$command'" }
+    $label = Get-MenuLabel $where
+    if ($label -ne $expectedLabel) { throw "Sağ tık menüsünün yazısı ($where): beklenen '$expectedLabel', bulunan '$label'" }
 }
-Write-Host "Kurulum tamam: program, kısayol ve sağ tık menüsü yerinde."
+Write-Host "Kurulum tamam: program, kısayol ve sağ tık menüsü ('$expectedLabel') yerinde."
 
 $uninstaller = Join-Path $dir "unins000.exe"
 if (-not (Test-Path -LiteralPath $uninstaller)) { throw "Kaldırma programı yok: $uninstaller" }

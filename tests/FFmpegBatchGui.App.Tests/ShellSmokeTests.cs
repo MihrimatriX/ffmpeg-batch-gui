@@ -1,6 +1,9 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -10,6 +13,7 @@ using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.App.Services;
 using FFmpegBatchGui.App.ViewModels;
 using FFmpegBatchGui.App.Views;
+using FFmpegBatchGui.Core;
 using FFmpegBatchGui.Core.Models;
 using FFmpegBatchGui.Core.Presets;
 using FFmpegBatchGui.Core.Probing;
@@ -1232,5 +1236,182 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
         }
         AssertNoErrors("Dosya Gezgini ayarı");
+    }
+
+    /// <summary>
+    /// Pencerede o an duran yazılar: görünen metinler, üstüne gelince çıkan ipuçları, ekran okuyucu adları, sağ tık
+    /// menüleri ve açılır listelerin (açılmadan önce ekranda olmayan) seçenekleri.
+    /// </summary>
+    private static IEnumerable<string> VisibleTexts(DependencyObject root)
+    {
+        static IEnumerable<string> MenuTexts(ItemsControl menu)
+        {
+            foreach (var item in menu.Items.OfType<MenuItem>())
+            {
+                if (item.Header is string header) yield return header;
+                if (item.ToolTip is string tip) yield return tip;
+                foreach (var deeper in MenuTexts(item)) yield return deeper;
+            }
+        }
+
+        foreach (var node in FindAll<DependencyObject>(root).Prepend(root))
+        {
+            switch (node)
+            {
+                case TextBlock block: yield return block.Text; break;
+                case TextBox box: yield return box.Text; break;
+                case HeaderedContentControl { Header: string header }: yield return header; break;
+                case HeaderedItemsControl { Header: string header }: yield return header; break;
+            }
+            if (node is ContentControl { Content: string content }) yield return content;
+            if (node is ComboBox combo)
+            {
+                foreach (var item in combo.Items)
+                {
+                    if (item is string text) { yield return text; continue; }
+                    foreach (var property in item.GetType().GetProperties().Where(p => p.PropertyType == typeof(string) && p.GetIndexParameters().Length == 0))
+                        if (property.GetValue(item) is string value) yield return value;
+                }
+            }
+            if (node is not FrameworkElement element) continue;
+            switch (element.ToolTip)
+            {
+                case string tip: yield return tip; break;
+                case ToolTip { Content: string tip }: yield return tip; break;
+            }
+            yield return AutomationProperties.GetName(element);
+            if (element.ContextMenu is { } menu)
+                foreach (var text in MenuTexts(menu)) yield return text;
+        }
+    }
+
+    [Fact]
+    public void English_interface_leaves_no_turkish_text_on_any_page()
+    {
+        var shown = new HashSet<string>(StringComparer.Ordinal);
+        var data = new List<string> { "Türkçe", "ı→i, ş→s" };     // dil seçeneğinin kendi adı ve harf çevirme örneği
+        string[] nav = [];
+        var translated = new Dictionary<string, string>(StringComparer.Ordinal);
+        host.Run(() =>
+        {
+            WpfHost.Pump();
+            var before = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+            // Uygulamanın açılışta yaptığı: dil, ilk pencere kurulmadan önce bir kez seçilir (App.OnStartup)
+            Loc.Use(AppLanguage.English);
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = Loc.Culture;
+                using var services = NewServices("ingilizce");
+                var main = new MainViewModel(services);
+                var rows = Fill(main.Queue, services);
+                // Fill'in satırlara yazdığı Türkçe hata ve aşama metinleri dosyanın verisidir, arayüz yazısı değil
+                data.AddRange(rows.SelectMany(r => new[] { r.Job.Error, r.Job.SuggestedFix, r.Job.Phase }).OfType<string>().Where(s => s.Length > 0));
+                foreach (var row in rows.Where(r => r.Job.IsFinished)) services.History.Add(row.Job);
+                nav = [.. main.NavItems.Select(n => n.Label)];
+
+                var window = Show(main);
+                try
+                {
+                    void Collect()
+                    {
+                        WpfHost.Pump();
+                        foreach (var text in VisibleTexts(window)) shown.Add(text);
+                    }
+                    void Go(string key)
+                    {
+                        main.SelectedNav = main.NavItems.First(n => n.Key == key);
+                        Collect();
+                    }
+
+                    // Kuyruk: her durumdan satır ve her biri için yan panel
+                    Collect();
+                    foreach (var row in rows)
+                    {
+                        main.Queue.SelectedJob = row;
+                        Collect();
+                    }
+                    main.Queue.ToggleCommandCommand.Execute(null);
+                    Collect();
+
+                    // Dosyaya özel ayarlar: basit ve uzman kip
+                    main.Queue.SelectedJob = rows[0];
+                    main.Queue.OpenSettingsCommand.Execute(null);
+                    Collect();
+                    var settings = Assert.IsType<SettingsViewModel>(Find<SettingsView>(window)!.DataContext);
+                    settings.ExpertMode = !settings.ExpertMode;
+                    Collect();
+                    main.GoBack();
+                    WpfHost.Pump();
+
+                    // Önizleme: kaynak dosya diskte olmadığından kare gelmez, nedeni yazar
+                    main.Queue.SelectedJob = rows[0];
+                    main.Queue.OpenPreviewCommand.Execute(null);
+                    var preview = Assert.IsType<PreviewViewModel>(main.CurrentPage);
+                    PumpUntil(() => !preview.IsBusy, 60, "İngilizce önizleme");
+                    Collect();
+                    preview.BackCommand.Execute(null);
+                    WpfHost.Pump();
+
+                    Go("export");
+                    Go("presets");
+                    foreach (var preset in main.Presets.Presets.Take(6).ToList())
+                    {
+                        main.Presets.Selected = preset;
+                        Collect();
+                    }
+                    Go("history");
+                    foreach (var item in main.History.Items)
+                    {
+                        main.History.Selected = item;
+                        Collect();
+                    }
+                    Go("settings");
+                    // Windows Türkçe olan bir makinede "yeniden açınca değişir" notu iki dilde birden yazar
+                    if (main.AppSettings.LanguageNote.Length > 0) data.Add(main.AppSettings.LanguageNote);
+                    Go("queue");
+
+                    // Tepsi simgesinin menüsü ve üstüne gelince çıkan yazı pencerenin dışındadır
+                    foreach (var item in main.TrayMenu(() => { }, () => { })) shown.Add(item.Text);
+                    shown.Add(main.TrayText);
+
+                    // Çevirisi olan bir Türkçe metin ekranda aynen duruyorsa çevrilmeden yazılmıştır (Türkçeye özgü
+                    // harf taşımayan “Kuyruk”, “Tamam” gibi yazılar ancak böyle yakalanır)
+                    foreach (var text in shown.Where(Loc.HasTranslation)) translated[text] = Loc.Translate(text);
+                }
+                finally { window.Close(); }
+            }
+            finally
+            {
+                Loc.Use(AppLanguage.Turkish);
+                (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = before;
+            }
+        });
+        AssertNoErrors("İngilizce arayüz");
+        Assert.True(Loc.IsTurkish);
+
+        Assert.Equal(["Queue", "Export", "Presets", "History", "Settings"], nav);
+        Assert.True(shown.Count > 200, $"Yalnızca {shown.Count} yazı toplandı; tarama bozulmuş olabilir.");
+        // Her yoldan gelen yazıdan birer örnek: XAML'deki metin, düğme içeriği, ipucu, ekran okuyucu adı, başlık,
+        // sağ tık menüsü, görünüm modeli ve çekirdekteki tablo
+        foreach (var expected in new[]
+                 {
+                     "Appearance", "Language", "Same as Windows", "Dark", "Light", "Add files", "Start all", "Convert now", "Back",
+                     "Add to the right-click menu", "Media details", "Remove from the queue", "Clear history", "Ready", "Expert", "Show window"
+                 })
+            Assert.True(shown.Contains(expected), $"“{expected}” yazısı İngilizce arayüzde hiçbir sayfada görünmedi.");
+
+        // Çekirdekteki tablolar da dile uyar: örnek dosyanın altyazısı “Türkçe (tr)” değil “Turkish (tr)” görünür
+        Assert.Contains(shown, text => text.Contains("Turkish (tr)", StringComparison.Ordinal));
+
+        var turkishLetters = new Regex("[çğıöşüÇĞİÖŞÜ]");
+        var leftovers = shown
+            .Where(text =>
+            {
+                var rest = data.Aggregate(text, (t, known) => t.Replace(known, "", StringComparison.Ordinal));
+                return turkishLetters.IsMatch(rest) || (translated.TryGetValue(text, out var english) && english != text && rest.Length > 0);
+            })
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        Assert.True(leftovers.Count == 0, $"İngilizce arayüzde Türkçe kalan {leftovers.Count} yazı:\n" + string.Join("\n", leftovers.Select(t => "  " + t.ReplaceLineEndings(" ⏎ "))));
     }
 }

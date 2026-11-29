@@ -10,7 +10,7 @@ public static class ReportWriter
     public static void WriteCsv(string path, IEnumerable<ConversionJob> jobs)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Kaynak;Çıktı;Ön ayar;Durum;Kaynak (MB);Çıktı (MB);Kazanç %;Süre (sn);Kodlayıcı;Hata");
+        sb.AppendLine(Loc.T("Kaynak;Çıktı;Ön ayar;Durum;Kaynak (MB);Çıktı (MB);Kazanç %;Süre (sn);Kodlayıcı;Hata"));
         foreach (var j in jobs)
         {
             var inMb = (j.Media?.SizeBytes ?? 0) / 1048576.0;

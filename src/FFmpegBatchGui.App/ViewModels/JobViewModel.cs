@@ -114,12 +114,12 @@ public sealed class JobViewModel : ObservableObject
         get
         {
             if (!string.IsNullOrEmpty(Job.Command) && (Job.IsFinished || Job.Status is JobStatus.Running or JobStatus.Paused)) return Job.Command;
-            if (Job.Media is not { } m) return "Dosya analiz edilince komut burada görünür.";
+            if (Job.Media is not { } m) return Loc.T("Dosya analiz edilince komut burada görünür.");
             var plan = Current;
             var args = ArgumentBuilder.Build(new BuildRequest
             {
                 Media = m, Settings = plan.Settings, Encoder = plan.Encoder,
-                OutputPath = System.IO.Path.GetFileNameWithoutExtension(Job.SourcePath) + (Job.IsMerged ? "_birlesik" : "") + EncodeSettings.ExtensionFor(plan.Settings.Container)
+                OutputPath = System.IO.Path.GetFileNameWithoutExtension(Job.SourcePath) + (Job.IsMerged ? Core.Output.OutputPathResolver.MergedSuffix : "") + EncodeSettings.ExtensionFor(plan.Settings.Container)
             });
             return ArgSplitter.ToCommandLine("ffmpeg", args);
         }
@@ -133,13 +133,13 @@ public sealed class JobViewModel : ObservableObject
         ? new BuildRequest { Media = m, Settings = Current.Settings, Encoder = Current.Encoder, OutputPath = outputPath }
         : null;
 
-    public string PresetName => Job.IsCustomized ? Job.Preset.Name + " · özel" : Job.Preset.Name;
+    public string PresetName => Job.IsCustomized ? Job.Preset.Name + Loc.T(" · özel") : Job.Preset.Name;
 
     public string DurationText => Job.Media is { } m
-        ? Format.Duration(m.Duration) + (Job.IsMerged ? $" · {Job.Parts.Count} parça" : "")
-        : Job.Status == JobStatus.Failed ? "okunamadı" : "analiz ediliyor";
+        ? Format.Duration(m.Duration) + (Job.IsMerged ? Loc.T(" · {0} parça", Job.Parts.Count) : "")
+        : Job.Status == JobStatus.Failed ? Loc.T("okunamadı") : Loc.T("analiz ediliyor");
     public string SourceSizeText => Format.Bytes(Job.Media?.SizeBytes ?? new FileInfoSafe(Job.SourcePath).Length);
-    public string FromText => Job.Media is { Merge: MergeMode.Filter } ? "Farklı biçimler" : Job.Media?.ShortDescription ?? "—";
+    public string FromText => Job.Media is { Merge: MergeMode.Filter } ? Loc.T("Farklı biçimler") : Job.Media?.ShortDescription ?? "—";
 
     // ---- medya ayrıntıları
     /// <summary>
@@ -171,8 +171,8 @@ public sealed class JobViewModel : ObservableObject
     /// <summary>Parçalar nasıl birleştirilecek ve kullanıcı bundan ne anlamalı?</summary>
     public string MergeNote => Job.Media switch
     {
-        { Merge: MergeMode.Demuxer } => "Dosyalar aynı biçimde: “Yalnızca kapsayıcı değiştir” ön ayarıyla yeniden kodlamadan, saniyeler içinde birleştirilebilir.",
-        { Merge: MergeMode.Filter } m => $"Dosyalar aynı biçimde değil ({m.MergeDifference}). Hepsi ilk dosyanın boyutuna ve kare hızına getirilip yeniden kodlanır; oranı farklı olanların kenarına siyah bant eklenir.",
+        { Merge: MergeMode.Demuxer } => Loc.T("Dosyalar aynı biçimde: “Yalnızca kapsayıcı değiştir” ön ayarıyla yeniden kodlamadan, saniyeler içinde birleştirilebilir."),
+        { Merge: MergeMode.Filter } m => Loc.T("Dosyalar aynı biçimde değil ({0}). Hepsi ilk dosyanın boyutuna ve kare hızına getirilip yeniden kodlanır; oranı farklı olanların kenarına siyah bant eklenir.", m.MergeDifference),
         _ => ""
     };
 
@@ -183,13 +183,13 @@ public sealed class JobViewModel : ObservableObject
             var s = Current.Settings;
             var container = s.Container.ToString().ToUpperInvariant();
             if (s.Video.Codec == VideoCodec.None || Job.Media?.HasVideo == false)
-                return $"{s.Audio.Codec.ToString().ToUpperInvariant()} ses";
+                return Loc.T("{0} ses", s.Audio.Codec.ToString().ToUpperInvariant());
             var res = s.Picture.MaxHeight is int h && (Job.Media?.PrimaryVideo?.DisplayHeight ?? 0) > h ? $" {h}p" : "";
             if (s.Container == Core.Models.Container.Gif) return $"GIF{res}";
             var codec = s.Video.Codec switch
             {
                 VideoCodec.H264 => "H.264", VideoCodec.Hevc => "HEVC", VideoCodec.Av1 => "AV1", VideoCodec.Vp9 => "VP9",
-                VideoCodec.ProRes => "ProRes", VideoCodec.DnxHr => "DNxHR", VideoCodec.Ffv1 => "FFV1", _ => "Kopya"
+                VideoCodec.ProRes => "ProRes", VideoCodec.DnxHr => "DNxHR", VideoCodec.Ffv1 => "FFV1", _ => Loc.T("Kopya")
             };
             var bit = s.Video.TenBit && s.Video.Codec is VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 ? " 10-bit" : "";
             var extra = (s.ChangesSpeed ? $" {s.Speed:0.##}×" : "") + (s.Picture.CropAspect is { } aspect ? $" {aspect}" : "");
@@ -210,15 +210,15 @@ public sealed class JobViewModel : ObservableObject
 
     public string StatusLabel => Job.Status switch
     {
-        JobStatus.Analyzing => "Analiz",
-        JobStatus.Ready => "Hazır",
-        JobStatus.Queued => "Sırada",
-        JobStatus.Running => "Dönüştürülüyor",
-        JobStatus.Paused => "Duraklatıldı",
-        JobStatus.Completed => "Bitti",
-        JobStatus.Failed => "Sorun var",
-        JobStatus.Canceled => "İptal edildi",
-        JobStatus.Skipped => "Atlandı",
+        JobStatus.Analyzing => Loc.T("Analiz"),
+        JobStatus.Ready => Loc.T("Hazır"),
+        JobStatus.Queued => Loc.T("Sırada"),
+        JobStatus.Running => Loc.T("Dönüştürülüyor"),
+        JobStatus.Paused => Loc.T("Duraklatıldı"),
+        JobStatus.Completed => Loc.T("Bitti"),
+        JobStatus.Failed => Loc.T("Sorun var"),
+        JobStatus.Canceled => Loc.T("İptal edildi"),
+        JobStatus.Skipped => Loc.T("Atlandı"),
         _ => ""
     };
 
@@ -228,20 +228,20 @@ public sealed class JobViewModel : ObservableObject
     public string DetailText => Job.Status switch
     {
         JobStatus.Running when Job.Phase is { } p => p,
-        JobStatus.Running => (Job.Remaining is { } r ? Format.Duration(r) + " kaldı" : "başlıyor") + (Job.Speed > 0 ? $" · {Format.Number(Job.Speed)}× hız" : ""),
-        JobStatus.Paused => "duraklatıldı",
+        JobStatus.Running => (Job.Remaining is { } r ? Loc.T("{0} kaldı", Format.Duration(r)) : Loc.T("başlıyor")) + (Job.Speed > 0 ? Loc.T(" · {0}× hız", Format.Number(Job.Speed)) : ""),
+        JobStatus.Paused => Loc.T("duraklatıldı"),
         JobStatus.Completed => CompletedDetail(),
-        JobStatus.Failed => "durdu",
-        JobStatus.Queued => "sırada",
-        JobStatus.Analyzing => "ffprobe ile okunuyor",
-        JobStatus.Skipped => Job.Error ?? "atlandı",
-        JobStatus.Canceled => "iptal edildi",
-        _ => "başlatılmayı bekliyor"
+        JobStatus.Failed => Loc.T("durdu"),
+        JobStatus.Queued => Loc.T("sırada"),
+        JobStatus.Analyzing => Loc.T("ffprobe ile okunuyor"),
+        JobStatus.Skipped => Job.Error ?? Loc.T("atlandı"),
+        JobStatus.Canceled => Loc.T("iptal edildi"),
+        _ => Loc.T("başlatılmayı bekliyor")
     };
 
     private string CompletedDetail()
     {
-        var took = Job.StartedAt is { } s && Job.FinishedAt is { } f ? Format.Duration(f - s) + " sürdü" : "";
+        var took = Job.StartedAt is { } s && Job.FinishedAt is { } f ? Loc.T("{0} sürdü", Format.Duration(f - s)) : "";
         var src = Job.Media?.SizeBytes ?? 0;
         if (src > 0 && Job.OutputSize > 0)
         {
@@ -260,13 +260,13 @@ public sealed class JobViewModel : ObservableObject
 
     public string FixLabel => Job.FixAction switch
     {
-        FixAction.UseCpuEncoder => "İşlemci kodlayıcıya geç",
-        FixAction.UseMkv => "MKV yap",
-        FixAction.DownmixStereo => "Stereo'ya indir",
-        FixAction.UseEightBit => "8-bit'e geç",
-        FixAction.DropSubtitles => "Altyazıları çıkar",
-        FixAction.ClearCustomArguments => "Özel argümanları temizle",
-        FixAction.OpenSettings => "Ayarları aç",
+        FixAction.UseCpuEncoder => Loc.T("İşlemci kodlayıcıya geç"),
+        FixAction.UseMkv => Loc.T("MKV yap"),
+        FixAction.DownmixStereo => Loc.T("Stereo'ya indir"),
+        FixAction.UseEightBit => Loc.T("8-bit'e geç"),
+        FixAction.DropSubtitles => Loc.T("Altyazıları çıkar"),
+        FixAction.ClearCustomArguments => Loc.T("Özel argümanları temizle"),
+        FixAction.OpenSettings => Loc.T("Ayarları aç"),
         _ => ""
     };
 
@@ -274,7 +274,7 @@ public sealed class JobViewModel : ObservableObject
         ? Job.Status == JobStatus.Completed ? Job.OutputSize : TargetSizeCalculator.EstimateBytes(Current.Settings, m)
         : 0;
 
-    public string EstimatedText => Job.Status == JobStatus.Completed ? Format.Bytes(Job.OutputSize) + " (gerçek)" : EstimatedBytes > 0 ? "≈ " + Format.Bytes(EstimatedBytes) : "—";
+    public string EstimatedText => Job.Status == JobStatus.Completed ? Format.Bytes(Job.OutputSize) + Loc.T(" (gerçek)") : EstimatedBytes > 0 ? "≈ " + Format.Bytes(EstimatedBytes) : "—";
     public double SizeRatio => Job.Media?.SizeBytes is > 0 and var src ? Math.Clamp(EstimatedBytes / (double)src, 0.02, 1) : 0;
 
     public string EncoderText
@@ -282,8 +282,8 @@ public sealed class JobViewModel : ObservableObject
         get
         {
             var plan = Current;
-            if (plan.Settings.Video.Codec == VideoCodec.None || Job.Media?.HasVideo == false) return "Yalnızca ses";
-            return plan.Encoder?.DisplayName ?? "Uygun kodlayıcı yok";
+            if (plan.Settings.Video.Codec == VideoCodec.None || Job.Media?.HasVideo == false) return Loc.T("Yalnızca ses");
+            return plan.Encoder?.DisplayName ?? Loc.T("Uygun kodlayıcı yok");
         }
     }
 

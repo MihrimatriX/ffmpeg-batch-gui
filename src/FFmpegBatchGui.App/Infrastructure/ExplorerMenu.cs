@@ -11,7 +11,7 @@ public enum ExplorerMenuState
     Off,
     /// <summary>Satır var ve bu kopyayı açıyor.</summary>
     On,
-    /// <summary>Satır var ama başka bir konumu gösteriyor ya da eksik (uygulama taşınmış, başka bir kopya kaydolmuş, yeni bir uzantı eklenmiş).</summary>
+    /// <summary>Satır var ama başka bir konumu gösteriyor, eksik ya da yazısı başka dilde (uygulama taşınmış, başka bir kopya kaydolmuş, yeni bir uzantı eklenmiş, arayüz dili değişmiş).</summary>
     Stale
 }
 
@@ -25,7 +25,8 @@ public enum ExplorerMenuState
 public sealed class ExplorerMenu
 {
     public const string Verb = "FFmpegBatchGui";
-    public const string Label = "FFmpeg Batch GUI ile dönüştür";
+    /// <summary>Menüde görünen yazı; arayüz dilindedir.</summary>
+    public static string Label => Loc.T("FFmpeg Batch GUI ile dönüştür");
     public const string CommandSwitch = "--explorer-menu";
 
     private readonly string _root;
@@ -57,7 +58,9 @@ public sealed class ExplorerMenu
         {
             var commands = Keys.Select(ReadCommand).ToList();
             if (commands.All(c => c is null)) return ExplorerMenuState.Off;
-            return commands.All(c => string.Equals(c, Command, StringComparison.OrdinalIgnoreCase)) ? ExplorerMenuState.On : ExplorerMenuState.Stale;
+            return commands.All(c => string.Equals(c, Command, StringComparison.OrdinalIgnoreCase)) && Keys.All(k => ReadLabel(k) == Label)
+                ? ExplorerMenuState.On
+                : ExplorerMenuState.Stale;
         }
     }
 
@@ -103,7 +106,7 @@ public sealed class ExplorerMenu
 
     /// <summary>
     /// Açılışta çağrılır. Kayıt artık olmayan bir dosyayı gösteriyorsa (uygulama taşınmış ya da güncellenmiş) ya da
-    /// bu kopyaya ait ama eksikse yeniden yazar. Diskte duran başka bir kopyaya aitse dokunmaz. Onardıysa true.
+    /// bu kopyaya ait ama eksikse (ya da yazısı eski dildeyse) yeniden yazar. Diskte duran başka bir kopyaya aitse dokunmaz. Onardıysa true.
     /// </summary>
     public bool RepairIfMoved()
     {
@@ -141,6 +144,12 @@ public sealed class ExplorerMenu
     private static string? ReadCommand(string path)
     {
         using var key = Registry.CurrentUser.OpenSubKey(path + @"\command");
+        return key?.GetValue("") as string;
+    }
+
+    private static string? ReadLabel(string path)
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(path);
         return key?.GetValue("") as string;
     }
 

@@ -73,7 +73,7 @@ public static class ProcessRunner
             options.OnStdout?.Invoke(e.Data);
         };
 
-        if (!proc.Start()) throw new InvalidOperationException($"{exe} başlatılamadı.");
+        if (!proc.Start()) throw new InvalidOperationException(Loc.T("{0} başlatılamadı.", exe));
         ChildProcessTracker.Track(proc);
         if (options.LowPriority)
         {

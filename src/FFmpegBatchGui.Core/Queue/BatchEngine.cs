@@ -60,12 +60,12 @@ public sealed class BatchEngine
 
     public async Task<BatchSummary> RunAsync(IReadOnlyList<ConversionJob> jobs, BatchOptions options, CancellationToken ct = default)
     {
-        var ffmpeg = _locator.FFmpeg ?? throw new FileNotFoundException("ffmpeg bulunamadı.");
+        var ffmpeg = _locator.FFmpeg ?? throw new FileNotFoundException(Loc.T("ffmpeg bulunamadı."));
         List<ConversionJob> ordered;
         CancellationTokenSource queueCts;
         lock (_sync)
         {
-            if (IsRunning) throw new InvalidOperationException("Kuyruk zaten çalışıyor.");
+            if (IsRunning) throw new InvalidOperationException(Loc.T("Kuyruk zaten çalışıyor."));
             IsRunning = true;
             IsPaused = false;
             _resume = null;
@@ -256,8 +256,8 @@ public sealed class BatchEngine
                 var hw = job.EncoderUsed is not null && (job.EncoderUsed.Contains("nvenc") || job.EncoderUsed.Contains("qsv") || job.EncoderUsed.Contains("amf"));
                 var firstError = job.Error;
                 job.ResetForRun();
-                job.AppendLog(hw ? "Donanım kodlayıcısı başarısız oldu, işlemciyle yeniden deneniyor." : "Bir kez yeniden deneniyor.");
-                if (firstError is not null) job.AppendLog("İlk denemenin hatası: " + firstError);
+                job.AppendLog(hw ? Loc.T("Donanım kodlayıcısı başarısız oldu, işlemciyle yeniden deneniyor.") : Loc.T("Bir kez yeniden deneniyor."));
+                if (firstError is not null) job.AppendLog(Loc.T("İlk denemenin hatası: ") + firstError);
                 job.Status = JobStatus.Queued;
                 await RunJobAsync(job, options, queueToken, forceCpu: hw).ConfigureAwait(false);
             }
@@ -269,12 +269,12 @@ public sealed class BatchEngine
             // RunJobAsync her şeyi kendi içinde yakalar; buraya düşen beklenmedik bir durumdur ve kuyruğu düşürmemelidir.
             job.Error = ex.Message;
             job.Status = JobStatus.Failed;
-            job.AppendLog("Hata: " + ex);
+            job.AppendLog(Loc.T("Hata: ") + ex);
         }
 
         if (!job.IsFinished) return; // hiç başlamadan sıradan çıktı (Hazır'a döndü)
         try { JobFinished?.Invoke(job); }
-        catch (Exception ex) { job.AppendLog("Bildirim hatası: " + ex.Message); }
+        catch (Exception ex) { job.AppendLog(Loc.T("Bildirim hatası: ") + ex.Message); }
     }
 
     private async Task RunJobAsync(ConversionJob job, BatchOptions options, CancellationToken queueToken, bool forceCpu)
@@ -316,16 +316,16 @@ public sealed class BatchEngine
                 gate.Release();
                 gate = null;
             }
-            foreach (var w in warnings) job.AppendLog("Uyarı: " + w);
+            foreach (var w in warnings) job.AppendLog(Loc.T("Uyarı: ") + w);
             job.EncoderUsed = encoder?.Name ?? s.Audio.Codec.ToString();
 
             if (s.Container == Container.Gif && !media.HasVideo)
-                throw new InvalidOperationException("GIF için kaynakta video olmalı; bu dosyada yalnızca ses var.");
+                throw new InvalidOperationException(Loc.T("GIF için kaynakta video olmalı; bu dosyada yalnızca ses var."));
             // Parçalardan biri silinmiş ya da taşınmışsa ffmpeg bunu ancak o parçaya gelince, belki bir saat sonra fark eder.
             if (job.IsMerged && job.Parts.FirstOrDefault(p => !File.Exists(p)) is { } missing)
             {
-                job.Error = "Birleştirilecek dosya bulunamadı: " + missing;
-                job.SuggestedFix = "Dosyayı yerine koyun ya da işi ayırıp eksik dosya olmadan yeniden birleştirin.";
+                job.Error = Loc.T("Birleştirilecek dosya bulunamadı: ") + missing;
+                job.SuggestedFix = Loc.T("Dosyayı yerine koyun ya da işi ayırıp eksik dosya olmadan yeniden birleştirin.");
                 job.StartedAt = DateTime.Now;
                 started = true;
                 job.Status = JobStatus.Failed;
@@ -335,8 +335,8 @@ public sealed class BatchEngine
             // logosuz çıktı üretmek de istenmez. İş, nedeni açıkça söyleyerek durdurulur.
             if (s.Picture.Watermark.IsEnabled && encoder is not null && encoder.Name != "copy" && !File.Exists(s.Picture.Watermark.Path))
             {
-                job.Error = "Filigran resmi bulunamadı: " + s.Picture.Watermark.Path;
-                job.SuggestedFix = "Görüntü ayarlarından filigran dosyasını yeniden seçin ya da filigranı kaldırın.";
+                job.Error = Loc.T("Filigran resmi bulunamadı: ") + s.Picture.Watermark.Path;
+                job.SuggestedFix = Loc.T("Görüntü ayarlarından filigran dosyasını yeniden seçin ya da filigranı kaldırın.");
                 job.FixAction = FixAction.OpenSettings;
                 job.StartedAt = DateTime.Now;
                 started = true;
@@ -365,7 +365,7 @@ public sealed class BatchEngine
             }
             if (output is null)
             {
-                job.Error = "Aynı adlı çıktı zaten var; ayarlara göre atlandı.";
+                job.Error = Loc.T("Aynı adlı çıktı zaten var; ayarlara göre atlandı.");
                 job.Status = JobStatus.Skipped;
                 return;
             }
@@ -380,8 +380,8 @@ public sealed class BatchEngine
             if (media.IsMerged)
             {
                 job.AppendLog(media.Merge == MergeMode.Demuxer
-                    ? $"{media.Parts.Count} dosya aynı biçimde; liste dosyasıyla uç uca ekleniyor."
-                    : $"{media.Parts.Count} dosya farklı biçimde ({media.MergeDifference}); ilk dosyanın boyutuna getirilip birleştiriliyor.");
+                    ? Loc.T("{0} dosya aynı biçimde; liste dosyasıyla uç uca ekleniyor.", media.Parts.Count)
+                    : Loc.T("{0} dosya farklı biçimde ({1}); ilk dosyanın boyutuna getirilip birleştiriliyor.", media.Parts.Count, media.MergeDifference));
                 if (media.Merge == MergeMode.Demuxer)
                 {
                     concatList = Path.Combine(Path.GetTempPath(), "ffbatch_" + job.Id.ToString("N") + "_liste.txt");
@@ -393,18 +393,18 @@ public sealed class BatchEngine
             CropRect? crop = null;
             if (s.Picture.AutoCrop && encoder is not null && encoder.Name != "copy")
             {
-                job.Phase = "Siyah bantlar aranıyor";
+                job.Phase = Loc.T("Siyah bantlar aranıyor");
                 crop = await Analyzers.DetectCropAsync(ffmpeg, media, ct, concatList).ConfigureAwait(false);
-                if (crop is not null) job.AppendLog($"Kırpma bulundu: {crop.Filter}");
+                if (crop is not null) job.AppendLog(Loc.T("Kırpma bulundu: {0}", crop.Filter));
             }
 
             LoudnormMeasurement? loud = null;
             if (s.Audio.Normalize && s.Audio.TwoPassNormalize && media.HasAudio)
             {
-                job.Phase = "Ses seviyesi ölçülüyor";
+                job.Phase = Loc.T("Ses seviyesi ölçülüyor");
                 loud = await Analyzers.MeasureLoudnessAsync(ffmpeg, media, s, ct, concatList).ConfigureAwait(false);
-                job.AppendLog(loud is null ? "Ses ölçümü yapılamadı; tek geçişli eşitleme kullanılacak."
-                                           : $"Ölçülen yükseklik: {loud.InputI:0.0} LUFS, tepe {loud.InputTp:0.0} dBTP");
+                job.AppendLog(loud is null ? Loc.T("Ses ölçümü yapılamadı; tek geçişli eşitleme kullanılacak.")
+                                           : Loc.T("Ölçülen yükseklik: {0:0.0} LUFS, tepe {1:0.0} dBTP", loud.InputI, loud.InputTp));
             }
 
             if (s.Video.RateControl == RateControl.TargetQuality && encoder is not null && encoder.Name != "copy")
@@ -431,7 +431,7 @@ public sealed class BatchEngine
 
             foreach (var pass in passes)
             {
-                job.Phase = pass switch { 1 => "1. geçiş (analiz)", 2 => "2. geçiş", _ => null };
+                job.Phase = pass switch { 1 => Loc.T("1. geçiş (analiz)"), 2 => Loc.T("2. geçiş"), _ => null };
                 var args = ArgumentBuilder.Build(new BuildRequest
                 {
                     Media = media,
@@ -488,8 +488,8 @@ public sealed class BatchEngine
                 if (result.Stalled)
                 {
                     foreach (var l in result.StderrTail.TakeLast(15)) job.AppendLog(l);
-                    job.Error = "FFmpeg 2 dakikadır yanıt vermiyordu ve durduruldu.";
-                    job.SuggestedFix = "Kodlayıcıyı ya da hız ayarını değiştirip yeniden deneyin.";
+                    job.Error = Loc.T("FFmpeg 2 dakikadır yanıt vermiyordu ve durduruldu.");
+                    job.SuggestedFix = Loc.T("Kodlayıcıyı ya da hız ayarını değiştirip yeniden deneyin.");
                     job.FixAction = FixAction.OpenSettings;
                     job.Status = JobStatus.Failed;
                     return;
@@ -509,7 +509,7 @@ public sealed class BatchEngine
             job.Phase = null;
             if (options.Verify)
             {
-                job.Phase = "Doğrulanıyor";
+                job.Phase = Loc.T("Doğrulanıyor");
                 var expectedAudio = TrackSelector.Audio(s, media).Count;
                 // Kopyalamada kesim anahtar kareye yuvarlanır; süre birkaç saniye oynayabilir.
                 var copyTrim = encoder?.Name == "copy" && (s.TrimStart is > 0 || s.TrimEnd is > 0);
@@ -522,7 +522,7 @@ public sealed class BatchEngine
                 if (!check.Ok)
                 {
                     job.Error = check.Message;
-                    job.SuggestedFix = "Günlüğü inceleyin; kaynak dosya bozuk olabilir.";
+                    job.SuggestedFix = Loc.T("Günlüğü inceleyin; kaynak dosya bozuk olabilir.");
                     job.Status = JobStatus.Failed;
                     return;
                 }
@@ -559,7 +559,7 @@ public sealed class BatchEngine
             job.Error = ex.Message;
             job.Status = JobStatus.Failed;
             job.Phase = null;
-            job.AppendLog("Hata: " + ex);
+            job.AppendLog(Loc.T("Hata: ") + ex);
         }
         finally
         {
@@ -583,18 +583,18 @@ public sealed class BatchEngine
     {
         var s = request.Settings;
         if (QualityScale.For(request.Encoder) is not { } scale) return;
-        var fallback = $"“Kalite seviyesi”ndeki değer ({scale.Label} {s.Video.Quality}) kullanılacak.";
+        var fallback = Loc.T("“Kalite seviyesi”ndeki değer ({0} {1}) kullanılacak.", scale.Label, s.Video.Quality);
 
         if (QualityMetricFor(_catalog()) is not { } metric)
         {
-            job.AppendLog("Uyarı: Bu FFmpeg derlemesinde VMAF ölçümü (libvmaf) yok; hedef kalite aranamıyor. " + fallback
-                          + " Ayarlar ekranındaki “FFmpeg'i indir” düğmesinin kurduğu derlemede bu ölçüm vardır.");
+            job.AppendLog(Loc.T("Uyarı: Bu FFmpeg derlemesinde VMAF ölçümü (libvmaf) yok; hedef kalite aranamıyor. ") + fallback
+                          + Loc.T(" Ayarlar ekranındaki “FFmpeg'i indir” düğmesinin kurduğu derlemede bu ölçüm vardır."));
             return;
         }
         var samples = QualitySearch.PlanSamples(s, request.Media);
         if (samples.Count == 0)
         {
-            job.AppendLog("Uyarı: Videonun süresi bilinmediği için hedef kalite aranamıyor. " + fallback);
+            job.AppendLog(Loc.T("Uyarı: Videonun süresi bilinmediği için hedef kalite aranamıyor. ") + fallback);
             return;
         }
 
@@ -631,13 +631,13 @@ public sealed class BatchEngine
         {
             Directory.CreateDirectory(workDir);
             var target = s.Video.TargetVmaf;
-            job.AppendLog($"Hedef {metric.Name} {target:0.#}: videodan {samples.Count} örnek ({samples.Sum(x => x.Duration):0} sn) farklı kalite değerleriyle denenecek.");
+            job.AppendLog(Loc.T("Hedef {0} {1:0.#}: videodan {2} örnek ({3:0} sn) farklı kalite değerleriyle denenecek.", metric.Name, target, samples.Count, samples.Sum(x => x.Duration)));
 
             var attempt = 0;
             var found = await QualitySearch.FindAsync(scale, target, s.Video.Quality, async (quality, token) =>
             {
                 attempt++;
-                job.Phase = $"Kalite aranıyor · {attempt}. deneme ({scale.Label} {quality})";
+                job.Phase = Loc.T("Kalite aranıyor · {0}. deneme ({1} {2})", attempt, scale.Label, quality);
                 var probe = await QualitySearch.ProbeAsync(request, samples, quality, metric, workDir, Run, token, line => job.AppendLog(line)).ConfigureAwait(false);
                 if (probe is not null) job.AppendLog($"{scale.Label} {quality}: {metric.Name} {probe.Score:0.0}");
                 return probe;
@@ -645,7 +645,7 @@ public sealed class BatchEngine
 
             if (found is null)
             {
-                job.AppendLog("Uyarı: Kalite ölçülemedi. " + fallback);
+                job.AppendLog(Loc.T("Uyarı: Kalite ölçülemedi. ") + fallback);
                 return;
             }
 
@@ -653,12 +653,12 @@ public sealed class BatchEngine
             job.EncoderUsed = $"{request.Encoder!.Name} · {scale.Label} {found.Quality}";
             var megabytes = QualitySearch.EstimateVideoBytes(found, samples, s, request.Media) / 1048576.0;
             job.AppendLog(found.Reached
-                ? $"Seçilen kalite: {scale.Label} {found.Quality} ({metric.Name} {found.Score:0.0}; {found.Probes.Count} deneme, {sw.Elapsed.TotalSeconds:0} sn). Görüntü yaklaşık {megabytes:0.#} MB tutacak."
-                : $"Uyarı: Hedef {metric.Name} {target:0.#} değerine bu kodlayıcıyla ulaşılamadı; en yakın sonuç olan {scale.Label} {found.Quality} ({metric.Name} {found.Score:0.0}) kullanılacak.");
+                ? Loc.T("Seçilen kalite: {0} {1} ({2} {3:0.0}; {4} deneme, {5:0} sn). Görüntü yaklaşık {6:0.#} MB tutacak.", scale.Label, found.Quality, metric.Name, found.Score, found.Probes.Count, sw.Elapsed.TotalSeconds, megabytes)
+                : Loc.T("Uyarı: Hedef {0} {1:0.#} değerine bu kodlayıcıyla ulaşılamadı; en yakın sonuç olan {2} {3} ({4} {5:0.0}) kullanılacak.", metric.Name, target, scale.Label, found.Quality, metric.Name, found.Score));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            job.AppendLog($"Uyarı: Kalite araması yarıda kaldı ({ex.Message}). " + fallback);
+            job.AppendLog(Loc.T("Uyarı: Kalite araması yarıda kaldı ({0}). ", ex.Message) + fallback);
         }
         finally
         {
@@ -684,7 +684,7 @@ public sealed class BatchEngine
         var hasVideo = media?.HasVideo ?? true;
         var encoder = hasVideo ? _catalog().Resolve(s.Video.Codec, s.Video.Backend) : null;
         if (encoder is null && s.Video.Codec != VideoCodec.None && hasVideo)
-            throw new InvalidOperationException("Uygun video kodlayıcısı bulunamadı.");
+            throw new InvalidOperationException(Loc.T("Uygun video kodlayıcısı bulunamadı."));
         return (s, encoder, normalized.Warnings);
     }
 
@@ -696,7 +696,7 @@ public sealed class BatchEngine
             if (string.IsNullOrEmpty(root)) return;
             var drive = new DriveInfo(root);
             if (drive.IsReady && drive.AvailableFreeSpace < needed * 1.2)
-                throw new IOException($"{drive.Name} sürücüsünde yer yetmeyebilir: tahmini {needed / 1048576} MB gerekli, {drive.AvailableFreeSpace / 1048576} MB boş.");
+                throw new IOException(Loc.T("{0} sürücüsünde yer yetmeyebilir: tahmini {1} MB gerekli, {2} MB boş.", drive.Name, needed / 1048576, drive.AvailableFreeSpace / 1048576));
         }
         catch (ArgumentException) { }
     }
@@ -741,24 +741,24 @@ public sealed class BatchEngine
                 {
                     case SourceAction.MoveToArchive:
                         var archive = string.IsNullOrWhiteSpace(o.ArchiveFolder)
-                            ? Path.Combine(Path.GetDirectoryName(source)!, "Arşiv")
+                            ? Path.Combine(Path.GetDirectoryName(source)!, Loc.T("Arşiv"))
                             : o.ArchiveFolder;
                         Directory.CreateDirectory(archive);
                         var target = Path.Combine(archive, Path.GetFileName(source));
                         if (!File.Exists(target)) File.Move(source, target);
-                        job.AppendLog("Kaynak arşive taşındı: " + target);
+                        job.AppendLog(Loc.T("Kaynak arşive taşındı: ") + target);
                         break;
                     case SourceAction.RecycleBin when OperatingSystem.IsWindows():
                         Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(source,
                             Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
                             Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-                        job.AppendLog("Kaynak Geri Dönüşüm Kutusu'na gönderildi: " + Path.GetFileName(source));
+                        job.AppendLog(Loc.T("Kaynak Geri Dönüşüm Kutusu'na gönderildi: ") + Path.GetFileName(source));
                         break;
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                job.AppendLog("Kaynak dosya taşınamadı: " + ex.Message);
+                job.AppendLog(Loc.T("Kaynak dosya taşınamadı: ") + ex.Message);
             }
         }
     }
@@ -770,7 +770,7 @@ public sealed class BatchEngine
             var dir = jobs.Select(j => j.OutputPath).FirstOrDefault(p => p is not null) is { } first
                 ? Path.GetDirectoryName(first)!
                 : Path.GetDirectoryName(jobs[0].SourcePath)!;
-            var path = Path.Combine(dir, $"rapor_{DateTime.Now:yyyy-MM-dd_HH-mm}.csv");
+            var path = Path.Combine(dir, $"{(Loc.IsTurkish ? "rapor" : "report")}_{DateTime.Now:yyyy-MM-dd_HH-mm}.csv");
             ReportWriter.WriteCsv(path, jobs);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }

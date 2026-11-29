@@ -3,6 +3,10 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 
+// Arayüz dili süreç genelinde tek bir ayardır (uygulamada açılışta bir kez seçilir). İngilizce arayüz testi onu
+// değiştirip geri alır; o sırada başka bir sınıfın testi koşarsa Türkçe beklediği yazıyı İngilizce görür.
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 namespace FFmpegBatchGui.App.Tests;
 
 /// <summary>

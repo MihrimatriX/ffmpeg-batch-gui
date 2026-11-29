@@ -99,11 +99,14 @@ public static partial class OutputPathResolver
     [GeneratedRegex(@"\{(?<key>[^{}:]+)(?::(?<fmt>[^{}]+))?\}")]
     private static partial Regex TokenRegex();
 
+    /// <summary>Birleştirilmiş çıktının adına eklenen ek.</summary>
+    public static string MergedSuffix => Loc.IsTurkish ? "_birlesik" : "_merged";
+
     public static string RenderName(string template, OutputRequest r, BatchOptions o)
     {
         var baseName = Path.GetFileNameWithoutExtension(r.SourcePath);
         // Birleştirilmiş çıktı ilk dosyanın adını taşırsa onun dönüştürülmüş hali sanılır.
-        if (r.OtherParts.Count > 0) baseName += "_birlesik";
+        if (r.OtherParts.Count > 0) baseName += MergedSuffix;
         var v = r.Media?.PrimaryVideo;
         var outHeight = v is null ? 0 : Transcoding.PictureGeometry.Compute(r.Settings, v).Height;
 

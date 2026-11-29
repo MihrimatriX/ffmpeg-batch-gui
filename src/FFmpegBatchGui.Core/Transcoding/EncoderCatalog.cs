@@ -12,20 +12,20 @@ public sealed record ResolvedEncoder(string Name, EncoderBackend Backend, VideoC
 
     public string DisplayName => Backend switch
     {
-        EncoderBackend.Nvenc => "NVENC · ekran kartı",
+        EncoderBackend.Nvenc => Loc.T("NVENC · ekran kartı"),
         EncoderBackend.Qsv => "Quick Sync · Intel",
         EncoderBackend.Amf => "AMF · AMD",
         _ => Name switch
         {
-            "libx264" => "x264 · işlemci",
-            "libx265" => "x265 · işlemci",
-            "libsvtav1" => "SVT-AV1 · işlemci",
-            "libvpx-vp9" => "libvpx · işlemci",
-            "prores_ks" => "ProRes · işlemci",
-            "ffv1" => "FFV1 · işlemci",
-            "dnxhd" => "DNxHR · işlemci",
-            "gif" => "GIF · işlemci",
-            "copy" => "Kopyala (yeniden kodlama yok)",
+            "libx264" => Loc.T("x264 · işlemci"),
+            "libx265" => Loc.T("x265 · işlemci"),
+            "libsvtav1" => Loc.T("SVT-AV1 · işlemci"),
+            "libvpx-vp9" => Loc.T("libvpx · işlemci"),
+            "prores_ks" => Loc.T("ProRes · işlemci"),
+            "ffv1" => Loc.T("FFV1 · işlemci"),
+            "dnxhd" => Loc.T("DNxHR · işlemci"),
+            "gif" => Loc.T("GIF · işlemci"),
+            "copy" => Loc.T("Kopyala (yeniden kodlama yok)"),
             _ => Name
         }
     };

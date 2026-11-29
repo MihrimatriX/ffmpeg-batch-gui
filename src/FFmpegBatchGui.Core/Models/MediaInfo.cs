@@ -41,7 +41,7 @@ public sealed record MediaInfo
         get
         {
             if (PrimaryVideo is { } v) return $"{CodecNames.Pretty(v.Codec)} {v.ResolutionLabel}";
-            if (Audio.FirstOrDefault() is { } a) return $"{CodecNames.Pretty(a.Codec)} ses";
+            if (Audio.FirstOrDefault() is { } a) return Loc.T("{0} ses", CodecNames.Pretty(a.Codec));
             return FormatName;
         }
     }

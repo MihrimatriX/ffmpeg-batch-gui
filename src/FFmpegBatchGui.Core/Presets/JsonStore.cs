@@ -10,8 +10,33 @@ public sealed class JsonStore
 
     public JsonStore(string? folder = null)
     {
-        Folder = folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FFmpegBatchGui");
+        Folder = folder ?? DefaultFolder;
         Directory.CreateDirectory(Folder);
+    }
+
+    public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FFmpegBatchGui");
+
+    /// <summary>
+    /// Kayıtlı arayüz dili. Ayarların tamamı yüklenmeden önce okunur, çünkü varsayılan metinler (klasör adı, ad
+    /// şablonu) ve listeler bu dille kurulur. Klasör oluşturulmaz; dosya yoksa ya da okunamıyorsa "Windows ile aynı".
+    /// </summary>
+    public static AppLanguage ReadLanguage(string? folder = null)
+    {
+        try
+        {
+            var path = Path.Combine(folder ?? DefaultFolder, "settings.json");
+            if (!File.Exists(path)) return AppLanguage.System;
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                   && doc.RootElement.TryGetProperty("language", out var value) && value.ValueKind == JsonValueKind.String
+                   && Enum.TryParse<AppLanguage>(value.GetString(), ignoreCase: true, out var language) && Enum.IsDefined(language)
+                ? language
+                : AppLanguage.System;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return AppLanguage.System;
+        }
     }
 
     public string ThumbnailCache => Path.Combine(Folder, "thumbs");
@@ -75,7 +100,7 @@ public sealed class PresetLibrary
 
     public void Update(Preset p)
     {
-        if (p.BuiltIn) throw new InvalidOperationException("Yerleşik ön ayar değiştirilemez; önce çoğaltın.");
+        if (p.BuiltIn) throw new InvalidOperationException(Loc.T("Yerleşik ön ayar değiştirilemez; önce çoğaltın."));
         Save();
     }
 

@@ -53,7 +53,7 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 tr.Integration=Windows ile bütünleşme:
 en.Integration=Windows integration:
 tr.ExplorerMenu=Dosya Gezgini'nin sağ tık menüsüne “FFmpeg Batch GUI ile dönüştür” ekle
-en.ExplorerMenu=Add “FFmpeg Batch GUI ile dönüştür” (convert) to the File Explorer context menu
+en.ExplorerMenu=Add “Convert with FFmpeg Batch GUI” to the File Explorer context menu
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked

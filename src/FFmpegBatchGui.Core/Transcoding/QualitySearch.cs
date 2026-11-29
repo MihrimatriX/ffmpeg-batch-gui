@@ -224,14 +224,14 @@ public static class QualitySearch
                 var (encodeCode, encodeLog) = await run(ArgumentBuilder.Build(sample), ct).ConfigureAwait(false);
                 if (encodeCode != 0 || !File.Exists(file))
                 {
-                    log?.Invoke("Örnek kodlanamadı: " + LastLine(encodeLog));
+                    log?.Invoke(Loc.T("Örnek kodlanamadı: ") + LastLine(encodeLog));
                     return null;
                 }
 
                 var (measureCode, measureLog) = await run(MeasureArgs(sample, window, file, metric), ct).ConfigureAwait(false);
                 if (measureCode != 0 || metric.Parse(measureLog) is not { } score)
                 {
-                    log?.Invoke($"{metric.Name} ölçülemedi: " + LastLine(measureLog));
+                    log?.Invoke(Loc.T("{0} ölçülemedi: ", metric.Name) + LastLine(measureLog));
                     return null;
                 }
 
@@ -331,7 +331,7 @@ public static class QualitySearch
     }
 
     internal static string LastLine(string text) =>
-        text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? "ffmpeg bir açıklama yazmadı";
+        text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? Loc.T("ffmpeg bir açıklama yazmadı");
 
     private static double Round(double seconds) => Math.Round(seconds, 3);
     private static string F(double d) => d.ToString("0.###", CultureInfo.InvariantCulture);

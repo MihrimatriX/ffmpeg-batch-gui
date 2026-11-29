@@ -1,6 +1,7 @@
 <Window x:Class="FFmpegBatchGui.App.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:FFmpegBatchGui.App.Infrastructure"
         xmlns:vm="clr-namespace:FFmpegBatchGui.App.ViewModels"
         xmlns:views="clr-namespace:FFmpegBatchGui.App.Views"
         Title="FFmpeg Batch GUI" Width="1440" Height="900" MinWidth="1020" MinHeight="640"
@@ -46,7 +47,7 @@
 
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
                 <Button Style="{StaticResource GhostButton}" Width="36" Height="32" Padding="0" Margin="-8,0,6,0"
-                        WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Geri"
+                        WindowChrome.IsHitTestVisibleInChrome="True" l:Tr.ToolTip="Geri"
                         Command="{Binding GoBackCommand}"
                         Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="&#xE72B;" Style="{StaticResource Icon}" FontSize="14" />
@@ -74,9 +75,9 @@
             </StackPanel>
 
             <StackPanel Grid.Column="3" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
-                <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize_Click" ToolTip="Simge durumuna küçült" AutomationProperties.Name="Simge durumuna küçült" />
-                <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click" AutomationProperties.Name="Ekranı kapla" />
-                <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" Click="Close_Click" ToolTip="Kapat" AutomationProperties.Name="Kapat" />
+                <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize_Click" l:Tr.ToolTip="Simge durumuna küçült" l:Tr.Name="Simge durumuna küçült" />
+                <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click" l:Tr.Name="Ekranı kapla" />
+                <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" Click="Close_Click" l:Tr.ToolTip="Kapat" l:Tr.Name="Kapat" />
             </StackPanel>
         </Grid>
 
@@ -90,7 +91,7 @@
             <DockPanel Margin="12,8,12,16">
                 <ListBox DockPanel.Dock="Top" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}"
                          ItemContainerStyle="{StaticResource NavItem}" Background="Transparent" BorderThickness="0"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Ana menü">
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" l:Tr.Name="Ana menü">
                     <ListBox.Template>
                         <ControlTemplate TargetType="ListBox"><ItemsPresenter /></ControlTemplate>
                     </ListBox.Template>
@@ -123,9 +124,9 @@
 
                 <Border DockPanel.Dock="Bottom" VerticalAlignment="Bottom" Style="{StaticResource Sunken}" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource InputBorderBrush}" BorderThickness="1">
                     <StackPanel>
-                        <TextBlock Text="Kodlayıcılar" Style="{StaticResource LabelText}" FontSize="13" />
+                        <TextBlock l:Tr.Text="Kodlayıcılar" Style="{StaticResource LabelText}" FontSize="13" />
                         <TextBlock Text="{Binding Queue.HardwareSummary}" Style="{StaticResource CaptionText}" Margin="0,4,0,0" />
-                        <TextBlock Text="Sürükle bırak · Ctrl+O dosya ekle · Ctrl+K ara" Style="{StaticResource CaptionText}" Margin="0,8,0,0" FontSize="12" />
+                        <TextBlock l:Tr.Text="Sürükle bırak · Ctrl+O dosya ekle · Ctrl+K ara" Style="{StaticResource CaptionText}" Margin="0,8,0,0" FontSize="12" />
                     </StackPanel>
                 </Border>
             </DockPanel>
@@ -161,7 +162,7 @@
                             <TextBlock Text="{Binding BannerText}" TextWrapping="Wrap" MaxWidth="600" VerticalAlignment="Center" FontSize="14" />
                             <Button Style="{StaticResource SecondaryButton}" MinHeight="32" Margin="14,0,0,0" Content="{Binding BannerActionLabel}"
                                     Command="{Binding BannerActionCommand}" Visibility="{Binding BannerActionLabel, Converter={StaticResource NullToVis}}" />
-                            <Button Style="{StaticResource GhostButton}" Margin="8,0,0,0" Command="{Binding CloseBannerCommand}" ToolTip="Kapat" AutomationProperties.Name="Bildirimi kapat">
+                            <Button Style="{StaticResource GhostButton}" Margin="8,0,0,0" Command="{Binding CloseBannerCommand}" l:Tr.ToolTip="Kapat" l:Tr.Name="Bildirimi kapat">
                                 <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" FontSize="11" />
                             </Button>
                         </StackPanel>

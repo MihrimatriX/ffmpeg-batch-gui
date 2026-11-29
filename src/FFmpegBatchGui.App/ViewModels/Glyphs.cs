@@ -7,12 +7,15 @@ namespace FFmpegBatchGui.App.ViewModels;
 public static class Glyphs
 {
     public static IValueConverter PauseResume { get; } = new BoolText("", "");
-    public static IValueConverter PauseResumeLabel { get; } = new BoolText("Devam et", "Duraklat");
-    public static IValueConverter CommandLabel { get; } = new BoolText("FFmpeg komutunu gizle", "FFmpeg komutunu göster");
+    public static IValueConverter PauseResumeLabel { get; } = new BoolText(() => Loc.T("Devam et"), () => Loc.T("Duraklat"));
+    public static IValueConverter CommandLabel { get; } = new BoolText(() => Loc.T("FFmpeg komutunu gizle"), () => Loc.T("FFmpeg komutunu göster"));
 
-    private sealed class BoolText(string whenTrue, string whenFalse) : IValueConverter
+    /// <summary>Metin her dönüşümde sorulur: dönüştürücü bir kez kurulur ama yazı geçerli dilde gelmelidir.</summary>
+    private sealed class BoolText(Func<string> whenTrue, Func<string> whenFalse) : IValueConverter
     {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is true ? whenTrue : whenFalse;
+        public BoolText(string whenTrue, string whenFalse) : this(() => whenTrue, () => whenFalse) { }
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is true ? whenTrue() : whenFalse();
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
     }
 }

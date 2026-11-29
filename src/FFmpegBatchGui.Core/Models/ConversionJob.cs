@@ -35,7 +35,7 @@ public sealed partial class ConversionJob : ObservableObject
     public IReadOnlyList<string> Parts { get; } = [];
     public bool IsMerged => Parts.Count > 1;
     public string FileName => IsMerged
-        ? $"{System.IO.Path.GetFileName(SourcePath)} + {Parts.Count - 1} dosya"
+        ? Loc.T("{0} + {1} dosya", System.IO.Path.GetFileName(SourcePath), Parts.Count - 1)
         : System.IO.Path.GetFileName(SourcePath);
     public DateTime AddedAt { get; } = DateTime.Now;
 

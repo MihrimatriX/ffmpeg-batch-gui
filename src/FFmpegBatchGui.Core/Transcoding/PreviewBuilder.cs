@@ -34,11 +34,11 @@ public static class PreviewBuilder
     /// <summary>Bu iş için önizleme yapılamıyorsa nedeni; yapılabiliyorsa null.</summary>
     public static string? Unavailable(BuildRequest job)
     {
-        if (job.Media.PrimaryVideo is null || job.Settings.Video.Codec == VideoCodec.None) return "Bu dosyada ya da çıktıda görüntü yok.";
-        if (job.Encoder is null) return "Seçili codec için uygun kodlayıcı bulunamadı.";
-        if (job.Encoder.Name == "copy") return "Video yeniden kodlanmadan kopyalanıyor; görüntü kaynakla aynı kalır.";
-        if (job.Media.Merge == MergeMode.Filter) return "Farklı biçimdeki dosyalar birleştirilirken önizleme yapılamıyor.";
-        if (Window(job.Settings, job.Media, 0) is null) return "Video önizleme için çok kısa ya da süresi bilinmiyor.";
+        if (job.Media.PrimaryVideo is null || job.Settings.Video.Codec == VideoCodec.None) return Loc.T("Bu dosyada ya da çıktıda görüntü yok.");
+        if (job.Encoder is null) return Loc.T("Seçili codec için uygun kodlayıcı bulunamadı.");
+        if (job.Encoder.Name == "copy") return Loc.T("Video yeniden kodlanmadan kopyalanıyor; görüntü kaynakla aynı kalır.");
+        if (job.Media.Merge == MergeMode.Filter) return Loc.T("Farklı biçimdeki dosyalar birleştirilirken önizleme yapılamıyor.");
+        if (Window(job.Settings, job.Media, 0) is null) return Loc.T("Video önizleme için çok kısa ya da süresi bilinmiyor.");
         return null;
     }
 
@@ -160,7 +160,7 @@ public static class PreviewBuilder
             var (code, output) = await run(ArgumentBuilder.Build(sample), ct).ConfigureAwait(false);
             if (code != 0 || !File.Exists(file))
             {
-                log?.Invoke("Örnek kodlanamadı: " + QualitySearch.LastLine(output));
+                log?.Invoke(Loc.T("Örnek kodlanamadı: ") + QualitySearch.LastLine(output));
                 return null;
             }
 
@@ -180,7 +180,7 @@ public static class PreviewBuilder
                 var speed = sample.Settings.ChangesSpeed ? sample.Settings.Speed : 1;
                 return new PreviewFrames(before, after, window, index, new FileInfo(file).Length, window.Duration / speed);
             }
-            log?.Invoke("Önizleme karesi çıkarılamadı: " + QualitySearch.LastLine(output));
+            log?.Invoke(Loc.T("Önizleme karesi çıkarılamadı: ") + QualitySearch.LastLine(output));
             return null;
         }
         finally

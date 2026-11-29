@@ -43,18 +43,18 @@ public sealed partial class PresetsViewModel : ObservableObject
         {
             if (Selected?.Settings is not { } s) return "";
             if (s.Container == Container.Gif)
-                return "GIF · 256 renk" + Size(s) + (s.Picture.MaxFps is double gifFps ? $", {gifFps:0} fps" : "") + " · ses yok";
+                return Loc.T("GIF · 256 renk") + Size(s) + (s.Picture.MaxFps is double gifFps ? $", {gifFps:0} fps" : "") + Loc.T(" · ses yok");
             var video = s.Video.Codec switch
             {
-                VideoCodec.None => "Video yok",
-                VideoCodec.Copy => "Video kopyalanır",
+                VideoCodec.None => Loc.T("Video yok"),
+                VideoCodec.Copy => Loc.T("Video kopyalanır"),
                 // Kalite ayarı yalnızca kayıplı codec'lerde anlamlıdır; ProRes/DNxHR'de bit hızını profil belirler.
                 VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 => $"{s.Video.Codec}" + (s.Video.RateControl switch
                 {
-                    RateControl.ConstantQuality => $", kalite {s.Video.Quality}",
+                    RateControl.ConstantQuality => Loc.T(", kalite {0}", s.Video.Quality),
                     RateControl.AverageBitrate => $", {s.Video.BitrateKbps} kbps",
-                    RateControl.TargetQuality => $", hedef VMAF {s.Video.TargetVmaf:0}",
-                    _ => $", en fazla {s.Video.TargetSizeMb} MB"
+                    RateControl.TargetQuality => Loc.T(", hedef VMAF {0:0}", s.Video.TargetVmaf),
+                    _ => Loc.T(", en fazla {0} MB", s.Video.TargetSizeMb)
                 }) + Size(s),
                 VideoCodec.ProRes => $"ProRes {s.Video.ProResProfile}" + Size(s),
                 VideoCodec.DnxHr => $"DNxHR {s.Video.DnxHrProfile.ToString().ToUpperInvariant()}" + Size(s),
@@ -62,15 +62,15 @@ public sealed partial class PresetsViewModel : ObservableObject
             };
             var audio = s.Audio.Codec switch
             {
-                AudioCodec.None => "ses yok",
-                AudioCodec.Copy => "ses kopyalanır",
-                AudioCodec.Flac or AudioCodec.Alac or AudioCodec.Pcm => $"{s.Audio.Codec.ToString().ToUpperInvariant()} kayıpsız",
+                AudioCodec.None => Loc.T("ses yok"),
+                AudioCodec.Copy => Loc.T("ses kopyalanır"),
+                AudioCodec.Flac or AudioCodec.Alac or AudioCodec.Pcm => Loc.T("{0} kayıpsız", s.Audio.Codec.ToString().ToUpperInvariant()),
                 _ => $"{s.Audio.Codec} {s.Audio.BitrateKbps} kbps" + (s.Audio.Normalize ? $", {s.Audio.TargetLufs} LUFS" : "")
             };
             return $"{s.Container.ToString().ToUpperInvariant()} · {video} · {audio}";
 
             static string Size(EncodeSettings e) =>
-                (e.Picture.CropAspect is { } aspect ? $", {aspect} kırpma" : "") + (e.Picture.MaxHeight is int h ? $", en fazla {h}p" : "");
+                (e.Picture.CropAspect is { } aspect ? Loc.T(", {0} kırpma", aspect) : "") + (e.Picture.MaxHeight is int h ? Loc.T(", en fazla {0}p", h) : "");
         }
     }
 
@@ -86,7 +86,7 @@ public sealed partial class PresetsViewModel : ObservableObject
     private void Duplicate()
     {
         if (Selected is null) return;
-        var copy = _services.Presets.Add(Selected.Clone(Selected.Name + " (kopya)"));
+        var copy = _services.Presets.Add(Selected.Clone(Selected.Name + Loc.T(" (kopya)")));
         Reload(copy.Id);
     }
 
@@ -105,7 +105,7 @@ public sealed partial class PresetsViewModel : ObservableObject
         _services.Settings.DefaultPresetId = Selected.Id;
         _services.SaveSettings();
         OnPropertyChanged(nameof(IsDefault));
-        _nav.ShowBanner($"Yeni eklenen dosyalar artık “{Selected.Name}” ile gelecek.", BannerKind.Success);
+        _nav.ShowBanner(Loc.T("Yeni eklenen dosyalar artık “{0}” ile gelecek.", Selected.Name), BannerKind.Success);
     }
 
     [RelayCommand]
@@ -115,12 +115,12 @@ public sealed partial class PresetsViewModel : ObservableObject
         var target = Selected;
         if (target.BuiltIn)
         {
-            target = _services.Presets.Add(target.Clone(target.Name + " (benim)"));
+            target = _services.Presets.Add(target.Clone(target.Name + Loc.T(" (benim)")));
             Reload(target.Id);
-            _nav.ShowBanner("Yerleşik ön ayarlar değiştirilemez; düzenlemek için kopyası oluşturuldu.");
+            _nav.ShowBanner(Loc.T("Yerleşik ön ayarlar değiştirilemez; düzenlemek için kopyası oluşturuldu."));
         }
-        var page = new SettingsViewModel(_services, _nav, $"Ön ayar: {target.Name}",
-            "Bu ön ayarı kullanan yeni dosyalara uygulanır", () => target.Settings, null,
+        var page = new SettingsViewModel(_services, _nav, Loc.T("Ön ayar: {0}", target.Name),
+            Loc.T("Bu ön ayarı kullanan yeni dosyalara uygulanır"), () => target.Settings, null,
             () => _services.Presets.Update(target), preset: target);
         _nav.Navigate(page);
     }
@@ -135,7 +135,7 @@ public sealed partial class PresetsViewModel : ObservableObject
     private void Export()
     {
         if (Selected is null) return;
-        var dlg = new SaveFileDialog { FileName = Selected.Name + ".ffpreset.json", Filter = "Ön ayar|*.json" };
+        var dlg = new SaveFileDialog { FileName = Selected.Name + ".ffpreset.json", Filter = Loc.T("Ön ayar|*.json") };
         if (dlg.ShowDialog() != true) return;
         File.WriteAllText(dlg.FileName, JsonSerializer.Serialize(Selected, Json.Options));
     }
@@ -143,7 +143,7 @@ public sealed partial class PresetsViewModel : ObservableObject
     [RelayCommand]
     private void Import()
     {
-        var dlg = new OpenFileDialog { Filter = "Ön ayar|*.json", Multiselect = true };
+        var dlg = new OpenFileDialog { Filter = Loc.T("Ön ayar|*.json"), Multiselect = true };
         if (dlg.ShowDialog() != true) return;
         string? last = null;
         foreach (var f in dlg.FileNames)
@@ -155,7 +155,7 @@ public sealed partial class PresetsViewModel : ObservableObject
                 p.Id = Guid.NewGuid().ToString("N");
                 last = _services.Presets.Add(p).Id;
             }
-            catch (JsonException) { _nav.ShowBanner(Path.GetFileName(f) + " okunamadı.", BannerKind.Warning); }
+            catch (JsonException) { _nav.ShowBanner(Path.GetFileName(f) + Loc.T(" okunamadı."), BannerKind.Warning); }
         }
         Reload(last);
     }
@@ -164,13 +164,11 @@ public sealed partial class PresetsViewModel : ObservableObject
 /// <summary>Geçmiş ekranındaki bir satır: kalıcı kaydı okunur metinlere çevirir.</summary>
 public sealed class HistoryItemViewModel(HistoryEntry entry)
 {
-    private static readonly System.Globalization.CultureInfo Tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
-
     public HistoryEntry Entry { get; } = entry;
-    public string FileName => Path.GetFileName(Entry.SourcePath) + (Entry.Parts is { Count: > 1 } parts ? $" + {parts.Count - 1} dosya" : "");
+    public string FileName => Path.GetFileName(Entry.SourcePath) + (Entry.Parts is { Count: > 1 } parts ? Loc.T(" + {0} dosya", parts.Count - 1) : "");
     public string SourcePath => Entry.Parts is { Count: > 1 } parts ? string.Join(Environment.NewLine, parts) : Entry.SourcePath;
     public string PresetName => Entry.PresetName;
-    public string Command => string.IsNullOrEmpty(Entry.Command) ? "Bu dosya için FFmpeg çalıştırılmadı." : Entry.Command;
+    public string Command => string.IsNullOrEmpty(Entry.Command) ? Loc.T("Bu dosya için FFmpeg çalıştırılmadı.") : Entry.Command;
     public string LogText => Entry.Log;
 
     public string StatusKind => Entry.Status switch
@@ -182,23 +180,23 @@ public sealed class HistoryItemViewModel(HistoryEntry entry)
 
     public string StatusLabel => Entry.Status switch
     {
-        JobStatus.Completed => "Bitti",
-        JobStatus.Failed => "Sorun var",
-        JobStatus.Canceled => "İptal edildi",
-        JobStatus.Skipped => "Atlandı",
+        JobStatus.Completed => Loc.T("Bitti"),
+        JobStatus.Failed => Loc.T("Sorun var"),
+        JobStatus.Canceled => Loc.T("İptal edildi"),
+        JobStatus.Skipped => Loc.T("Atlandı"),
         _ => Entry.Status.ToString()
     };
 
     public string WhenText => Entry.FinishedAt.Date == DateTime.Today
-        ? "bugün " + Entry.FinishedAt.ToString("HH:mm", Tr)
-        : Entry.FinishedAt.ToString("d MMM HH:mm", Tr);
+        ? Loc.T("bugün ") + Entry.FinishedAt.ToString("HH:mm", Loc.Culture)
+        : Entry.FinishedAt.ToString("d MMM HH:mm", Loc.Culture);
 
     public string DetailText
     {
         get
         {
             if (Entry.Status != JobStatus.Completed) return Entry.Error ?? StatusLabel;
-            var took = Entry.ElapsedSeconds > 0 ? Format.Duration(TimeSpan.FromSeconds(Entry.ElapsedSeconds)) + " sürdü" : "";
+            var took = Entry.ElapsedSeconds > 0 ? Loc.T("{0} sürdü", Format.Duration(TimeSpan.FromSeconds(Entry.ElapsedSeconds))) : "";
             if (Entry.SourceBytes <= 0 || Entry.OutputBytes <= 0) return took;
             var change = (Entry.OutputBytes / (double)Entry.SourceBytes - 1) * 100;
             return $"{took} · {Format.Bytes(Entry.OutputBytes)} ({(change <= 0 ? "−" : "+")}{Math.Abs(change):0}%)";
@@ -241,7 +239,7 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
     [ObservableProperty] private string _summaryText = "";
     [ObservableProperty] private bool _isEmpty = true;
 
-    public string SearchPlaceholder => "Geçmişte ara";
+    public string SearchPlaceholder => Loc.T("Geçmişte ara");
     public bool HasSelection => Selected is not null;
 
     partial void OnSearchTextChanged(string value) => Refresh();
@@ -264,8 +262,8 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
         var done = all.Where(e => e.Status == JobStatus.Completed).ToList();
         var saved = done.Sum(e => e.SourceBytes > 0 && e.OutputBytes > 0 ? e.SourceBytes - e.OutputBytes : 0);
         SummaryText = all.Count == 0
-            ? "Biten, iptal edilen ve sorunlu dönüştürmeler burada birikir."
-            : $"{all.Count} kayıt · {done.Count} tanesi başarılı" + (saved > 0 ? $" · toplam {Format.Bytes(saved)} yer kazanıldı" : "");
+            ? Loc.T("Biten, iptal edilen ve sorunlu dönüştürmeler burada birikir.")
+            : Loc.T("{0} kayıt · {1} tanesi başarılı", all.Count, done.Count) + (saved > 0 ? Loc.T(" · toplam {0} yer kazanıldı", Format.Bytes(saved)) : "");
     }
 
     [RelayCommand]
@@ -275,7 +273,7 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
         try
         {
             Clipboard.SetText(Selected.Command + Environment.NewLine + Environment.NewLine + Selected.LogText);
-            _nav.ShowBanner("Komut ve günlük panoya kopyalandı.", BannerKind.Success);
+            _nav.ShowBanner(Loc.T("Komut ve günlük panoya kopyalandı."), BannerKind.Success);
         }
         catch (System.Runtime.InteropServices.COMException) { }
     }
@@ -289,7 +287,7 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
         else if (path is not null && Path.GetDirectoryName(path) is { } dir && Directory.Exists(dir))
             Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
         else
-            _nav.ShowBanner("Çıktı dosyası artık yerinde değil.", BannerKind.Info);
+            _nav.ShowBanner(Loc.T("Çıktı dosyası artık yerinde değil."), BannerKind.Info);
     }
 
     /// <summary>Kaynağı yeniden kuyruğa ekler (varsayılan ön ayarla; ayarlar kuyrukta değiştirilebilir).</summary>
@@ -299,7 +297,7 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
         if (Selected is not { } item) return;
         if (!File.Exists(item.Entry.SourcePath))
         {
-            _nav.ShowBanner("Kaynak dosya artık yerinde değil.", BannerKind.Warning);
+            _nav.ShowBanner(Loc.T("Kaynak dosya artık yerinde değil."), BannerKind.Warning);
             return;
         }
         await _requeue(item.Entry);
@@ -316,7 +314,7 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
     {
         var count = _services.History.Entries.Count;
         if (count == 0) return;
-        _nav.ShowBanner($"Geçmişteki {count} kayıt silinsin mi? Çıktı dosyalarına dokunulmaz.", BannerKind.Warning, "Geçmişi temizle",
+        _nav.ShowBanner(Loc.T("Geçmişteki {0} kayıt silinsin mi? Çıktı dosyalarına dokunulmaz.", count), BannerKind.Warning, Loc.T("Geçmişi temizle"),
             () => _services.History.Clear());
     }
 }
@@ -339,8 +337,8 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         _ = LoadVersionAsync();
     }
 
-    public string FFmpegPath => _services.Locator.FFmpeg ?? "Bulunamadı";
-    public string FFprobePath => _services.Locator.FFprobe ?? "Bulunamadı";
+    public string FFmpegPath => _services.Locator.FFmpeg ?? Loc.T("Bulunamadı");
+    public string FFprobePath => _services.Locator.FFprobe ?? Loc.T("Bulunamadı");
     public bool Missing => !_services.Locator.IsAvailable;
     public string HardwareSummary => _services.HardwareSummary;
     public IEnumerable<string> Encoders => _services.Encoders.Available
@@ -353,9 +351,9 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     // ---- görünüm
     public IReadOnlyList<OptionItem> ThemeOptions { get; } =
     [
-        new("Koyu", ThemeChoice.Dark),
-        new("Açık", ThemeChoice.Light),
-        new("Windows ile aynı", ThemeChoice.System)
+        new(Loc.T("Koyu"), ThemeChoice.Dark),
+        new(Loc.C("tema", "Açık"), ThemeChoice.Light),
+        new(Loc.T("Windows ile aynı"), ThemeChoice.System)
     ];
 
     /// <summary>Seçilir seçilmez uygulanır ve kaydedilir; pencere yeniden açılmaz.</summary>
@@ -372,6 +370,36 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         }
     }
 
+    // ---- dil
+    public IReadOnlyList<OptionItem> LanguageOptions { get; } =
+    [
+        new(Loc.T("Windows ile aynı"), AppLanguage.System),
+        new("Türkçe", AppLanguage.Turkish),
+        new("English", AppLanguage.English)
+    ];
+
+    /// <summary>Kaydedilir; ekranlar ve listeler açılışta kurulduğu için uygulama yeniden açılınca geçerli olur.</summary>
+    public OptionItem? SelectedLanguage
+    {
+        get => LanguageOptions.FirstOrDefault(o => Equals(o.Value, _services.Settings.Language));
+        set
+        {
+            if (value?.Value is not AppLanguage language || language == _services.Settings.Language) return;
+            _services.Settings.Language = language;
+            _services.SaveSettings();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(LanguageNote));
+        }
+    }
+
+    /// <summary>
+    /// Seçilen dil o an çalışan dilden farklıysa yeniden açmak gerektiğini söyler; yoksa boş. İki dilde birden
+    /// yazılır: dili yeni değiştiren kişi arayüzün o anki dilini okuyamıyor olabilir.
+    /// </summary>
+    public string LanguageNote => Loc.Resolve(_services.Settings.Language) == Loc.Language
+        ? ""
+        : "Dil, uygulama yeniden açılınca değişir. · The language changes when the app is reopened.";
+
     // ---- Dosya Gezgini'ndeki sağ tık satırı
     public bool ExplorerMenuOn
     {
@@ -385,7 +413,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
             {
-                _nav.ShowBanner("Sağ tık menüsü değiştirilemedi: " + ex.Message, BannerKind.Warning);
+                _nav.ShowBanner(Loc.T("Sağ tık menüsü değiştirilemedi: ") + ex.Message, BannerKind.Warning);
             }
             OnPropertyChanged();
             OnPropertyChanged(nameof(ExplorerMenuNote));
@@ -394,7 +422,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
 
     /// <summary>Kayıt başka bir kopyayı gösteriyorsa bunu söyler; yoksa boş.</summary>
     public string ExplorerMenuNote => _services.Explorer.State == ExplorerMenuState.Stale
-        ? $"Menü şu an başka bir kopyaya bağlı ({_services.Explorer.RegisteredExe}). Anahtarı açarsanız bu kopyaya bağlanır."
+        ? Loc.T("Menü şu an başka bir kopyaya bağlı ({0}). Anahtarı açarsanız bu kopyaya bağlanır.", _services.Explorer.RegisteredExe)
         : "";
 
     public string AppVersion { get; } = "FFmpeg Batch GUI " + (typeof(AppSettingsViewModel).Assembly
@@ -436,7 +464,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     [ObservableProperty] private double _downloadPercent;
     [ObservableProperty] private bool _downloadSizeKnown;
     public bool CanDownload => !IsDownloading;
-    public string DownloadLabel => Missing ? "FFmpeg'i indir ve kur" : "FFmpeg'i güncelle";
+    public string DownloadLabel => Missing ? Loc.T("FFmpeg'i indir ve kur") : Loc.T("FFmpeg'i güncelle");
 
     [RelayCommand]
     private async Task DownloadFFmpeg()
@@ -444,7 +472,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         if (IsDownloading) return;
         if (_services.Engine.IsRunning)
         {
-            _nav.ShowBanner("Dönüştürme sürerken FFmpeg değiştirilemez. Kuyruğun bitmesini bekleyin ya da durdurun.", BannerKind.Info);
+            _nav.ShowBanner(Loc.T("Dönüştürme sürerken FFmpeg değiştirilemez. Kuyruğun bitmesini bekleyin ya da durdurun."), BannerKind.Info);
             return;
         }
 
@@ -452,7 +480,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         IsDownloading = true;
         DownloadPercent = 0;
         DownloadSizeKnown = false;
-        DownloadText = "Bağlanılıyor…";
+        DownloadText = Loc.T("Bağlanılıyor…");
         // Progress<T> oluşturulduğu iş parçacığına (arayüz) geri döner.
         var progress = new Progress<InstallProgress>(p =>
         {
@@ -504,7 +532,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task BrowseFFmpeg()
     {
-        var dlg = new OpenFolderDialog { Title = "ffmpeg.exe ve ffprobe.exe'nin bulunduğu klasörü seçin (genellikle …\\bin)" };
+        var dlg = new OpenFolderDialog { Title = Loc.T("ffmpeg.exe ve ffprobe.exe'nin bulunduğu klasörü seçin (genellikle …\\bin)") };
         if (dlg.ShowDialog() != true) return;
         var dir = dlg.FolderName;
         var ff = Path.Combine(dir, "ffmpeg.exe");
@@ -516,7 +544,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         }
         if (!File.Exists(ff) || !File.Exists(fp))
         {
-            _nav.ShowBanner("Bu klasörde ffmpeg.exe ve ffprobe.exe yok.", BannerKind.Warning);
+            _nav.ShowBanner(Loc.T("Bu klasörde ffmpeg.exe ve ffprobe.exe yok."), BannerKind.Warning);
             return;
         }
         _services.Settings.FFmpegPath = ff;

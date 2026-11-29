@@ -1,10 +1,12 @@
-﻿using System.IO;
+﻿using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.App.Services;
 using FFmpegBatchGui.App.ViewModels;
 using FFmpegBatchGui.App.Views;
+using FFmpegBatchGui.Core.Presets;
 using FFmpegBatchGui.Core.Processes;
 
 namespace FFmpegBatchGui.App;
@@ -29,6 +31,12 @@ public partial class App : Application
     {
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandled;
+
+        // Dil her şeyden önce seçilir: ekranlar, listeler, varsayılan adlar ve sağ tık menüsünün yazısı bu dille kurulur.
+        // Sayı ve tarih biçimi de dile uyar (Türkçe 1,5 GB; İngilizce 1.5 GB).
+        Loc.Use(JsonStore.ReadLanguage());
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = Loc.Culture;
+        CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = Loc.Culture;
 
         // Kurulum paketinin çağırdığı, pencere açmayan komut (sağ tık menüsünü yaz ya da sil)
         if (ExplorerMenu.TryRunCommand(e.Args) is { } exitCode)
@@ -87,7 +95,7 @@ public partial class App : Application
         _services.Watch.Apply(_services.Settings.WatchFolders);
 
         if (!_services.Locator.IsAvailable)
-            _main.ShowBanner("FFmpeg bulunamadı. Ayarlar'dan tek tıkla indirebilir ya da klasörünü seçebilirsiniz.", BannerKind.Warning, "Ayarlar'a git",
+            _main.ShowBanner(Loc.T("FFmpeg bulunamadı. Ayarlar'dan tek tıkla indirebilir ya da klasörünü seçebilirsiniz."), BannerKind.Warning, Loc.T("Ayarlar'a git"),
                 () => _main.Navigate(_main.AppSettings));
         else
             await _services.DetectEncodersAsync();
@@ -146,7 +154,7 @@ public partial class App : Application
     {
         var log = Path.Combine(_services?.Store.Folder ?? Path.GetTempPath(), "hata.log");
         try { File.AppendAllText(log, $"[{DateTime.Now:u}] {e.Exception}\n\n"); } catch (IOException) { }
-        _main?.ShowBanner("Beklenmeyen bir hata oldu: " + e.Exception.Message, BannerKind.Warning);
+        _main?.ShowBanner(Loc.T("Beklenmeyen bir hata oldu: ") + e.Exception.Message, BannerKind.Warning);
         e.Handled = true;
     }
 }

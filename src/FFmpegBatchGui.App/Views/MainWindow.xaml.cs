@@ -112,8 +112,8 @@ public partial class MainWindow : Window
             return;
         }
         var answer = MessageBox.Show(this,
-            "Dönüştürme sürüyor. Çıkarsanız o an dönüştürülen dosyalar yarıda kesilir; kuyruktaki dosyalar bir sonraki açılışta geri gelir.\n\nYine de çıkılsın mı?",
-            "Dönüştürme sürüyor", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            Loc.T("Dönüştürme sürüyor. Çıkarsanız o an dönüştürülen dosyalar yarıda kesilir; kuyruktaki dosyalar bir sonraki açılışta geri gelir.\n\nYine de çıkılsın mı?"),
+            Loc.T("Dönüştürme sürüyor"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (answer != MessageBoxResult.Yes) return;
 
         SkipCloseConfirmation = true;
@@ -127,7 +127,7 @@ public partial class MainWindow : Window
         var max = WindowState == WindowState.Maximized;
         Root.Margin = max ? WindowHelper.MaximizedPadding() : new Thickness(0);
         MaxButton.Content = max ? "" : "";
-        MaxButton.ToolTip = max ? "Önceki boyutuna getir" : "Ekranı kapla";
+        MaxButton.ToolTip = max ? Loc.T("Önceki boyutuna getir") : Loc.T("Ekranı kapla");
     }
 
     private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;

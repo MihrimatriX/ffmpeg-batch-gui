@@ -44,8 +44,8 @@ public sealed partial class PreviewViewModel : ObservableObject
         _debounce.Tick += async (_, _) => await RenderAsync();
     }
 
-    public string Title => $"{_row.FileName} önizlemesi";
-    public string Subtitle => $"Ön ayar: {_row.PresetName} · {_row.ToText}";
+    public string Title => Loc.T("{0} önizlemesi", _row.FileName);
+    public string Subtitle => Loc.T("Ön ayar: {0} · {1}", _row.PresetName, _row.ToText);
     /// <summary>Kaydırıcının uçları: dönüştürülecek aralık (kesim varsa o kadar).</summary>
     public double Minimum { get; }
     public double Maximum { get; }
@@ -97,12 +97,12 @@ public sealed partial class PreviewViewModel : ObservableObject
 
         if (_services.Locator.FFmpeg is not { } ffmpeg)
         {
-            Status = "FFmpeg bulunamadı. Ayarlar ekranından indirebilir ya da klasörünü seçebilirsiniz.";
+            Status = Loc.T("FFmpeg bulunamadı. Ayarlar ekranından indirebilir ya da klasörünü seçebilirsiniz.");
             return;
         }
         if (_row.Request("onizleme") is not { } request)
         {
-            Status = "Dosya henüz analiz edilmedi.";
+            Status = Loc.T("Dosya henüz analiz edilmedi.");
             return;
         }
         if (PreviewBuilder.Unavailable(request) is { } reason)
@@ -112,7 +112,7 @@ public sealed partial class PreviewViewModel : ObservableObject
         }
 
         IsBusy = true;
-        Status = "Örnek kodlanıyor…";
+        Status = Loc.T("Örnek kodlanıyor…");
         var dir = Path.Combine(Path.GetTempPath(), "ffbatch_onizleme_" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -128,11 +128,11 @@ public sealed partial class PreviewViewModel : ObservableObject
             // Otomatik kırpma asıl işte kodlamadan önce aranır; önizleme de aynı kadrajı göstersin. Bir kez aranır.
             if (request.Settings.Picture.AutoCrop && !_cropSearched)
             {
-                Status = "Siyah bantlar aranıyor…";
+                Status = Loc.T("Siyah bantlar aranıyor…");
                 _crop = await Analyzers.DetectCropAsync(ffmpeg, media, cts.Token, list);
                 if (generation != _generation) return;
                 _cropSearched = true;
-                Status = "Örnek kodlanıyor…";
+                Status = Loc.T("Örnek kodlanıyor…");
             }
             request = request with { ConcatList = list, Crop = request.Settings.Picture.AutoCrop ? _crop : null };
 
@@ -147,7 +147,7 @@ public sealed partial class PreviewViewModel : ObservableObject
             if (generation != _generation) return;      // bu arada yenisi istendi ya da sayfadan çıkıldı
             if (frames is null)
             {
-                Status = problem ?? "Önizleme oluşturulamadı.";
+                Status = problem ?? Loc.T("Önizleme oluşturulamadı.");
                 return;
             }
 
@@ -160,7 +160,7 @@ public sealed partial class PreviewViewModel : ObservableObject
         catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or System.ComponentModel.Win32Exception)
         {
-            if (generation == _generation) Status = "Önizleme oluşturulamadı: " + ex.Message;
+            if (generation == _generation) Status = Loc.T("Önizleme oluşturulamadı: ") + ex.Message;
         }
         finally
         {
@@ -176,7 +176,7 @@ public sealed partial class PreviewViewModel : ObservableObject
         var parts = new List<string>
         {
             $"{after.PixelWidth}×{after.PixelHeight}",
-            $"bu sahnede görüntü ≈ {Format.Number(frames.Kbps, "#,0")} kbps",
+            Loc.T("bu sahnede görüntü ≈ {0} kbps", Format.Number(frames.Kbps, "#,0")),
             request.Encoder?.DisplayName ?? ""
         };
         var scale = QualityScale.For(request.Encoder);
@@ -186,13 +186,13 @@ public sealed partial class PreviewViewModel : ObservableObject
                 parts.Add($"{scale.Label} {video.Quality}");
                 break;
             case RateControl.TargetQuality when scale is not null:
-                parts.Add($"hedef kalite kodlamadan önce ölçülür; önizleme başlangıç değeriyle ({scale.Label} {video.Quality}) yapıldı");
+                parts.Add(Loc.T("hedef kalite kodlamadan önce ölçülür; önizleme başlangıç değeriyle ({0} {1}) yapıldı", scale.Label, video.Quality));
                 break;
             case RateControl.AverageBitrate:
-                parts.Add($"hedef {Format.Number(video.BitrateKbps, "#,0")} kbps");
+                parts.Add(Loc.T("hedef {0} kbps", Format.Number(video.BitrateKbps, "#,0")));
                 break;
             case RateControl.TargetSize:
-                parts.Add($"hedef boyut {Format.Number(video.TargetSizeMb)} MB");
+                parts.Add(Loc.T("hedef boyut {0} MB", Format.Number(video.TargetSizeMb)));
                 break;
         }
         return string.Join(" · ", parts.Where(p => p.Length > 0));

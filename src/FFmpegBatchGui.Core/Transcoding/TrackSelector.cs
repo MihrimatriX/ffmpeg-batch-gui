@@ -73,22 +73,22 @@ public static class TrackSelector
         return key.ToLowerInvariant();
     }
 
-    private static readonly Dictionary<string, string> TurkishNames = new()
+    private static readonly Localized<Dictionary<string, string>> LanguageNames = new(() => new()
     {
-        ["tr"] = "Türkçe", ["en"] = "İngilizce", ["de"] = "Almanca", ["fr"] = "Fransızca", ["es"] = "İspanyolca", ["it"] = "İtalyanca",
-        ["pt"] = "Portekizce", ["ru"] = "Rusça", ["ja"] = "Japonca", ["ko"] = "Korece", ["zh"] = "Çince", ["ar"] = "Arapça",
-        ["fa"] = "Farsça", ["az"] = "Azerice", ["ku"] = "Kürtçe", ["nl"] = "Felemenkçe", ["pl"] = "Lehçe", ["sv"] = "İsveççe",
-        ["no"] = "Norveççe", ["da"] = "Danca", ["fi"] = "Fince", ["el"] = "Yunanca", ["he"] = "İbranice", ["hi"] = "Hintçe",
-        ["uk"] = "Ukraynaca", ["cs"] = "Çekçe", ["hu"] = "Macarca", ["ro"] = "Rumence", ["bg"] = "Bulgarca", ["sr"] = "Sırpça",
-        ["hr"] = "Hırvatça", ["id"] = "Endonezce", ["th"] = "Tayca", ["vi"] = "Vietnamca"
-    };
+        ["tr"] = Loc.T("Türkçe"), ["en"] = Loc.T("İngilizce"), ["de"] = Loc.T("Almanca"), ["fr"] = Loc.T("Fransızca"), ["es"] = Loc.T("İspanyolca"), ["it"] = Loc.T("İtalyanca"),
+        ["pt"] = Loc.T("Portekizce"), ["ru"] = Loc.T("Rusça"), ["ja"] = Loc.T("Japonca"), ["ko"] = Loc.T("Korece"), ["zh"] = Loc.T("Çince"), ["ar"] = Loc.T("Arapça"),
+        ["fa"] = Loc.T("Farsça"), ["az"] = Loc.T("Azerice"), ["ku"] = Loc.T("Kürtçe"), ["nl"] = Loc.T("Felemenkçe"), ["pl"] = Loc.T("Lehçe"), ["sv"] = Loc.T("İsveççe"),
+        ["no"] = Loc.T("Norveççe"), ["da"] = Loc.T("Danca"), ["fi"] = Loc.T("Fince"), ["el"] = Loc.T("Yunanca"), ["he"] = Loc.T("İbranice"), ["hi"] = Loc.T("Hintçe"),
+        ["uk"] = Loc.T("Ukraynaca"), ["cs"] = Loc.T("Çekçe"), ["hu"] = Loc.T("Macarca"), ["ro"] = Loc.T("Rumence"), ["bg"] = Loc.T("Bulgarca"), ["sr"] = Loc.T("Sırpça"),
+        ["hr"] = Loc.T("Hırvatça"), ["id"] = Loc.T("Endonezce"), ["th"] = Loc.T("Tayca"), ["vi"] = Loc.T("Vietnamca")
+    });
 
     /// <summary>Arayüzde gösterilecek dil adı: "tur" → "Türkçe (tr)". Dili yazılmamış parça için "dili belirtilmemiş".</summary>
     public static string DisplayName(string? language)
     {
         var code = Normalize(language);
-        if (code is "" or "und") return "dili belirtilmemiş";
-        return TurkishNames.TryGetValue(code, out var name) ? $"{name} ({code})" : code;
+        if (code is "" or "und") return Loc.T("dili belirtilmemiş");
+        return LanguageNames.Value.TryGetValue(code, out var name) ? $"{name} ({code})" : code;
     }
 
     /// <summary>"tr, en" → ["tr", "en"]. Sıra korunur: ilk yazılan dil önceliklidir.</summary>

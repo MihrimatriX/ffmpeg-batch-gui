@@ -1,4 +1,6 @@
 using FFmpegBatchGui.App.Infrastructure;
+using FFmpegBatchGui.Core;
+using FFmpegBatchGui.Core.Models;
 using FFmpegBatchGui.Core.Probing;
 using Microsoft.Win32;
 
@@ -109,6 +111,28 @@ public sealed class ExplorerMenuTests : IDisposable
         // Anahtarı elle açmak ise bu kopyaya bağlar
         current.Register();
         Assert.Equal(ExplorerMenuState.On, current.State);
+    }
+
+    [Fact]
+    public void Row_text_follows_the_interface_language()
+    {
+        var label = $@"Directory\shell\{ExplorerMenu.Verb}";
+        var menu = new ExplorerMenu(_root, Exe);
+        menu.Register();
+        Assert.Equal("FFmpeg Batch GUI ile dönüştür", Value(label));
+
+        // Arayüz İngilizceye alınıp uygulama yeniden açılmış: satır eski dilde kalmıştır, açılışta yeniden yazılır
+        using (Loc.Scope(AppLanguage.English))
+        {
+            Assert.Equal(ExplorerMenuState.Stale, menu.State);
+            Assert.True(menu.RepairIfMoved());
+            Assert.Equal(ExplorerMenuState.On, menu.State);
+            Assert.Equal("Convert with FFmpeg Batch GUI", Value(label));
+            Assert.Equal("Convert with FFmpeg Batch GUI", Value($@"SystemFileAssociations\.mkv\shell\{ExplorerMenu.Verb}"));
+            Assert.Equal($"\"{Exe}\" \"%1\"", Value(label + @"\command"));
+            Assert.False(menu.RepairIfMoved());     // dil de konum da yerinde: dokunulmaz
+        }
+        Assert.Equal(ExplorerMenuState.Stale, menu.State);
     }
 
     [Fact]

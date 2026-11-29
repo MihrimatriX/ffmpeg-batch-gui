@@ -39,8 +39,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         View.Filter = o => o is JobViewModel j && PassesFilter(j);
         Filters =
         [
-            new("all", "Tümü"), new("run", "Dönüştürülüyor"), new("queued", "Sırada"),
-            new("done", "Bitti"), new("err", "Sorunlu")
+            new("all", Loc.T("Tümü")), new("run", Loc.T("Dönüştürülüyor")), new("queued", Loc.T("Sırada")),
+            new("done", Loc.T("Bitti")), new("err", Loc.T("Sorunlu"))
         ];
         _selectedFilter = Filters[0];
         Presets = new ObservableCollection<Preset>(services.Presets.All);
@@ -82,7 +82,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     [ObservableProperty] private bool _showCommand;
     /// <summary>"Medya ayrıntıları" açık mı? Seçim değişse de açık kalır: dosyaları sırayla incelemek için.</summary>
     [ObservableProperty] private bool _showDetails;
-    [ObservableProperty] private string _summaryText = "Dosya ekleyerek başlayın.";
+    [ObservableProperty] private string _summaryText = Loc.T("Dosya ekleyerek başlayın.");
     [ObservableProperty] private double _overallProgress;
     [ObservableProperty] private string _runningPill = "";
     [ObservableProperty] private int _gpuParallel;
@@ -90,12 +90,12 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     [ObservableProperty] private IReadOnlyList<QualityLevel> _qualityLevels = [];
     [ObservableProperty] private QualityLevel? _selectedQuality;
 
-    public string SearchPlaceholder => "Kuyrukta ara";
+    public string SearchPlaceholder => Loc.T("Kuyrukta ara");
     public bool HasSelection => SelectedJob is not null;
-    public string SelectionText => _selection.Count > 1 ? $"{_selection.Count} dosya seçili" : "Seçili dosya";
+    public string SelectionText => _selection.Count > 1 ? Loc.T("{0} dosya seçili", _selection.Count) : Loc.T("Seçili dosya");
     /// <summary>Birden çok satır seçiliyken yan panelde "birleştir" düğmesi görünür.</summary>
     public bool CanMerge => _selection.Count > 1;
-    public string MergeLabel => $"{_selection.Count} dosyayı tek dosyada birleştir";
+    public string MergeLabel => Loc.T("{0} dosyayı tek dosyada birleştir", _selection.Count);
     public bool IsMergedSelected => SelectedJob?.Job.IsMerged == true;
 
     public event Action<BatchSummary>? QueueCompleted;
@@ -175,8 +175,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             OverallProgress = totalSec > 0 ? doneSec / totalSec : 0;
             var speed = active.Where(j => j.Job.Speed > 0).Sum(j => j.Job.Speed);
             var remaining = speed > 0 ? TimeSpan.FromSeconds((totalSec - doneSec) / speed) : (TimeSpan?)null;
-            SummaryText = $"{Jobs.Count} dosya · {running} tanesi aynı anda dönüştürülüyor" + (remaining is { } r ? $" · yaklaşık {Format.Duration(r)} kaldı" : "");
-            RunningPill = IsPaused ? "Duraklatıldı" : $"{running} iş sürüyor · %{OverallProgress * 100:0}";
+            SummaryText = Loc.T("{0} dosya · {1} tanesi aynı anda dönüştürülüyor", Jobs.Count, running) + (remaining is { } r ? Loc.T(" · yaklaşık {0} kaldı", Format.Duration(r)) : "");
+            RunningPill = IsPaused ? Loc.T("Duraklatıldı") : Loc.T("{0} iş sürüyor · %{1:0}", running, OverallProgress * 100);
         }
         else
         {
@@ -184,8 +184,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             RunningPill = "";
             var done = Jobs.Count(j => j.Job.Status == JobStatus.Completed);
             SummaryText = Jobs.Count == 0
-                ? "Dosya ekleyerek başlayın."
-                : $"{Jobs.Count} dosya · {pending} tanesi başlatılmayı bekliyor" + (done > 0 ? $" · {done} tanesi bitti" : "");
+                ? Loc.T("Dosya ekleyerek başlayın.")
+                : Loc.T("{0} dosya · {1} tanesi başlatılmayı bekliyor", Jobs.Count, pending) + (done > 0 ? Loc.T(" · {0} tanesi bitti", done) : "");
         }
         UpdateCounts();
     }
@@ -198,8 +198,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         var dlg = new OpenFileDialog
         {
             Multiselect = true,
-            Title = "Dönüştürülecek dosyaları seçin",
-            Filter = "Video ve ses|" + string.Join(';', MediaProbe.MediaExtensions.Select(e => "*" + e)) + "|Tüm dosyalar|*.*"
+            Title = Loc.T("Dönüştürülecek dosyaları seçin"),
+            Filter = Loc.T("Video ve ses|") + string.Join(';', MediaProbe.MediaExtensions.Select(e => "*" + e)) + Loc.T("|Tüm dosyalar|*.*")
         };
         if (dlg.ShowDialog() == true) await AddPathsAsync(dlg.FileNames);
     }
@@ -207,7 +207,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     [RelayCommand]
     private async Task AddFolder()
     {
-        var dlg = new OpenFolderDialog { Title = "Klasör seçin (alt klasörler de taranır)", Multiselect = true };
+        var dlg = new OpenFolderDialog { Title = Loc.T("Klasör seçin (alt klasörler de taranır)"), Multiselect = true };
         if (dlg.ShowDialog() == true) await AddPathsAsync(dlg.FolderNames);
     }
 
@@ -251,7 +251,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         if (added.Count == 0)
         {
             if (input.Count > 0)
-                _nav.ShowBanner(found.Count > 0 ? "Bu dosyalar zaten kuyrukta." : "Eklenebilecek video ya da ses dosyası bulunamadı.", BannerKind.Info);
+                _nav.ShowBanner(found.Count > 0 ? Loc.T("Bu dosyalar zaten kuyrukta.") : Loc.T("Eklenebilecek video ya da ses dosyası bulunamadı."), BannerKind.Info);
             return added;
         }
         SelectedJob ??= added[0];
@@ -263,7 +263,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             var ready = added.Where(j => j.Job.CanStart && j.Job.Media is not null).ToList();
             if (ready.Count > 0)
             {
-                _nav.ShowBanner(ready.Count == 1 ? "Dosya çalışan kuyruğa eklendi." : $"{ready.Count} dosya çalışan kuyruğa eklendi.", BannerKind.Info);
+                _nav.ShowBanner(ready.Count == 1 ? Loc.T("Dosya çalışan kuyruğa eklendi.") : Loc.T("{0} dosya çalışan kuyruğa eklendi.", ready.Count), BannerKind.Info);
                 _ = StartJobsAsync(ready, quiet: true);
             }
         }
@@ -297,8 +297,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         catch (Exception ex)
         {
             vm.Job.Status = JobStatus.Failed;
-            vm.Job.Error = "Dosya okunamadı: " + ex.Message.Split('\n')[0];
-            vm.Job.SuggestedFix = "Dosya bozuk olabilir ya da desteklenmeyen bir türde.";
+            vm.Job.Error = Loc.T("Dosya okunamadı: ") + ex.Message.Split('\n')[0];
+            vm.Job.SuggestedFix = Loc.T("Dosya bozuk olabilir ya da desteklenmeyen bir türde.");
         }
         finally
         {
@@ -320,17 +320,17 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         var rows = Targets.Where(Jobs.Contains).OrderBy(j => Jobs.IndexOf(j)).ToList();
         if (rows.Count < 2)
         {
-            _nav.ShowBanner("Birleştirmek için en az iki dosya seçin (Ctrl ya da Shift ile tıklayarak).", BannerKind.Info);
+            _nav.ShowBanner(Loc.T("Birleştirmek için en az iki dosya seçin (Ctrl ya da Shift ile tıklayarak)."), BannerKind.Info);
             return;
         }
         if (rows.Any(r => r.Job.IsActive))
         {
-            _nav.ShowBanner("Sırada bekleyen ya da dönüştürülen dosyalar birleştirilemez. Önce durdurun.", BannerKind.Info);
+            _nav.ShowBanner(Loc.T("Sırada bekleyen ya da dönüştürülen dosyalar birleştirilemez. Önce durdurun."), BannerKind.Info);
             return;
         }
         if (rows.Any(r => r.Job.Media is null))
         {
-            _nav.ShowBanner("Seçili dosyalardan bazıları okunamadı ya da hâlâ analiz ediliyor; onlar olmadan yeniden deneyin.", BannerKind.Info);
+            _nav.ShowBanner(Loc.T("Seçili dosyalardan bazıları okunamadı ya da hâlâ analiz ediliyor; onlar olmadan yeniden deneyin."), BannerKind.Info);
             return;
         }
 
@@ -359,8 +359,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         Select([vm]);
 
         _nav.ShowBanner(merged.Merge == MergeMode.Demuxer
-            ? $"{parts.Count} dosya tek işte birleştirildi. Aynı biçimdeler: “Yalnızca kapsayıcı değiştir” ön ayarıyla yeniden kodlamadan eklenebilirler."
-            : $"{parts.Count} dosya tek işte birleştirildi. Biçimleri farklı ({merged.MergeDifference}); ilk dosyanın boyutuna getirilip yeniden kodlanacaklar.",
+            ? Loc.T("{0} dosya tek işte birleştirildi. Aynı biçimdeler: “Yalnızca kapsayıcı değiştir” ön ayarıyla yeniden kodlamadan eklenebilirler.", parts.Count)
+            : Loc.T("{0} dosya tek işte birleştirildi. Biçimleri farklı ({1}); ilk dosyanın boyutuna getirilip yeniden kodlanacaklar.", parts.Count, merged.MergeDifference),
             BannerKind.Success);
     }
 
@@ -371,12 +371,12 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         var rows = Targets.Where(j => Jobs.Contains(j) && j.Job.IsMerged).ToList();
         if (rows.Count == 0)
         {
-            _nav.ShowBanner("Seçili satır birleştirilmiş bir iş değil.", BannerKind.Info);
+            _nav.ShowBanner(Loc.T("Seçili satır birleştirilmiş bir iş değil."), BannerKind.Info);
             return;
         }
         if (rows.Any(r => r.Job.IsActive))
         {
-            _nav.ShowBanner("Sırada bekleyen ya da dönüştürülen iş ayrılamaz. Önce durdurun.", BannerKind.Info);
+            _nav.ShowBanner(Loc.T("Sırada bekleyen ya da dönüştürülen iş ayrılamaz. Önce durdurun."), BannerKind.Info);
             return;
         }
 
@@ -426,7 +426,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     {
         if (parts.FirstOrDefault(p => !File.Exists(p)) is { } missing)
         {
-            _nav.ShowBanner("Birleştirilecek dosya artık yerinde değil: " + Path.GetFileName(missing), BannerKind.Warning);
+            _nav.ShowBanner(Loc.T("Birleştirilecek dosya artık yerinde değil: ") + Path.GetFileName(missing), BannerKind.Warning);
             return null;
         }
         var vm = Add(new ConversionJob(parts, preset ?? _services.Presets.Default(_services.Settings.DefaultPresetId)));
@@ -457,15 +457,15 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
                 j.Job.IsCustomized = false;
                 j.Refresh();
             }
-            if (blocked > 0) _nav.ShowBanner("Dönüştürülmekte olan dosyanın ön ayarı değiştirilemez.", BannerKind.Info);
+            if (blocked > 0) _nav.ShowBanner(Loc.T("Dönüştürülmekte olan dosyanın ön ayarı değiştirilemez."), BannerKind.Info);
             OnPropertyChanged();
             BuildQualityLevels();
             ScheduleSave();
         }
     }
 
-    private static readonly (string Name, string Hint)[] LevelNames =
-        [("Küçük dosya", "paylaşmak için"), ("Dengeli", "önerilen"), ("Yüksek", "kurgu ve arşiv"), ("En yüksek", "gözle fark edilmez")];
+    private static (string Name, string Hint)[] LevelNames =>
+        [(Loc.T("Küçük dosya"), Loc.T("paylaşmak için")), (Loc.T("Dengeli"), Loc.T("önerilen")), (Loc.T("Yüksek"), Loc.T("kurgu ve arşiv")), (Loc.T("En yüksek"), Loc.T("gözle fark edilmez"))];
 
     private static int[] QualityScale(VideoCodec c) => c switch
     {
@@ -485,9 +485,9 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     public string TargetSizeNote => SelectedJob?.Job.Settings switch
     {
         { Video.RateControl: RateControl.TargetSize } s =>
-            $"Bu ön ayar hedef boyut kullanıyor: çıktı {Format.Number(s.Video.TargetSizeMb)} MB'ı geçmeyecek şekilde kalite otomatik ayarlanır.",
+            Loc.T("Bu ön ayar hedef boyut kullanıyor: çıktı {0} MB'ı geçmeyecek şekilde kalite otomatik ayarlanır.", Format.Number(s.Video.TargetSizeMb)),
         { Video: { RateControl: RateControl.TargetQuality, Codec: VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 } } s when !EncodeSettings.IsAudioOnly(s.Container) && s.Container != Core.Models.Container.Gif =>
-            $"Bu ön ayar hedef kalite kullanıyor: kodlamadan önce videodan kısa örnekler ölçülür ve VMAF {s.Video.TargetVmaf:0} puanını tutturan en küçük dosya ayarı bulunur.",
+            Loc.T("Bu ön ayar hedef kalite kullanıyor: kodlamadan önce videodan kısa örnekler ölçülür ve VMAF {0:0} puanını tutturan en küçük dosya ayarı bulunur.", s.Video.TargetVmaf),
         _ => ""
     };
 
@@ -537,11 +537,11 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         if (SelectedJob is not { } vm) return;
         if (!vm.CanEdit)
         {
-            _nav.ShowBanner("Dönüştürülmekte olan dosyanın ayarları değiştirilemez. Önce durdurun ya da bitmesini bekleyin.", BannerKind.Info);
+            _nav.ShowBanner(Loc.T("Dönüştürülmekte olan dosyanın ayarları değiştirilemez. Önce durdurun ya da bitmesini bekleyin."), BannerKind.Info);
             return;
         }
-        var page = new SettingsViewModel(_services, _nav, $"{vm.FileName} için ayarlar",
-            $"Ön ayar: {vm.Job.Preset.Name} · değişiklikler yalnızca bu dosyaya uygulanır",
+        var page = new SettingsViewModel(_services, _nav, Loc.T("{0} için ayarlar", vm.FileName),
+            Loc.T("Ön ayar: {0} · değişiklikler yalnızca bu dosyaya uygulanır", vm.Job.Preset.Name),
             () => vm.Job.Settings, vm.Job.Media,
             () => { if (vm.CanEdit) vm.MarkEdited(); ScheduleSave(); },
             Jobs.ToList());
@@ -555,7 +555,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         if (SelectedJob is not { } vm) return;
         if (vm.Job.Media is null)
         {
-            _nav.ShowBanner("Önizleme için dosyanın analiz edilmiş olması gerekir.", BannerKind.Info);
+            _nav.ShowBanner(Loc.T("Önizleme için dosyanın analiz edilmiş olması gerekir."), BannerKind.Info);
             return;
         }
         var page = new PreviewViewModel(_services, _nav, vm);
@@ -572,10 +572,10 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         try
         {
             Clipboard.SetText(vm.DetailsText);
-            _nav.ShowBanner("Medya ayrıntıları panoya kopyalandı.", BannerKind.Success);
+            _nav.ShowBanner(Loc.T("Medya ayrıntıları panoya kopyalandı."), BannerKind.Success);
         }
         // Pano o anda başka bir uygulamada açıksa Windows reddeder; kullanıcı yeniden deneyebilir.
-        catch (System.Runtime.InteropServices.COMException) { _nav.ShowBanner("Pano şu anda kullanılamıyor; yeniden deneyin.", BannerKind.Warning); }
+        catch (System.Runtime.InteropServices.COMException) { _nav.ShowBanner(Loc.T("Pano şu anda kullanılamıyor; yeniden deneyin."), BannerKind.Warning); }
     }
 
     // ------------------------------------------------------------ çalıştırma
@@ -604,13 +604,13 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     {
         if (FFmpegMissing)
         {
-            if (!quiet) _nav.ShowBanner("FFmpeg bulunamadı. Ayarlar ekranından FFmpeg klasörünü seçin.", BannerKind.Warning);
+            if (!quiet) _nav.ShowBanner(Loc.T("FFmpeg bulunamadı. Ayarlar ekranından FFmpeg klasörünü seçin."), BannerKind.Warning);
             return;
         }
         var jobs = rows.Select(j => j.Job).Where(j => j.CanStart && j.Media is not null).ToList();
         if (jobs.Count == 0)
         {
-            if (!quiet) _nav.ShowBanner(IsRunning ? "Seçilen dosyalar zaten sırada ya da dönüştürülüyor." : "Başlatılacak dosya yok.", BannerKind.Info);
+            if (!quiet) _nav.ShowBanner(IsRunning ? Loc.T("Seçilen dosyalar zaten sırada ya da dönüştürülüyor.") : Loc.T("Başlatılacak dosya yok."), BannerKind.Info);
             return;
         }
 
@@ -639,7 +639,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         }
         catch (Exception ex)
         {
-            _nav.ShowBanner("Kuyruk başlatılamadı: " + ex.Message, BannerKind.Warning);
+            _nav.ShowBanner(Loc.T("Kuyruk başlatılamadı: ") + ex.Message, BannerKind.Warning);
         }
         finally
         {
@@ -817,9 +817,9 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         vm.MarkEdited();
         ScheduleSave();
         if (IsRunning && _services.Engine.TryEnqueue(job))
-            _nav.ShowBanner("Düzeltme uygulandı; dosya yeniden sıraya alındı.", BannerKind.Success);
+            _nav.ShowBanner(Loc.T("Düzeltme uygulandı; dosya yeniden sıraya alındı."), BannerKind.Success);
         else
-            _nav.ShowBanner("Düzeltme uygulandı; dosya yeniden başlatılmaya hazır.", BannerKind.Success);
+            _nav.ShowBanner(Loc.T("Düzeltme uygulandı; dosya yeniden başlatılmaya hazır."), BannerKind.Success);
     }
 
     [RelayCommand]

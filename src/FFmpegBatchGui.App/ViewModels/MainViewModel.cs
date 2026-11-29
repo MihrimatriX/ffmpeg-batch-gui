@@ -31,11 +31,11 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
 
         NavItems =
         [
-            new("queue", "Kuyruk", ""),
-            new("export", "Dışa aktarma", "", Indented: true),
-            new("presets", "Ön ayarlar", ""),
-            new("history", "Geçmiş", ""),
-            new("settings", "Ayarlar", "")
+            new("queue", Loc.T("Kuyruk"), ""),
+            new("export", Loc.T("Dışa aktarma"), "", Indented: true),
+            new("presets", Loc.T("Ön ayarlar"), ""),
+            new("history", Loc.T("Geçmiş"), ""),
+            new("settings", Loc.T("Ayarlar"), "")
         ];
         _selectedNav = NavItems[0];
         _currentPage = Queue;
@@ -82,7 +82,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         : System.Windows.Shell.TaskbarItemProgressState.Normal;
     public bool CanGoBack => _back.Count > 0 && CurrentPage is SettingsViewModel or PreviewViewModel;
 
-    public string SearchPlaceholder => (CurrentPage as ISearchable)?.SearchPlaceholder ?? "Kuyrukta ara";
+    public string SearchPlaceholder => (CurrentPage as ISearchable)?.SearchPlaceholder ?? Loc.T("Kuyrukta ara");
 
     /// <summary>Başlık çubuğundaki arama kutusu: açık sayfa aranabilirse ona, değilse kuyruğa gider.</summary>
     public string GlobalSearch
@@ -184,19 +184,19 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         {
             var o = _services.Settings.Batch;
             var saved = s.InputBytes - s.OutputBytes;
-            var msg = $"Kuyruk bitti: {s.Completed} başarılı" +
-                      (s.Failed > 0 ? $", {s.Failed} sorunlu" : "") +
-                      (s.Skipped > 0 ? $", {s.Skipped} atlandı" : "") +
-                      (saved > 0 ? $" · {Format.Bytes(saved)} yer kazanıldı" : "") +
-                      $" · {Format.Duration(s.Elapsed)}";
-            ShowBanner(msg, s.Failed > 0 ? BannerKind.Warning : BannerKind.Success);
+            var result = Loc.T("{0} başarılı", s.Completed) +
+                         (s.Failed > 0 ? Loc.T(", {0} sorunlu", s.Failed) : "") +
+                         (s.Skipped > 0 ? Loc.T(", {0} atlandı", s.Skipped) : "") +
+                         (saved > 0 ? Loc.T(" · {0} yer kazanıldı", Format.Bytes(saved)) : "") +
+                         $" · {Format.Duration(s.Elapsed)}";
+            ShowBanner(Loc.T("Kuyruk bitti: ") + result, s.Failed > 0 ? BannerKind.Warning : BannerKind.Success);
 
             if (o.Notify)
             {
                 SystemSounds.Asterisk.Play();
                 if (Application.Current.MainWindow is { } w) WindowHelper.Flash(w);
                 // Pencere önde değilse (ya da tepsideyse) Windows bildirimi olarak da gösterilir; karar tepsi simgesinindir.
-                ToastRequested?.Invoke(new TrayToast("Kuyruk bitti", msg["Kuyruk bitti: ".Length..], s.Failed > 0));
+                ToastRequested?.Invoke(new TrayToast(Loc.T("Kuyruk bitti"), result, s.Failed > 0));
             }
             if (o.OpenOutputFolder && Queue.Jobs.Select(j => j.Job.OutputPath).LastOrDefault(p => p is not null && File.Exists(p)) is { } last)
                 Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{last}\"") { UseShellExecute = true });
@@ -205,7 +205,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
             {
                 case PowerAction.Shutdown:
                     Process.Start(new ProcessStartInfo("shutdown", "/s /t 60") { CreateNoWindow = true, UseShellExecute = false });
-                    ShowBanner("Bilgisayar 60 saniye içinde kapanacak.", BannerKind.Warning, "Vazgeç",
+                    ShowBanner(Loc.T("Bilgisayar 60 saniye içinde kapanacak."), BannerKind.Warning, Loc.T("Vazgeç"),
                         () => Process.Start(new ProcessStartInfo("shutdown", "/a") { CreateNoWindow = true, UseShellExecute = false }));
                     break;
                 case PowerAction.Sleep:
@@ -231,14 +231,17 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
 
     /// <summary>Simgenin üstüne gelince görünen metin: çalışırken ilerleme, boştayken kuyruğun özeti.</summary>
     public string TrayText => "FFmpeg Batch GUI\n" +
-        (Queue.IsRunning && Queue.IsPaused ? $"Duraklatıldı · %{Queue.OverallProgress * 100:0}"
+        (Queue.IsRunning && Queue.IsPaused ? Loc.T("Duraklatıldı · %{0:0}", Queue.OverallProgress * 100)
             : Queue.IsRunning && Queue.RunningPill.Length > 0 ? Queue.RunningPill + RemainingPart()
             : Queue.SummaryText);
 
-    /// <summary>Kuyruk özetindeki "yaklaşık 12 dk kaldı" bölümü; süre henüz kestirilemiyorsa boş.</summary>
+    /// <summary>
+    /// Kuyruk özetindeki "yaklaşık 12 dk kaldı" bölümü; süre henüz kestirilemiyorsa boş. Özet metninin içinde arandığı
+    /// için " · yaklaşık " çevirisi, " · yaklaşık {0} kaldı" çevirisinin başıyla aynı olmalıdır (testi var).
+    /// </summary>
     private string RemainingPart()
     {
-        var at = Queue.SummaryText.LastIndexOf(" · yaklaşık ", StringComparison.Ordinal);
+        var at = Queue.SummaryText.LastIndexOf(Loc.T(" · yaklaşık "), StringComparison.Ordinal);
         return at < 0 ? "" : Queue.SummaryText[at..];
     }
 
@@ -248,19 +251,19 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
     /// </summary>
     public IReadOnlyList<TrayMenuItem> TrayMenu(Action showWindow, Action exit)
     {
-        var items = new List<TrayMenuItem> { new("Pencereyi göster", showWindow, Default: true), TrayMenuItem.Separator };
+        var items = new List<TrayMenuItem> { new(Loc.T("Pencereyi göster"), showWindow, Default: true), TrayMenuItem.Separator };
         if (Queue.IsRunning)
         {
-            items.Add(new(Queue.IsPaused ? "Devam et" : "Duraklat", () => Queue.PauseResumeCommand.Execute(null)));
-            items.Add(new("Durdur", () => Queue.StopCommand.Execute(null)));
+            items.Add(new(Queue.IsPaused ? Loc.T("Devam et") : Loc.T("Duraklat"), () => Queue.PauseResumeCommand.Execute(null)));
+            items.Add(new(Loc.T("Durdur"), () => Queue.StopCommand.Execute(null)));
         }
         else
         {
             var waiting = Queue.Jobs.Count(j => j.Job.CanStart && j.Job.Media is not null);
-            items.Add(new(waiting > 0 ? $"Kuyruğu başlat ({waiting} dosya)" : "Kuyruğu başlat", () => Queue.StartCommand.Execute(null), Enabled: waiting > 0));
+            items.Add(new(waiting > 0 ? Loc.T("Kuyruğu başlat ({0} dosya)", waiting) : Loc.T("Kuyruğu başlat"), () => Queue.StartCommand.Execute(null), Enabled: waiting > 0));
         }
         items.Add(TrayMenuItem.Separator);
-        items.Add(new("Çıkış", exit));
+        items.Add(new(Loc.T("Çıkış"), exit));
         return items;
     }
 
@@ -269,8 +272,8 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
     {
         if (_hiddenHintShown) return;
         _hiddenHintShown = true;
-        ToastRequested?.Invoke(new TrayToast("FFmpeg Batch GUI tepside",
-            Queue.IsRunning ? "Dönüştürme arka planda sürüyor. Pencereyi açmak için simgeye tıklayın." : "Pencereyi açmak için simgeye tıklayın.",
+        ToastRequested?.Invoke(new TrayToast(Loc.T("FFmpeg Batch GUI tepside"),
+            Queue.IsRunning ? Loc.T("Dönüştürme arka planda sürüyor. Pencereyi açmak için simgeye tıklayın.") : Loc.T("Pencereyi açmak için simgeye tıklayın."),
             Warning: false, EvenWhenActive: true));
     }
 
@@ -283,7 +286,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
             var preset = _services.Presets.Find(rule.PresetId) ?? _services.Presets.Default(_services.Settings.DefaultPresetId);
             var added = await Queue.AddPathsAsync([path], preset);
             if (added.Count == 0) return;
-            ShowBanner($"İzlenen klasörden eklendi: {Path.GetFileName(path)}");
+            ShowBanner(Loc.T("İzlenen klasörden eklendi: {0}", Path.GetFileName(path)));
             // Kuyruk çalışıyorsa dosya zaten ona katıldı. Çalışmıyorsa yalnızca bu dosya başlatılır;
             // kullanıcının henüz hazırladığı diğer dosyalara dokunulmaz.
             if (!Queue.IsRunning) await Queue.StartJobsAsync(added, quiet: true);

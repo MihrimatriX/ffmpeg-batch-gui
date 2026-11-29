@@ -17,11 +17,11 @@ public sealed class MediaProbe(FFmpegLocator locator)
 
     public async Task<MediaInfo> ProbeAsync(string path, CancellationToken ct)
     {
-        var ffprobe = locator.FFprobe ?? throw new FileNotFoundException("ffprobe bulunamadı. Ayarlar'dan FFmpeg klasörünü seçin.");
+        var ffprobe = locator.FFprobe ?? throw new FileNotFoundException(Loc.T("ffprobe bulunamadı. Ayarlar'dan FFmpeg klasörünü seçin."));
         var (code, stdout, stderr) = await ProcessRunner.CaptureAsync(ffprobe,
             ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", path], ct).ConfigureAwait(false);
         if (code != 0 || string.IsNullOrWhiteSpace(stdout))
-            throw new InvalidDataException(string.IsNullOrWhiteSpace(stderr) ? "Dosya okunamadı." : stderr.Trim());
+            throw new InvalidDataException(string.IsNullOrWhiteSpace(stderr) ? Loc.T("Dosya okunamadı.") : stderr.Trim());
         return FFprobeParser.Parse(path, stdout);
     }
 
@@ -50,15 +50,15 @@ public sealed class MediaProbe(FFmpegLocator locator)
     {
         MediaInfo info;
         try { info = await ProbeAsync(output, ct).ConfigureAwait(false); }
-        catch (Exception ex) when (ex is not OperationCanceledException) { return new(false, "Çıktı okunamadı: " + ex.Message); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return new(false, Loc.T("Çıktı okunamadı: ") + ex.Message); }
 
-        if (expectVideo && info.PrimaryVideo is null) return new(false, "Çıktıda video akışı yok.");
-        if (info.Audio.Count < expectedAudio) return new(false, $"Çıktıda {expectedAudio} ses akışı bekleniyordu, {info.Audio.Count} bulundu.");
+        if (expectVideo && info.PrimaryVideo is null) return new(false, Loc.T("Çıktıda video akışı yok."));
+        if (info.Audio.Count < expectedAudio) return new(false, Loc.T("Çıktıda {0} ses akışı bekleniyordu, {1} bulundu.", expectedAudio, info.Audio.Count));
 
         var tolerance = Math.Max(durationTolerance?.TotalSeconds ?? 1.0, expectedDuration.TotalSeconds * 0.02);
         if (expectedDuration > TimeSpan.Zero && Math.Abs(info.Duration.TotalSeconds - expectedDuration.TotalSeconds) > tolerance)
-            return new(false, $"Süre uyuşmuyor: beklenen {expectedDuration:hh\\:mm\\:ss}, çıktı {info.Duration:hh\\:mm\\:ss}.");
+            return new(false, Loc.T("Süre uyuşmuyor: beklenen {0:hh\\:mm\\:ss}, çıktı {1:hh\\:mm\\:ss}.", expectedDuration, info.Duration));
 
-        return new(true, $"Doğrulandı: {info.Duration:hh\\:mm\\:ss}, {info.Video.Count} video, {info.Audio.Count} ses akışı.");
+        return new(true, Loc.T("Doğrulandı: {0:hh\\:mm\\:ss}, {1} video, {2} ses akışı.", info.Duration, info.Video.Count, info.Audio.Count));
     }
 }
