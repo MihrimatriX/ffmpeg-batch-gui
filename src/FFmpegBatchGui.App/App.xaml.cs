@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.App.Services;
 using FFmpegBatchGui.App.ViewModels;
 using FFmpegBatchGui.App.Views;
@@ -11,6 +12,7 @@ public partial class App : Application
 {
     private AppServices? _services;
     private MainViewModel? _main;
+    private TrayIcon? _tray;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -22,6 +24,17 @@ public partial class App : Application
         var window = new MainWindow { DataContext = _main };
         MainWindow = window;
         window.Show();
+
+        // Tepsi simgesi kurulamasa da (ör. kabuk çalışmıyor) uygulama açılır; pencere o zaman hiç gizlenmez.
+        try
+        {
+            _tray = new TrayIcon(_main, window.RestoreFromTray, window.ExitFromTray, () => window.IsVisible && window.IsActive);
+            window.TrayAvailable = () => _tray.IsVisible;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or ArgumentException)
+        {
+            _tray = null;
+        }
 
         // Komut satırından ya da "Birlikte aç" ile gelen dosyalar
         var startupFiles = e.Args.Where(a => File.Exists(a) || Directory.Exists(a)).ToList();
@@ -48,6 +61,7 @@ public partial class App : Application
     {
         try
         {
+            _tray?.Dispose();
             _services?.Engine.CancelAll();
             _main?.Queue.SaveQueue();
             _services?.Dispose();

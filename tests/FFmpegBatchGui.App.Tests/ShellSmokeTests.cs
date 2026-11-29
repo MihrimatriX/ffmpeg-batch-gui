@@ -6,6 +6,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.App.Services;
 using FFmpegBatchGui.App.ViewModels;
 using FFmpegBatchGui.App.Views;
@@ -903,5 +904,169 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             finally { window.Close(); }
         });
         AssertNoErrors("Önizleme");
+    }
+
+    [Fact]
+    public void Tray_menu_and_tooltip_follow_the_queue()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("tepsi");
+            var main = new MainViewModel(services);
+            var shown = 0;
+            var exits = 0;
+            IReadOnlyList<TrayMenuItem> Menu() => main.TrayMenu(() => shown++, () => exits++);
+
+            // Varsayılan: simge açık, pencereyi gizleyen iki seçenek kapalı
+            Assert.True(main.TrayEnabled);
+            Assert.False(main.MinimizeToTray);
+            Assert.False(main.CloseToTray);
+
+            // Boş kuyruk: başlatılacak bir şey yok
+            Assert.Equal(["Pencereyi göster", "", "Kuyruğu başlat", "", "Çıkış"], Menu().Select(m => m.Text));
+            Assert.False(Menu()[2].Enabled);
+            Assert.True(Menu()[0].Default);
+            Assert.True(Menu()[1].IsSeparator);
+
+            // Dosyalar gelince: hazır olan ve yeniden denenebilecek sorunlu dosya sayılır (analiz edilemeyen sayılmaz)
+            Fill(main.Queue, services);
+            Assert.Equal("Kuyruğu başlat (2 dosya)", Menu()[2].Text);
+            Assert.True(Menu()[2].Enabled);
+
+            Menu()[0].Run!();
+            Menu()[^1].Run!();
+            Assert.Equal((1, 1), (shown, exits));
+
+            // Çalışırken: başlat yerine duraklat ve durdur
+            main.Queue.IsRunning = true;
+            Assert.Equal(["Pencereyi göster", "", "Duraklat", "Durdur", "", "Çıkış"], Menu().Select(m => m.Text));
+            main.Queue.IsPaused = true;
+            Assert.Equal("Devam et", Menu()[2].Text);
+            Assert.StartsWith("FFmpeg Batch GUI\nDuraklatıldı · %", main.TrayText);
+            main.Queue.IsPaused = false;
+            main.Queue.IsRunning = false;
+
+            // Ayarlar sayfasındaki anahtarlar kaydedilir ve simgeye haber verir
+            var changes = 0;
+            main.TraySettingsChanged += () => changes++;
+            main.AppSettings.MinimizeToTray = true;
+            main.AppSettings.CloseToTray = true;
+            Assert.True(main.MinimizeToTray && main.CloseToTray);
+            Assert.Equal(2, changes);
+            main.AppSettings.CloseToTray = true;                      // değişmeyen ayar yeniden kaydedilmez
+            Assert.Equal(2, changes);
+            using (var reloaded = NewServices("tepsi")) Assert.True(reloaded.Settings.MinimizeToTray && reloaded.Settings.CloseToTray);
+
+            // Simge kapatılınca ona bağlı iki seçenek de geçersizdir: pencere gizlenip kaybolmasın
+            main.AppSettings.ShowTrayIcon = false;
+            Assert.False(main.TrayEnabled || main.MinimizeToTray || main.CloseToTray);
+            Assert.True(main.AppSettings.MinimizeToTray);              // tercih saklanır, simge açılınca geri gelir
+            main.AppSettings.ShowTrayIcon = true;
+            Assert.True(main.MinimizeToTray);
+        });
+        AssertNoErrors("Tepsi menüsü");
+    }
+
+    [Fact]
+    public void Tray_icon_hides_and_restores_the_window()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("tepsi-pencere");
+            var main = new MainViewModel(services);
+            Fill(main.Queue, services);
+            var window = Show(main);
+            var toasts = new List<TrayToast>();
+            main.ToastRequested += toasts.Add;
+            TrayIcon? tray = null;
+            try
+            {
+                // Simge kurulur: ipucu kuyruğun özetidir, menü görünüm modelinden gelir
+                tray = new TrayIcon(main, window.RestoreFromTray, window.ExitFromTray, () => window.IsVisible && window.IsActive);
+                Assert.True(tray.IsVisible);
+                Assert.StartsWith("FFmpeg Batch GUI\n", tray.Text);
+                Assert.True(tray.Text.Length <= TrayIcon.MaxTextLength);
+                Assert.Equal(["Pencereyi göster", "", "Kuyruğu başlat (2 dosya)", "", "Çıkış"], tray.RebuildMenu());
+                Assert.Equal(5, tray.RebuildMenu().Count);                 // yeniden kurulunca satırlar birikmez
+
+                // Ayar kapalıyken küçültmek pencereyi gizlemez
+                window.TrayAvailable = () => tray.IsVisible;
+                window.WindowState = WindowState.Minimized;
+                WpfHost.Pump();
+                Assert.True(window.IsVisible);
+                Assert.False(window.IsInTray);
+                window.WindowState = WindowState.Normal;
+                WpfHost.Pump();
+
+                // Ayar açık: küçültünce gizlenir, ilk seferde nerede olduğunu söyler; simgeye tıklamak geri getirir
+                main.AppSettings.MinimizeToTray = true;
+                window.WindowState = WindowState.Minimized;
+                WpfHost.Pump();
+                Assert.False(window.IsVisible);
+                Assert.True(window.IsInTray);
+                Assert.Equal("FFmpeg Batch GUI tepside", Assert.Single(toasts).Title);
+                Assert.True(toasts[0].EvenWhenActive);
+                window.RestoreFromTray();
+                WpfHost.Pump();
+                Assert.True(window.IsVisible);
+                Assert.False(window.IsInTray);
+                Assert.Equal(WindowState.Normal, window.WindowState);
+
+                // İkinci gizlemede aynı ipucu yinelenmez
+                window.WindowState = WindowState.Minimized;
+                WpfHost.Pump();
+                Assert.False(window.IsVisible);
+                Assert.Single(toasts);
+                window.RestoreFromTray();
+                WpfHost.Pump();
+
+                // Simge kapatılırsa (ayar) pencere artık gizlenmez: geri getirecek bir şey kalmazdı
+                main.AppSettings.ShowTrayIcon = false;
+                Assert.False(tray.IsVisible);
+                window.WindowState = WindowState.Minimized;
+                WpfHost.Pump();
+                Assert.True(window.IsVisible);
+                window.WindowState = WindowState.Normal;
+                main.AppSettings.ShowTrayIcon = true;
+                Assert.True(tray.IsVisible);
+                WpfHost.Pump();
+
+                // Dönüştürme sürerken kapatmak: ayar açıksa pencere kapanmaz, tepsiye gider (onay penceresi açılmaz)
+                main.AppSettings.CloseToTray = true;
+                main.Queue.IsRunning = true;
+                Assert.True(main.CloseToTray && window.TrayAvailable());   // değilse Close() onay penceresi açar ve test takılır
+                window.Close();
+                WpfHost.Pump();
+                Assert.False(window.IsVisible);
+                Assert.True(window.IsInTray);
+                Assert.NotNull(PresentationSource.FromVisual(window));     // pencere yok edilmedi
+                window.RestoreFromTray();
+                WpfHost.Pump();
+                Assert.True(window.IsVisible);
+
+                // İpucu çalışırken ilerlemeyi yazar; çok uzun metin Windows sınırına kırpılır
+                main.Queue.RunningPill = "2 iş sürüyor · %42";
+                main.Queue.SummaryText = "5 dosya · 2 tanesi aynı anda dönüştürülüyor · yaklaşık 12 dk kaldı";
+                Assert.Equal("FFmpeg Batch GUI\n2 iş sürüyor · %42 · yaklaşık 12 dk kaldı", tray.Text);
+                main.Queue.RunningPill = new string('x', 300);
+                Assert.Equal(TrayIcon.MaxTextLength, tray.Text.Length);
+                Assert.EndsWith("…", tray.Text);
+                main.Queue.RunningPill = "";
+
+                // Kuyruk bitince gelen bildirim isteği simgeye ulaşır (pencere öndeyken gösterilmez, hata da vermez)
+                tray.Show(new TrayToast("Kuyruk bitti", "3 başarılı · 12 dk", Warning: false));
+                tray.Show(new TrayToast("Kuyruk bitti", "2 başarılı, 1 sorunlu", Warning: true, EvenWhenActive: true));
+            }
+            finally
+            {
+                // Onay penceresi testte asla açılmamalı: kuyruk "çalışmıyor" sayılır ve soru atlanır.
+                main.Queue.IsRunning = false;
+                window.SkipCloseConfirmation = true;
+                tray?.Dispose();
+                window.Close();
+            }
+            Assert.False(tray!.IsVisible);
+        });
+        AssertNoErrors("Tepsi simgesi");
     }
 }

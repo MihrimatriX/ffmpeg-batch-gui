@@ -4,6 +4,7 @@
         xmlns:vm="clr-namespace:FFmpegBatchGui.App.ViewModels"
         xmlns:views="clr-namespace:FFmpegBatchGui.App.Views"
         Title="FFmpeg Batch GUI" Width="1440" Height="900" MinWidth="1020" MinHeight="640"
+        Icon="pack://application:,,,/FFmpegBatchGui;component/Assets/app.ico"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource ShellBrush}" Foreground="{StaticResource TextBrush}"
         FontFamily="{StaticResource UiFont}" FontSize="15"

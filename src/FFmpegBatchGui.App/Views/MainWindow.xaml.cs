@@ -16,7 +16,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         CommandBindings.Add(new CommandBinding(FocusSearch, (_, _) => { GlobalSearchBox.Focus(); GlobalSearchBox.SelectAll(); }));
-        StateChanged += (_, _) => UpdateMaximizeState();
+        StateChanged += (_, _) => OnWindowStateChanged();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -42,6 +42,56 @@ public partial class MainWindow : Window
     /// <summary>Oturum kapanırken (Windows'u kapat, oturumu kapat) soru sorulmaz.</summary>
     public bool SkipCloseConfirmation { get; set; }
 
+    // ------------------------------------------------------------ sistem tepsisi
+
+    private WindowState _stateBeforeMinimize = WindowState.Normal;
+    private bool _exitRequested;
+
+    /// <summary>
+    /// Tepsi simgesi gerçekten görünüyor mu. Pencere yalnızca bu doğruyken gizlenir: simge yoksa gizlenen
+    /// pencereyi geri getirmenin yolu kalmazdı.
+    /// </summary>
+    public Func<bool> TrayAvailable { get; set; } = () => false;
+
+    /// <summary>Pencere tepside mi (görev çubuğunda da yok).</summary>
+    public bool IsInTray { get; private set; }
+
+    private void OnWindowStateChanged()
+    {
+        UpdateMaximizeState();
+        if (WindowState != WindowState.Minimized)
+        {
+            _stateBeforeMinimize = WindowState;
+            return;
+        }
+        if (DataContext is MainViewModel { MinimizeToTray: true } && TrayAvailable()) HideToTray();
+    }
+
+    private void HideToTray()
+    {
+        IsInTray = true;
+        Hide();
+        (DataContext as MainViewModel)?.NotifyHiddenToTray();
+    }
+
+    /// <summary>Pencereyi tepsiden (ya da simge durumundan) geri getirir ve öne alır.</summary>
+    public void RestoreFromTray()
+    {
+        IsInTray = false;
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = _stateBeforeMinimize;
+        Activate();
+    }
+
+    /// <summary>Tepsi menüsündeki "Çıkış": pencere tepsiye gizlenmez, gerçekten kapanır (dönüştürme sürüyorsa sorarak).</summary>
+    public void ExitFromTray()
+    {
+        // Onay penceresinin sahibi görünür olmalı; yoksa soru arkada kalır.
+        if (DataContext is MainViewModel { Queue.IsRunning: true }) RestoreFromTray();
+        _exitRequested = true;
+        Close();
+    }
+
     /// <summary>
     /// Dönüştürme sürerken pencere kapatılırsa önce sorar; onaylanırsa işleri durdurur ve FFmpeg'in yarım
     /// dosyaları silmesini bekleyip öyle kapanır. Bekleyen dosyalar kuyrukta kalır ve bir sonraki açılışta geri gelir.
@@ -49,9 +99,17 @@ public partial class MainWindow : Window
     protected override async void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        var exiting = _exitRequested;
+        _exitRequested = false;
         if (e.Cancel || SkipCloseConfirmation || DataContext is not MainViewModel { Queue.IsRunning: true } vm) return;
 
         e.Cancel = true;
+        // Ayar açıksa pencere kapanır ama dönüştürme tepside sürer. Tepsi menüsündeki "Çıkış" ise gerçekten çıkmaktır.
+        if (!exiting && vm.CloseToTray && TrayAvailable())
+        {
+            HideToTray();
+            return;
+        }
         var answer = MessageBox.Show(this,
             "Dönüştürme sürüyor. Çıkarsanız o an dönüştürülen dosyalar yarıda kesilir; kuyruktaki dosyalar bir sonraki açılışta geri gelir.\n\nYine de çıkılsın mı?",
             "Dönüştürme sürüyor", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);

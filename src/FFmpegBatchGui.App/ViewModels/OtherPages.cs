@@ -327,12 +327,14 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     private readonly AppServices _services;
     private readonly INavigator _nav;
     private readonly Action _ffmpegChanged;
+    private readonly Action _trayChanged;
 
-    public AppSettingsViewModel(AppServices services, INavigator nav, Action ffmpegChanged)
+    public AppSettingsViewModel(AppServices services, INavigator nav, Action ffmpegChanged, Action? trayChanged = null)
     {
         _services = services;
         _nav = nav;
         _ffmpegChanged = ffmpegChanged;
+        _trayChanged = trayChanged ?? (() => { });
         services.EncodersChanged += () => Application.Current?.Dispatcher.BeginInvoke(Refresh);
         _ = LoadVersionAsync();
     }
@@ -347,6 +349,34 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     public string DataFolder => _services.Store.Folder;
 
     [ObservableProperty] private string _version = "";
+
+    // ---- sistem tepsisi
+    public bool ShowTrayIcon
+    {
+        get => _services.Settings.TrayIcon;
+        set => SetTray(_services.Settings.TrayIcon != value, () => _services.Settings.TrayIcon = value);
+    }
+
+    public bool MinimizeToTray
+    {
+        get => _services.Settings.MinimizeToTray;
+        set => SetTray(_services.Settings.MinimizeToTray != value, () => _services.Settings.MinimizeToTray = value);
+    }
+
+    public bool CloseToTray
+    {
+        get => _services.Settings.CloseToTray;
+        set => SetTray(_services.Settings.CloseToTray != value, () => _services.Settings.CloseToTray = value);
+    }
+
+    private void SetTray(bool changed, Action apply, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
+    {
+        if (!changed) return;
+        apply();
+        _services.SaveSettings();
+        OnPropertyChanged(name);
+        _trayChanged();
+    }
 
     // ---- FFmpeg'i uygulama içinden indirme
     private CancellationTokenSource? _download;

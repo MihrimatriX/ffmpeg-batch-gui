@@ -59,4 +59,11 @@ public sealed class AppSettings
     public BatchOptions Batch { get; set; } = new();
     public List<WatchFolderRule> WatchFolders { get; set; } = [];
     public bool ExpertMode { get; set; }
+
+    /// <summary>Bildirim alanında (sistem tepsisi) simge gösterilir; ilerleme ve bildirimler oradan izlenir.</summary>
+    public bool TrayIcon { get; set; } = true;
+    /// <summary>Pencere simge durumuna küçültülünce görev çubuğundan da kalkar, yalnızca tepside durur.</summary>
+    public bool MinimizeToTray { get; set; }
+    /// <summary>Dönüştürme sürerken pencere kapatılırsa uygulama kapanmaz; iş tepside sürer.</summary>
+    public bool CloseToTray { get; set; }
 }

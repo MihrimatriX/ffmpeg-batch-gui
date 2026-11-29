@@ -4,9 +4,12 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Yalnızca bildirim alanı simgesi (NotifyIcon) için; arayüzün tamamı WPF'tir. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>FFmpegBatchGui.App</RootNamespace>
     <AssemblyName>FFmpegBatchGui</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <!-- WPF Fluent teması (ThemeMode) .NET 10'da hâlâ "deneysel" işaretli -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <SatelliteResourceLanguages>tr;en</SatelliteResourceLanguages>
@@ -18,6 +21,17 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Pencere ve tepsi simgesi buradan yüklenir (tools/make-icon.py ile üretilir). -->
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- WinForms'un örtük using'leri WPF türleriyle çakışır (Application, Button, Color…); gereken yerde açıkça yazılır. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
   </ItemGroup>
 
 </Project>

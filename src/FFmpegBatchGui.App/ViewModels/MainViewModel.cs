@@ -27,7 +27,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         Export = new ExportViewModel(services, this, () => Queue.Jobs.ToList());
         Presets = new PresetsViewModel(services, this, Queue.ReloadPresets);
         History = new HistoryViewModel(services, this, entry => Queue.RequeueAsync(entry));
-        AppSettings = new AppSettingsViewModel(services, this, Queue.NotifyFFmpegChanged);
+        AppSettings = new AppSettingsViewModel(services, this, Queue.NotifyFFmpegChanged, NotifyTraySettingsChanged);
 
         NavItems =
         [
@@ -49,6 +49,8 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
                 OnPropertyChanged(nameof(OverallProgress));
                 OnPropertyChanged(nameof(TaskbarState));
             }
+            if (e.PropertyName is nameof(QueueViewModel.SummaryText) or nameof(QueueViewModel.RunningPill) or nameof(QueueViewModel.IsPaused))
+                OnPropertyChanged(nameof(TrayText));
         };
         Queue.Jobs.CollectionChanged += (_, _) => OnPropertyChanged(nameof(QueueCount));
         Queue.QueueCompleted += OnQueueCompleted;
@@ -193,6 +195,8 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
             {
                 SystemSounds.Asterisk.Play();
                 if (Application.Current.MainWindow is { } w) WindowHelper.Flash(w);
+                // Pencere önde değilse (ya da tepsideyse) Windows bildirimi olarak da gösterilir; karar tepsi simgesinindir.
+                ToastRequested?.Invoke(new TrayToast("Kuyruk bitti", msg["Kuyruk bitti: ".Length..], s.Failed > 0));
             }
             if (o.OpenOutputFolder && Queue.Jobs.Select(j => j.Job.OutputPath).LastOrDefault(p => p is not null && File.Exists(p)) is { } last)
                 Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{last}\"") { UseShellExecute = true });
@@ -210,6 +214,67 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
             }
         });
     }
+
+    // ------------------------------------------------------------ sistem tepsisi
+
+    /// <summary>Tepsi simgesi bir Windows bildirimi göstersin (pencere önde değilse).</summary>
+    public event Action<TrayToast>? ToastRequested;
+
+    /// <summary>Tepsi ayarlarından biri değişti; simge görünürlüğünü buna göre günceller.</summary>
+    public event Action? TraySettingsChanged;
+
+    public bool TrayEnabled => _services.Settings.TrayIcon;
+    public bool MinimizeToTray => _services.Settings.TrayIcon && _services.Settings.MinimizeToTray;
+    public bool CloseToTray => _services.Settings.TrayIcon && _services.Settings.CloseToTray;
+
+    public void NotifyTraySettingsChanged() => TraySettingsChanged?.Invoke();
+
+    /// <summary>Simgenin üstüne gelince görünen metin: çalışırken ilerleme, boştayken kuyruğun özeti.</summary>
+    public string TrayText => "FFmpeg Batch GUI\n" +
+        (Queue.IsRunning && Queue.IsPaused ? $"Duraklatıldı · %{Queue.OverallProgress * 100:0}"
+            : Queue.IsRunning && Queue.RunningPill.Length > 0 ? Queue.RunningPill + RemainingPart()
+            : Queue.SummaryText);
+
+    /// <summary>Kuyruk özetindeki "yaklaşık 12 dk kaldı" bölümü; süre henüz kestirilemiyorsa boş.</summary>
+    private string RemainingPart()
+    {
+        var at = Queue.SummaryText.LastIndexOf(" · yaklaşık ", StringComparison.Ordinal);
+        return at < 0 ? "" : Queue.SummaryText[at..];
+    }
+
+    /// <summary>
+    /// Tepsi simgesine sağ tıklanınca açılan menü; her açılışta o anki duruma göre kurulur.
+    /// Pencereyi göstermek ve çıkmak pencerenin işidir, o yüzden dışarıdan verilir.
+    /// </summary>
+    public IReadOnlyList<TrayMenuItem> TrayMenu(Action showWindow, Action exit)
+    {
+        var items = new List<TrayMenuItem> { new("Pencereyi göster", showWindow, Default: true), TrayMenuItem.Separator };
+        if (Queue.IsRunning)
+        {
+            items.Add(new(Queue.IsPaused ? "Devam et" : "Duraklat", () => Queue.PauseResumeCommand.Execute(null)));
+            items.Add(new("Durdur", () => Queue.StopCommand.Execute(null)));
+        }
+        else
+        {
+            var waiting = Queue.Jobs.Count(j => j.Job.CanStart && j.Job.Media is not null);
+            items.Add(new(waiting > 0 ? $"Kuyruğu başlat ({waiting} dosya)" : "Kuyruğu başlat", () => Queue.StartCommand.Execute(null), Enabled: waiting > 0));
+        }
+        items.Add(TrayMenuItem.Separator);
+        items.Add(new("Çıkış", exit));
+        return items;
+    }
+
+    /// <summary>Pencere ilk kez tepsiye gizlendiğinde nerede olduğunu söyler; oturum başına bir kez.</summary>
+    public void NotifyHiddenToTray()
+    {
+        if (_hiddenHintShown) return;
+        _hiddenHintShown = true;
+        ToastRequested?.Invoke(new TrayToast("FFmpeg Batch GUI tepside",
+            Queue.IsRunning ? "Dönüştürme arka planda sürüyor. Pencereyi açmak için simgeye tıklayın." : "Pencereyi açmak için simgeye tıklayın.",
+            Warning: false, EvenWhenActive: true));
+    }
+
+    private bool _hiddenHintShown;
 
     private void OnWatchedFile(string path, WatchFolderRule rule)
     {

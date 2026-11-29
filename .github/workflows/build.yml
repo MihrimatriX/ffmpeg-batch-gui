@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    # Arayüz testleri gerçek pencere açar; bir iletişim kutusu yanlışlıkla açık kalırsa iş saatlerce beklemesin.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
