@@ -27,9 +27,19 @@ public partial class App : Application
     private DispatcherTimer? _incomingTimer;
     private bool _queueRestored;
 
+    /// <summary>
+    /// Açılış işleri yapılsın mı: dili ve ayarları okumak, tek kopya kilidini almak, ana pencereyi ve tepsi simgesini
+    /// açmak. Yalnızca arayüz testleri kapatır (<c>new App { RunStartup = false }</c>). WPF, Application nesnesi
+    /// kurulur kurulmaz OnStartup çağrısını dağıtıcının kuyruğuna koyar; Run çağrılmasa bile dağıtıcı çalışınca işler.
+    /// Kapatılmazsa testler gerçek ayar klasörünü okur, ekrana ana pencereyi açar ve arayüz dilini Windows'un diline
+    /// göre seçer.
+    /// </summary>
+    public bool RunStartup { get; init; } = true;
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (!RunStartup) return;
         DispatcherUnhandledException += OnUnhandled;
 
         // Dil her şeyden önce seçilir: ekranlar, listeler, varsayılan adlar ve sağ tık menüsünün yazısı bu dille kurulur.

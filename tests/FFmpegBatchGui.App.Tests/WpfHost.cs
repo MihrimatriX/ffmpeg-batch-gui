@@ -12,8 +12,8 @@ namespace FFmpegBatchGui.App.Tests;
 /// <summary>
 /// Testler için tek bir STA iş parçacığında yaşayan WPF uygulaması. <see cref="Application"/> süreç başına
 /// yalnızca bir kez oluşturulabildiği için bütün arayüz testleri bu ortak örneği kullanır.
-/// Uygulamanın gerçek kaynakları (Theme.xaml, Fluent teması) yüklenir; açılışı (<see cref="TestApp"/>) çalışmaz,
-/// yani %AppData% altındaki gerçek ayarlara dokunulmaz.
+/// Uygulamanın gerçek kaynakları (Theme.xaml, Fluent teması) yüklenir; açılışı (<see cref="App.RunStartup"/>)
+/// çalışmaz: %AppData% altındaki gerçek ayarlara dokunulmaz, ana pencere açılmaz, dil Türkçe kalır.
 /// </summary>
 public sealed class WpfHost : IDisposable
 {
@@ -34,7 +34,9 @@ public sealed class WpfHost : IDisposable
         {
             try
             {
-                var app = new TestApp();
+                // App'ten türetilmiş bir test sınıfı işe yaramaz: InitializeComponent, App.xaml'i yalnızca
+                // onu derleyen derlemedeki türe yükler. Açılış bu yüzden uygulamanın kendi anahtarıyla kapatılır.
+                var app = new App { RunStartup = false };
                 app.InitializeComponent();
                 app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 _dispatcher = Dispatcher.CurrentDispatcher;
@@ -84,17 +86,6 @@ public sealed class WpfHost : IDisposable
         _thread.Join(TimeSpan.FromSeconds(10));
         try { Directory.Delete(DataFolder, recursive: true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-    }
-
-    /// <summary>
-    /// Uygulamanın kaynaklarını taşıyan ama açılışını çalıştırmayan Application. WPF, Application nesnesi kurulur
-    /// kurulmaz OnStartup çağrısını dağıtıcının kuyruğuna koyar (Run çağrılmasa da, dağıtıcı çalışınca işler).
-    /// Asıl OnStartup burada çalışsaydı testler gerçek ayar klasörünü okur, tek kopya kilidini alır, ana pencereyi
-    /// açar ve arayüz dilini Windows'un diline göre seçerdi (İngilizce Windows'ta bütün yazılar İngilizce çıkardı).
-    /// </summary>
-    private sealed class TestApp : App
-    {
-        protected override void OnStartup(StartupEventArgs e) { }
     }
 
     private sealed class Collector(List<string> sink) : TraceListener
