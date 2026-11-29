@@ -548,6 +548,21 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         _nav.Navigate(page);
     }
 
+    /// <summary>Seçili dosyanın şimdiki ayarlarla nasıl görüneceğini gösteren sayfayı açar ve ilk önizlemeyi başlatır.</summary>
+    [RelayCommand]
+    private void OpenPreview()
+    {
+        if (SelectedJob is not { } vm) return;
+        if (vm.Job.Media is null)
+        {
+            _nav.ShowBanner("Önizleme için dosyanın analiz edilmiş olması gerekir.", BannerKind.Info);
+            return;
+        }
+        var page = new PreviewViewModel(_services, _nav, vm);
+        _nav.Navigate(page);
+        _ = page.RenderAsync();
+    }
+
     [RelayCommand] private void ToggleCommand() => ShowCommand = !ShowCommand;
 
     [RelayCommand]

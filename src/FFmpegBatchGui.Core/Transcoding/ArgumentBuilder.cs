@@ -201,11 +201,13 @@ public static class ArgumentBuilder
     // ------------------------------------------------------------------ video
 
     /// <summary>
-    /// Asıl kodlamadaki video filtrelerinin aynısı, bir <c>-filter_complex</c> içinde verilen girişe (ör. <c>1:0</c>)
-    /// bağlanmış ve çıkış etiketi konmamış olarak. Kalite ölçümünde kaynağı, kodlanmış örnekle aynı işlemlerden
-    /// geçirmek için kullanılır. Uygulanacak filtre yoksa null.
+    /// Asıl kodlamadaki video filtrelerinin aynısı, çıkış etiketi konmamış olarak. Kalite ölçümünde ve önizlemede
+    /// kaynağı, kodlanmış örnekle aynı işlemlerden geçirmek için kullanılır. Uygulanacak filtre yoksa null.
     /// </summary>
-    public static string? VideoFilterChain(BuildRequest r, string input) => VideoFilterGraph(r, input);
+    /// <param name="input">
+    /// <c>-filter_complex</c> içinde zincirin bağlanacağı giriş (ör. <c>1:0</c>); <c>-vf</c> için null.
+    /// </param>
+    public static string? VideoFilterChain(BuildRequest r, string? input) => VideoFilterGraph(r, input);
 
     /// <summary>
     /// <c>-vf</c> değeri. Sıra önemlidir: önce kaynağı düzelten filtreler (geçmeli görüntü, kırpma, ölçek), sonra görüntüyü

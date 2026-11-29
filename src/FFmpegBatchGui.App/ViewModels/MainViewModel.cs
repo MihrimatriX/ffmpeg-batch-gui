@@ -78,7 +78,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         !Queue.IsRunning ? System.Windows.Shell.TaskbarItemProgressState.None
         : Queue.IsPaused ? System.Windows.Shell.TaskbarItemProgressState.Paused
         : System.Windows.Shell.TaskbarItemProgressState.Normal;
-    public bool CanGoBack => _back.Count > 0 && CurrentPage is SettingsViewModel;
+    public bool CanGoBack => _back.Count > 0 && CurrentPage is SettingsViewModel or PreviewViewModel;
 
     public string SearchPlaceholder => (CurrentPage as ISearchable)?.SearchPlaceholder ?? "Kuyrukta ara";
 
@@ -97,6 +97,11 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
             OnPropertyChanged();
         }
     }
+
+    /// <summary>
+    /// Önizleme arka planda kodlama yapıyor olabilir; sayfadan nasıl çıkılırsa çıkılsın (geri, menü, arama) bırakılır.
+    /// </summary>
+    partial void OnCurrentPageChanged(object? oldValue, object newValue) => (oldValue as PreviewViewModel)?.Cancel();
 
     partial void OnSelectedNavChanged(NavItem? value)
     {

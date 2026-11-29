@@ -30,6 +30,7 @@ public sealed class PageViewConverter : IValueConverter
         {
             QueueViewModel => new QueueView(),
             SettingsViewModel => new SettingsView(),
+            PreviewViewModel => new PreviewView(),
             ExportViewModel => new ExportView(),
             PresetsViewModel => new PresetsView(),
             HistoryViewModel => new HistoryView(),

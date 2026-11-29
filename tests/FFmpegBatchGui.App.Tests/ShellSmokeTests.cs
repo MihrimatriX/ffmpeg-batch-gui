@@ -1,15 +1,18 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using FFmpegBatchGui.App.Services;
 using FFmpegBatchGui.App.ViewModels;
 using FFmpegBatchGui.App.Views;
 using FFmpegBatchGui.Core.Models;
 using FFmpegBatchGui.Core.Presets;
 using FFmpegBatchGui.Core.Probing;
+using FFmpegBatchGui.Core.Processes;
 
 namespace FFmpegBatchGui.App.Tests;
 
@@ -124,6 +127,40 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                                       && !b.Contains("DisconnectedItem", StringComparison.Ordinal)
                                       && !b.Contains("MS.Internal.NamedObject", StringComparison.Ordinal)).ToList();
         Assert.True(real.Count == 0, $"{where}: bağlama hataları:\n" + string.Join("\n", real));
+    }
+
+    /// <summary>
+    /// Arka plandaki iş (ffprobe, ffmpeg, zamanlayıcı) bitene kadar arayüz iş parçacığını çalışır tutar:
+    /// "await" sonrası devam eden kod bu iş parçacığına döner, test onu bekletirse hiç bitmez.
+    /// </summary>
+    private static void PumpUntil(Func<bool> done, int seconds, string what)
+    {
+        var clock = Stopwatch.StartNew();
+        while (!done())
+        {
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(seconds), $"{what}: {seconds} sn içinde bitmedi.");
+            WpfHost.Pump();
+            Thread.Sleep(15);
+        }
+        WpfHost.Pump();
+    }
+
+    /// <summary>İki resmin piksel değerlerinin ortalama farkı: 0 = aynı resim, 255 = tam zıttı.</summary>
+    private static double Difference(BitmapSource a, BitmapSource b)
+    {
+        static byte[] Pixels(BitmapSource source)
+        {
+            var bgra = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+            var data = new byte[bgra.PixelWidth * bgra.PixelHeight * 4];
+            bgra.CopyPixels(data, bgra.PixelWidth * 4, 0);
+            return data;
+        }
+
+        var (x, y) = (Pixels(a), Pixels(b));
+        Assert.Equal(x.Length, y.Length);
+        long sum = 0;
+        for (var i = 0; i < x.Length; i++) sum += Math.Abs(x[i] - y[i]);
+        return (double)sum / x.Length;
     }
 
     [Fact]
@@ -653,5 +690,218 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             finally { window.Close(); }
         });
         AssertNoErrors("Birleştirme");
+    }
+
+    [Fact]
+    public void Preview_opens_from_the_queue_and_says_why_when_there_is_no_picture()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("onizleme-yok");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            var window = Show(main);
+            try
+            {
+                // Analiz edilemeyen dosya: sayfa açılmaz, nedeni bantta yazar
+                main.Queue.SelectedJob = rows[4];
+                main.Queue.OpenPreviewCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Same(main.Queue, main.CurrentPage);
+                Assert.Contains("analiz edilmiş olması gerekir", main.BannerText);
+
+                main.Queue.SelectedJob = rows[0];
+                main.Queue.OpenPreviewCommand.Execute(null);
+                var page = Assert.IsType<PreviewViewModel>(main.CurrentPage);
+                WpfHost.Pump();
+                var view = Find<PreviewView>(window);
+                Assert.NotNull(view);
+                Assert.Same(page, view.DataContext);
+                Assert.True(main.CanGoBack);
+                Assert.Equal("hazir.mp4 önizlemesi", page.Title);
+                Assert.StartsWith("Ön ayar: ", page.Subtitle);
+
+                // 22:15'lik dosyada kaydırıcı baştan sona gider, ortada başlar
+                Assert.Equal((0, 1335, 667.5), (page.Minimum, page.Maximum, page.Position));
+                Assert.Equal("11:07 / 22:15", page.PositionText);
+                Assert.True(page.CanSeek);
+                var slider = Find<Slider>(view)!;
+                Assert.Equal((0, 1335, 667.5), (slider.Minimum, slider.Maximum, slider.Value));
+
+                // Kaynak dosya diskte yok (FFmpeg de olmayabilir): kare gelmez, neden ekranın ortasında yazar
+                PumpUntil(() => !page.IsBusy, 60, "Olmayan dosyanın önizlemesi");
+                Assert.False(page.HasFrames);
+                Assert.True(page.HasStatus);
+                Assert.Equal(Visibility.Collapsed, ((ScrollViewer)view.FindName("Scroller")).Visibility);
+                Assert.Contains(FindAll<TextBlock>(view), text => text.Text == page.Status && text.IsVisible);
+
+                // Düğmeler: gerçek boyut ve yenile kare yokken de bir şey bozmaz
+                var toggle = (CheckBox)view.FindName("ActualSize");
+                toggle.IsChecked = true;
+                WpfHost.Pump();
+                toggle.IsChecked = false;
+                view.Split = 0.3;
+                WpfHost.Pump();
+                Assert.True(page.RenderCommand.CanExecute(null));
+
+                page.BackCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Same(main.Queue, main.CurrentPage);
+                Assert.False(main.CanGoBack);
+                Assert.NotNull(Find<QueueView>(window));
+
+                // Kesim yapılmışsa kaydırıcı yalnızca dönüştürülecek aralığı gezer
+                rows[3].Job.Settings.TrimStart = 100;
+                rows[3].Job.Settings.TrimEnd = 400;
+                main.Queue.SelectedJob = rows[3];
+                main.Queue.OpenPreviewCommand.Execute(null);
+                var trimmed = Assert.IsType<PreviewViewModel>(main.CurrentPage);
+                Assert.NotSame(page, trimmed);
+                Assert.Equal((100, 400, 250), (trimmed.Minimum, trimmed.Maximum, trimmed.Position));
+                Assert.Equal("4:10 / 6:40", trimmed.PositionText);
+                PumpUntil(() => !trimmed.IsBusy, 60, "Kesilmiş dosyanın önizlemesi");
+
+                // Menüden başka sayfaya geçince de önizleme kapanır, geri düğmesi kalmaz
+                main.SelectedNav = main.NavItems.First(n => n.Key == "history");
+                WpfHost.Pump();
+                Assert.Same(main.History, main.CurrentPage);
+                Assert.False(main.CanGoBack);
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Önizleme (kare yok)");
+    }
+
+    [FactIfFFmpeg]
+    public void Preview_shows_the_source_frame_beside_the_encoded_one()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("onizleme");
+            var ffmpeg = services.Locator.FFmpeg!;
+            var folder = Path.Combine(host.DataFolder, "önizleme klipleri");
+            Directory.CreateDirectory(folder);
+            var clip = Path.Combine(folder, "örnek klip.mp4");
+            var made = Task.Run(() => ProcessRunner.CaptureAsync(ffmpeg,
+                ["-hide_banner", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=6", "-f", "lavfi", "-i", "sine=f=440:d=6:sample_rate=48000",
+                 "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", clip],
+                CancellationToken.None, TimeSpan.FromMinutes(2))).GetAwaiter().GetResult();
+            Assert.True(made.ExitCode == 0 && File.Exists(clip), "Test klibi üretilemedi:\n" + made.Stderr);
+
+            var main = new MainViewModel(services);
+            var window = Show(main);
+            try
+            {
+                // Dosya gerçek yoldan eklenir: tarama, ffprobe analizi, küçük resim
+                var adding = main.Queue.AddPathsAsync([clip], services.Presets.Find("youtube-1080-h264"));
+                PumpUntil(() => adding.IsCompleted, 90, "Dosya analizi");
+                var row = Assert.Single(adding.GetAwaiter().GetResult());
+                Assert.True(row.Job.Media is not null, "Dosya analiz edilemedi: " + row.Job.Error);
+                main.Queue.SelectedJob = row;
+
+                main.Queue.OpenPreviewCommand.Execute(null);
+                var page = Assert.IsType<PreviewViewModel>(main.CurrentPage);
+                Assert.True(page.IsBusy);                     // ilk önizleme kendiliğinden başlar
+                Assert.Equal("Örnek kodlanıyor…", page.Status);
+                Assert.Equal(3, page.Position, 1);            // 6 sn'lik klibin ortası
+                WpfHost.Pump();
+                var view = Find<PreviewView>(window)!;
+                var scroller = (ScrollViewer)view.FindName("Scroller");
+                Assert.Equal(Visibility.Collapsed, scroller.Visibility);      // kare gelene kadar yalnızca "kodlanıyor" yazısı
+
+                PumpUntil(() => !page.IsBusy, 180, "İlk önizleme");
+                Assert.True(page.HasFrames, "Önizleme oluşmadı: " + page.Status);
+                Assert.Equal("", page.Status);
+                var before = Assert.IsAssignableFrom<BitmapSource>(page.Before);
+                var after = Assert.IsAssignableFrom<BitmapSource>(page.After);
+                Assert.Equal((640, 360), (after.PixelWidth, after.PixelHeight));
+                Assert.Equal((640, 360), (before.PixelWidth, before.PixelHeight));
+                Assert.StartsWith("640×360 · bu sahnede görüntü ≈ ", page.Info);
+                Assert.EndsWith(" kbps · x264 · işlemci · CRF 20", page.Info);
+
+                // Ekranda: iki resim üst üste, aynı boyutta; çıktı yalnızca çizginin sağında görünür
+                var stage = (Grid)view.FindName("Stage");
+                var beforeImage = (Image)view.FindName("BeforeImage");
+                var afterImage = (Image)view.FindName("AfterImage");
+                var divider = (FrameworkElement)view.FindName("Divider");
+                Assert.Equal(Visibility.Visible, scroller.Visibility);
+                Assert.Same(before, beforeImage.Source);
+                Assert.Same(after, afterImage.Source);
+                Assert.True(stage.ActualWidth > 100 && stage.ActualHeight > 50, $"Karşılaştırma alanı boş: {stage.ActualWidth}×{stage.ActualHeight}");
+                Assert.InRange(stage.ActualWidth / stage.ActualHeight, 640.0 / 360 - 0.02, 640.0 / 360 + 0.02);     // sığdırırken oran korunur
+                // İki resim de alanı doldurur (yuvarlama payı: bir piksel), yani çizginin iki yanı aynı ölçektedir
+                foreach (var image in new[] { beforeImage, afterImage })
+                {
+                    Assert.InRange(image.ActualWidth, stage.ActualWidth - 1.5, stage.ActualWidth + 0.01);
+                    Assert.InRange(image.ActualHeight, stage.ActualHeight - 1.5, stage.ActualHeight + 0.01);
+                }
+                Assert.Null(beforeImage.Clip);
+
+                Rect Shown() => Assert.IsType<RectangleGeometry>(afterImage.Clip).Rect;
+                Assert.Equal(0.5, view.Split);
+                Assert.Equal(Math.Round(stage.ActualWidth / 2), Shown().X);
+                Assert.Equal(stage.ActualWidth, Shown().Right, 3);
+                Assert.Equal(stage.ActualHeight, Shown().Height, 3);
+                view.Split = 0.25;
+                Assert.Equal(Math.Round(stage.ActualWidth * 0.25), Shown().X);
+                Assert.Equal(Shown().X - divider.Width / 2, divider.Margin.Left);
+                view.Split = 7;                                   // sınırın dışına sürüklenirse kenarda kalır
+                Assert.Equal(1, view.Split);
+                Assert.Equal(0, Shown().Width);
+                view.Split = -3;
+                Assert.Equal(0, Shown().X);
+                Assert.Equal(stage.ActualWidth, Shown().Width, 3);
+                view.Split = 0.5;
+
+                // Gerçek boyut: bir resim pikseli bir ekran pikseli (ekran ölçeği ne olursa olsun), çizgi yerinde kalır
+                var toggle = (CheckBox)view.FindName("ActualSize");
+                var dpi = VisualTreeHelper.GetDpi(view);
+                toggle.IsChecked = true;
+                WpfHost.Pump();
+                Assert.InRange(afterImage.ActualWidth * dpi.DpiScaleX, 639, 641);
+                Assert.InRange(afterImage.ActualHeight * dpi.DpiScaleY, 359, 361);
+                Assert.InRange(beforeImage.ActualWidth * dpi.DpiScaleX, 639, 641);
+                Assert.Equal(ScrollBarVisibility.Auto, scroller.HorizontalScrollBarVisibility);
+                Assert.Equal(ScrollBarVisibility.Auto, scroller.VerticalScrollBarVisibility);
+                Assert.Equal(Math.Round(stage.ActualWidth / 2), Shown().X);
+                toggle.IsChecked = false;
+                WpfHost.Pump();
+                Assert.True(double.IsNaN(afterImage.Width) && afterImage.Stretch == Stretch.Uniform);
+                Assert.Equal(ScrollBarVisibility.Disabled, scroller.HorizontalScrollBarVisibility);
+                Assert.InRange(stage.ActualWidth / stage.ActualHeight, 640.0 / 360 - 0.02, 640.0 / 360 + 0.02);
+
+                // Kaydırıcı başka bir ana çekilince, el durduktan sonra o an için yeni kareler gelir
+                var slider = Find<Slider>(view)!;
+                Assert.Equal(page.Position, slider.Value);
+                Assert.InRange(slider.Maximum, 5.9, 6.2);
+                slider.Value = 1.5;
+                Assert.Equal(1.5, page.Position);
+                Assert.StartsWith("0:01 / 0:0", page.PositionText);
+                Assert.False(page.IsBusy);                        // hemen değil: sürüklerken her adımda kodlama başlamaz
+                PumpUntil(() => !ReferenceEquals(page.Before, before) && !page.IsBusy, 180, "İkinci önizleme");
+                Assert.True(page.HasFrames, "İkinci önizleme oluşmadı: " + page.Status);
+                var second = Assert.IsAssignableFrom<BitmapSource>(page.Before);
+                Assert.Same(second, beforeImage.Source);
+
+                // İki yarı aynı anı gösterir: kaynak karesi kodlanmış kareye, 1,5 sn önceki kaynak karesinden çok daha yakındır
+                var same = Difference(before, after);
+                var other = Difference(before, second);
+                Assert.True(same < other / 2, $"Kaynak ile çıktı aynı kare değil gibi: fark {same:0.00}, başka anla fark {other:0.00}.");
+                Assert.True(Difference(second, (BitmapSource)page.After!) < other / 2, "İkinci önizlemede kaynak ile çıktı aynı kare değil.");
+
+                // Süren kodlama sayfadan çıkınca bırakılır; sonradan biten iş ekrana bir şey yazmaz
+                var running = page.RenderAsync();
+                Assert.True(page.IsBusy);
+                page.BackCommand.Execute(null);
+                Assert.False(page.IsBusy);
+                Assert.Same(main.Queue, main.CurrentPage);
+                PumpUntil(() => running.IsCompleted, 60, "Önizlemenin bırakılması");
+                Assert.Same(second, page.Before);
+                Assert.False(page.IsBusy);
+                Assert.NotNull(Find<QueueView>(window));
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Önizleme");
     }
 }

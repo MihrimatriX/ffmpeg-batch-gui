@@ -125,6 +125,14 @@ public sealed class JobViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Bu dosyanın şimdiki ayarları ve seçilecek kodlayıcıyla oluşacak iş; analiz bitmediyse null. Önizleme gibi
+    /// araçlar, kuyruğun kullanacağı ayarların aynısını buradan alır.
+    /// </summary>
+    public BuildRequest? Request(string outputPath) => Job.Media is { } m
+        ? new BuildRequest { Media = m, Settings = Current.Settings, Encoder = Current.Encoder, OutputPath = outputPath }
+        : null;
+
     public string PresetName => Job.IsCustomized ? Job.Preset.Name + " · özel" : Job.Preset.Name;
 
     public string DurationText => Job.Media is { } m
