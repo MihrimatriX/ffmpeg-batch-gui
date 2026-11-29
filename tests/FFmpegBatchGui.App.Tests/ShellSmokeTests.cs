@@ -169,6 +169,19 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     }
 
     [Fact]
+    public void Tests_do_not_start_the_real_application()
+    {
+        // Açılış çalışsaydı ekranda testin açmadığı bir ana pencere durur, dil de Windows'a göre seçilmiş olurdu.
+        // Her test kendi penceresini kapattığından, testler arasında açık pencere kalmamalıdır.
+        host.Run(() =>
+        {
+            WpfHost.Pump();
+            Assert.Empty(Application.Current.Windows.Cast<Window>().Select(w => w.GetType().Name + ": " + w.Title));
+        });
+        Assert.True(Loc.IsTurkish);
+    }
+
+    [Fact]
     public void Every_page_opens_with_data_and_reports_no_binding_errors()
     {
         var visited = new List<string>();
