@@ -16,7 +16,7 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0" Background="#FF18181B">
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0" Background="{DynamicResource ContentBrush}">
             <DockPanel Margin="12,22,12,12">
                 <DockPanel DockPanel.Dock="Top" Margin="8,0,0,12">
                     <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" MinHeight="34" Padding="12,0" Content="İçe aktar" Command="{Binding ImportCommand}" />
@@ -43,8 +43,8 @@
                                             <ContentPresenter />
                                         </Border>
                                         <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#FF222227" /></Trigger>
-                                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="Background" Value="{StaticResource SelectedRowBrush}" /></Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}" /></Trigger>
+                                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedRowBrush}" /></Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Setter.Value>
@@ -54,7 +54,7 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type core:Preset}">
                             <StackPanel>
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Text="{Binding Description}" Style="{StaticResource CaptionText}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </DataTemplate>

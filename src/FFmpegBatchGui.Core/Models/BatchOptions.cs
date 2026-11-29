@@ -51,6 +51,9 @@ public sealed class WatchFolderRule
     public string OutputFolder { get; set; } = "";
 }
 
+/// <summary>Arayüzün renkleri: koyu, açık ya da Windows'un uygulama rengi ayarı neyse o.</summary>
+public enum ThemeChoice { Dark, Light, System }
+
 public sealed class AppSettings
 {
     public string FFmpegPath { get; set; } = "";
@@ -59,6 +62,7 @@ public sealed class AppSettings
     public BatchOptions Batch { get; set; } = new();
     public List<WatchFolderRule> WatchFolders { get; set; } = [];
     public bool ExpertMode { get; set; }
+    public ThemeChoice Theme { get; set; } = ThemeChoice.Dark;
 
     /// <summary>Bildirim alanında (sistem tepsisi) simge gösterilir; ilerleme ve bildirimler oradan izlenir.</summary>
     public bool TrayIcon { get; set; } = true;

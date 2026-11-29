@@ -10,7 +10,7 @@
         </Grid.RowDefinitions>
 
         <!-- Başlık -->
-        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="28,22">
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="28,22">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <CheckBox x:Name="ActualSize" Style="{StaticResource ToggleSwitch}" Content="Gerçek boyut (1:1)" Margin="0,0,18,0" VerticalAlignment="Center"
@@ -25,7 +25,7 @@
                 </StackPanel>
                 <StackPanel>
                     <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Padding="6,0" Margin="-6,0,0,2" Command="{Binding BackCommand}"
-                            Foreground="{StaticResource AccentBrush}">
+                            Foreground="{DynamicResource AccentBrush}">
                         <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72B;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" /><TextBlock Text="Geri dön" FontSize="14" /></StackPanel>
                     </Button>
                     <TextBlock Text="{Binding Title}" Style="{StaticResource TitleText}" FontSize="26" TextTrimming="CharacterEllipsis" />
@@ -35,7 +35,7 @@
         </Border>
 
         <!-- Karşılaştırma: solda kaynak, sağda çıktı; çizgi fareyle sürüklenir -->
-        <Border Grid.Row="1" Margin="28,20,28,0" CornerRadius="16" Background="{StaticResource SunkenBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" ClipToBounds="True">
+        <Border Grid.Row="1" Margin="28,20,28,0" CornerRadius="16" Background="{DynamicResource SunkenBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" ClipToBounds="True">
             <Grid>
                 <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" Focusable="False"
                               Visibility="{Binding HasFrames, Converter={StaticResource BoolToVis}}">
@@ -73,7 +73,8 @@
                 <Border HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520" Padding="22,16" CornerRadius="12" Background="#E61A1A1D"
                         Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
-                        <TextBlock Text="{Binding Status}" Style="{StaticResource BodyText}" FontSize="14" TextAlignment="Center" />
+                        <!-- Kutu her temada koyudur (karenin üstünde durur); yazısı da hep açık renk -->
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource BodyText}" FontSize="14" TextAlignment="Center" Foreground="#FFE4E4E8" />
                         <ProgressBar Style="{StaticResource SlimProgress}" Height="4" Margin="0,12,0,0" IsIndeterminate="{Binding IsBusy}"
                                      Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
                     </StackPanel>

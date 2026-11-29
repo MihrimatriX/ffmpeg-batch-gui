@@ -1069,4 +1069,114 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
         });
         AssertNoErrors("Tepsi simgesi");
     }
+
+    [Fact]
+    public void Light_theme_recolours_the_open_window_without_reopening_it()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("tema");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            foreach (var row in rows.Where(r => r.Job.IsFinished)) services.History.Add(row.Job);
+            var window = Show(main);
+            try
+            {
+                static Color ColorOf(Brush? brush) => Assert.IsType<SolidColorBrush>(brush).Color;
+                // Uygulamanın kendi paleti: Fluent teması kendi sözlüğünü ayrıca ekler, o sayılmaz
+                string[] Palettes() => [.. Application.Current.Resources.MergedDictionaries
+                    .Select(d => d.Source?.OriginalString ?? "").Where(s => s.Contains("Themes/Colors."))];
+                void Go(string key)
+                {
+                    main.SelectedNav = main.NavItems.First(n => n.Key == key);
+                    WpfHost.Pump();
+                }
+
+                var root = Assert.IsType<Grid>(window.FindName("Root"));
+                var settings = main.AppSettings;
+                var (darkText, lightText) = (Color.FromRgb(0xF2, 0xF2, 0xF4), Color.FromRgb(0x1A, 0x1A, 0x1E));
+
+                // Açılış: koyu
+                Assert.True(AppTheme.IsDark);
+                Assert.Equal(ThemeChoice.Dark, settings.SelectedTheme?.Value);
+                Assert.EndsWith("Colors.Dark.xaml", Assert.Single(Palettes()));
+                Assert.Equal(darkText, ColorOf(window.Foreground));
+                var darkShell = ColorOf(root.Background);
+
+                // Ayarlar sayfasındaki seçiciden "Açık"
+                Go("settings");
+                Assert.Equal(["Koyu", "Açık", "Windows ile aynı"], settings.ThemeOptions.Select(o => o.Label));
+                var picker = FindAll<ListBox>(window).Single(l => ReferenceEquals(l.ItemsSource, settings.ThemeOptions));
+                Assert.Equal(0, picker.SelectedIndex);
+                picker.SelectedIndex = 1;
+                WpfHost.Pump();
+
+                // Aynı pencere, yeniden açılmadan, açık renklere geçti; seçim kaydedildi
+                Assert.False(AppTheme.IsDark);
+                Assert.Equal(ThemeMode.Light, Application.Current.ThemeMode);
+                Assert.EndsWith("Colors.Light.xaml", Assert.Single(Palettes()));
+                Assert.Equal(lightText, ColorOf(window.Foreground));
+                Assert.NotEqual(darkShell, ColorOf(root.Background));
+                Assert.Equal(Color.FromRgb(0xF3, 0xF3, 0xF6), ColorOf(root.Background) with { A = 0xFF });   // Mica varsa yarı saydamdır
+                Assert.Equal(ThemeChoice.Light, services.Settings.Theme);
+                Assert.Equal(ThemeChoice.Light, services.Store.Load("settings.json", () => new AppSettings()).Theme);
+                // Sayfadaki bir başlık da (şablonun içinden okunan renk) değişti
+                var title = FindAll<TextBlock>(Find<AppSettingsView>(window)!).First(text => text.Text == "Ayarlar");
+                Assert.Equal(lightText, ColorOf(title.Foreground));
+
+                // Açık temada her sayfa: kuyruk (her durumdan satır), dosya ayarları, önizleme, öteki sayfalar, bildirim bandı
+                Go("queue");
+                foreach (var row in rows)
+                {
+                    main.Queue.SelectedJob = row;
+                    WpfHost.Pump();
+                }
+                main.Queue.SelectedJob = rows[0];
+                main.Queue.OpenSettingsCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.NotNull(Find<SettingsView>(window));
+                main.GoBack();
+                WpfHost.Pump();
+
+                main.Queue.OpenPreviewCommand.Execute(null);
+                var page = Assert.IsType<PreviewViewModel>(main.CurrentPage);
+                WpfHost.Pump();
+                PumpUntil(() => !page.IsBusy, 60, "Açık temada önizleme");
+                // Açıklama kutusu her temada koyudur; yazısı da paletten değil, hep açık renktir
+                var status = FindAll<TextBlock>(Find<PreviewView>(window)!).First(text => text.Text == page.Status && text.IsVisible);
+                Assert.Equal(Color.FromRgb(0xE4, 0xE4, 0xE8), ColorOf(status.Foreground));
+                main.GoBack();
+                WpfHost.Pump();
+
+                foreach (var key in new[] { "export", "presets", "history", "settings" }) Go(key);
+                main.ShowBanner("Deneme bildirimi", BannerKind.Warning, "Geri al", () => { });
+                WpfHost.Pump();
+
+                // "Windows ile aynı": Windows'un ayarı neyse o
+                picker.SelectedIndex = 2;
+                WpfHost.Pump();
+                Assert.Equal(ThemeChoice.System, services.Settings.Theme);
+                Assert.Equal(AppTheme.SystemPrefersDark(), AppTheme.IsDark);
+                Assert.Equal(AppTheme.IsDark ? ThemeMode.Dark : ThemeMode.Light, Application.Current.ThemeMode);
+                Assert.EndsWith(AppTheme.IsDark ? "Colors.Dark.xaml" : "Colors.Light.xaml", Assert.Single(Palettes()));
+
+                // Yeniden koyu: her şey ilk haline döner
+                picker.SelectedIndex = 0;
+                WpfHost.Pump();
+                Assert.True(AppTheme.IsDark);
+                Assert.Equal(ThemeMode.Dark, Application.Current.ThemeMode);
+                Assert.EndsWith("Colors.Dark.xaml", Assert.Single(Palettes()));
+                Assert.Equal(darkText, ColorOf(window.Foreground));
+                Assert.Equal(darkShell, ColorOf(root.Background));
+                Assert.Equal(darkText, ColorOf(title.Foreground));
+            }
+            finally
+            {
+                // Uygulama nesnesi bütün testlerin ortağıdır: öteki testler koyu temada sürsün
+                AppTheme.Apply(ThemeChoice.Dark);
+                window.Close();
+            }
+        });
+        AssertNoErrors("Açık tema");
+    }
 }

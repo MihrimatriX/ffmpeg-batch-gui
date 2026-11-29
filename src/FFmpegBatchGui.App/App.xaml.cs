@@ -20,6 +20,8 @@ public partial class App : Application
         DispatcherUnhandledException += OnUnhandled;
 
         _services = new AppServices();
+        // Pencere açılmadan önce: kayıtlı görünüm açıksa ilk kare de açık çizilsin.
+        AppTheme.Apply(_services.Settings.Theme);
         _main = new MainViewModel(_services);
         var window = new MainWindow { DataContext = _main };
         MainWindow = window;
@@ -61,6 +63,7 @@ public partial class App : Application
     {
         try
         {
+            AppTheme.StopWatching();
             _tray?.Dispose();
             _services?.Engine.CancelAll();
             _main?.Queue.SaveQueue();

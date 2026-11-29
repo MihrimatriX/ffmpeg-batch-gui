@@ -26,7 +26,7 @@
         <DataTemplate x:Key="SliderTemplate" DataType="{x:Type vm:SettingItemViewModel}">
             <StackPanel MaxWidth="400" HorizontalAlignment="Left" MinWidth="320">
                 <DockPanel>
-                    <Border DockPanel.Dock="Right" Width="48" Height="34" CornerRadius="8" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderStrongBrush}" BorderThickness="1" Margin="14,0,0,0">
+                    <Border DockPanel.Dock="Right" Width="48" Height="34" CornerRadius="8" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1" Margin="14,0,0,0">
                         <TextBlock Text="{Binding SliderText}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <Slider Minimum="{Binding Min}" Maximum="{Binding Max}" Value="{Binding SliderValue}" IsSnapToTickEnabled="True" TickFrequency="1"
@@ -66,12 +66,12 @@
         </Grid.RowDefinitions>
 
         <!-- Başlık -->
-        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="28,22">
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="28,22">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBox Style="{StaticResource SearchBox}" Width="300" Height="42" Margin="0,0,12,0"
                              Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Tag="{Binding SearchPlaceholder}" AutomationProperties.Name="Ayar ara" />
-                    <Border Background="{StaticResource SunkenBrush}" CornerRadius="12" Padding="4" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                    <Border Background="{DynamicResource SunkenBrush}" CornerRadius="12" Padding="4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton Style="{StaticResource SegmentRadio}" Content="Basit" GroupName="mode" IsChecked="{Binding ExpertMode, Converter={StaticResource Not}}" />
                             <RadioButton Style="{StaticResource SegmentRadio}" Content="Uzman" GroupName="mode" IsChecked="{Binding ExpertMode}" />
@@ -80,7 +80,7 @@
                 </StackPanel>
                 <StackPanel>
                     <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Padding="6,0" Margin="-6,0,0,2" Command="{Binding BackCommand}"
-                            Foreground="{StaticResource AccentBrush}">
+                            Foreground="{DynamicResource AccentBrush}">
                         <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72B;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" /><TextBlock Text="Geri dön" FontSize="14" /></StackPanel>
                     </Button>
                     <TextBlock Text="{Binding Title}" Style="{StaticResource TitleText}" FontSize="26" TextTrimming="CharacterEllipsis" />
@@ -108,11 +108,11 @@
                                         <Border x:Name="Bd" Background="Transparent" CornerRadius="10" Padding="12,0" Height="40">
                                             <DockPanel>
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource CaptionText}" FontSize="12" VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding Title}" Foreground="#FFE4E4E8" FontSize="14.5" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Title}" Foreground="{DynamicResource SoftTextBrush}" FontSize="14.5" VerticalAlignment="Center" />
                                             </DockPanel>
                                         </Border>
                                         <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#FF26262B" /></Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}" /></Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Button.Template>
@@ -120,8 +120,8 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Border Style="{StaticResource Sunken}" Background="{StaticResource CardBrush}" Margin="8,16,8,0">
-                    <TextBlock Text="{Binding ModeHint}" Style="{StaticResource CaptionText}" FontSize="13" Foreground="{StaticResource Text2Brush}" />
+                <Border Style="{StaticResource Sunken}" Background="{DynamicResource CardBrush}" Margin="8,16,8,0">
+                    <TextBlock Text="{Binding ModeHint}" Style="{StaticResource CaptionText}" FontSize="13" Foreground="{DynamicResource Text2Brush}" />
                 </Border>
             </StackPanel>
 
@@ -136,10 +136,10 @@
                     <ItemsControl x:Name="SectionList" ItemsSource="{Binding Sections}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:SettingSectionViewModel}">
-                                <Border Background="#FF1A1A1D" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="16" Margin="0,0,0,20"
+                                <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="16" Margin="0,0,0,20"
                                         Visibility="{Binding IsVisible, Converter={StaticResource BoolToVis}}">
                                     <StackPanel>
-                                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="22,18">
+                                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="22,18">
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Title}" Style="{StaticResource SectionTitleText}" />
                                                 <TextBlock Text="{Binding Subtitle}" Style="{StaticResource CaptionText}" FontSize="14" Margin="0,2,0,0" />
@@ -148,7 +148,7 @@
                                         <ItemsControl ItemsSource="{Binding Visible}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate DataType="{x:Type vm:SettingItemViewModel}">
-                                                    <Border BorderBrush="#FF222227" BorderThickness="0,0,0,1" Padding="22,16">
+                                                    <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,0,1" Padding="22,16">
                                                         <Grid>
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="*" />
@@ -158,17 +158,17 @@
                                                             <StackPanel Margin="0,0,20,0" VerticalAlignment="Center">
                                                                 <StackPanel Orientation="Horizontal">
                                                                     <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
-                                                                    <Border CornerRadius="6" Background="{StaticResource ExpertSoftBrush}" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                    <Border CornerRadius="6" Background="{DynamicResource ExpertSoftBrush}" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center"
                                                                             Visibility="{Binding IsExpert, Converter={StaticResource BoolToVis}}">
-                                                                        <TextBlock Text="UZMAN" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource ExpertTextBrush}" />
+                                                                        <TextBlock Text="UZMAN" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ExpertTextBrush}" />
                                                                     </Border>
                                                                 </StackPanel>
                                                                 <TextBlock Text="{Binding Help}" Style="{StaticResource CaptionText}" FontSize="13.5" Margin="0,2,0,0" />
                                                             </StackPanel>
                                                             <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplateSelector="{StaticResource Selector}" VerticalAlignment="Center" Focusable="False" />
-                                                            <Border Grid.Column="2" Margin="20,0,0,0" Padding="10,5" CornerRadius="8" Background="#FF121214" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                                            <Border Grid.Column="2" Margin="20,0,0,0" Padding="10,5" CornerRadius="8" Background="{DynamicResource FlagBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                                                                     VerticalAlignment="Center" Width="190" Visibility="{Binding ShowFlag, Converter={StaticResource BoolToVis}}">
-                                                                <TextBlock Text="{Binding Flag}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="#FFC9C9CF" TextTrimming="CharacterEllipsis" ToolTip="{Binding Flag}" />
+                                                                <TextBlock Text="{Binding Flag}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource CodeTextBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Flag}" />
                                                             </Border>
                                                         </Grid>
                                                     </Border>
@@ -197,11 +197,11 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition /><RowDefinition /><RowDefinition />
                                 </Grid.RowDefinitions>
-                                <TextBlock Text="Şimdi" Foreground="{StaticResource Text3Brush}" Margin="0,0,16,8" />
+                                <TextBlock Text="Şimdi" Foreground="{DynamicResource Text3Brush}" Margin="0,0,16,8" />
                                 <TextBlock Grid.Column="1" Text="{Binding SourceText}" TextWrapping="Wrap" />
-                                <TextBlock Grid.Row="1" Text="Sonra" Foreground="{StaticResource Text3Brush}" Margin="0,0,16,8" />
+                                <TextBlock Grid.Row="1" Text="Sonra" Foreground="{DynamicResource Text3Brush}" Margin="0,0,16,8" />
                                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ResultText}" TextWrapping="Wrap" />
-                                <TextBlock Grid.Row="2" Text="Tahmini boyut" Foreground="{StaticResource Text3Brush}" Margin="0,0,16,0" />
+                                <TextBlock Grid.Row="2" Text="Tahmini boyut" Foreground="{DynamicResource Text3Brush}" Margin="0,0,16,0" />
                                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding EstimateText}" FontWeight="SemiBold" />
                             </Grid>
                             <TextBlock Text="{Binding TracksText}" Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0"
@@ -210,8 +210,8 @@
                             <ItemsControl ItemsSource="{Binding Warnings}" Margin="0,12,0,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="10" Background="{StaticResource WarningSoftBrush}" Padding="12,8" Margin="0,0,0,6">
-                                            <TextBlock Text="{Binding}" Foreground="{StaticResource WarningTextBrush}" FontSize="13" TextWrapping="Wrap" />
+                                        <Border CornerRadius="10" Background="{DynamicResource WarningSoftBrush}" Padding="12,8" Margin="0,0,0,6">
+                                            <TextBlock Text="{Binding}" Foreground="{DynamicResource WarningTextBrush}" FontSize="13" TextWrapping="Wrap" />
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

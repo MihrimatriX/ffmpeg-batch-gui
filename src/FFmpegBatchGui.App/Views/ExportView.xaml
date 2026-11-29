@@ -243,11 +243,11 @@
                         <ItemsControl ItemsSource="{Binding Preview}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:PathPreview}">
-                                    <Border Style="{StaticResource Sunken}" Background="{StaticResource SunkenBrush}" Margin="0,0,0,8" Padding="12">
+                                    <Border Style="{StaticResource Sunken}" Background="{DynamicResource SunkenBrush}" Margin="0,0,0,8" Padding="12">
                                         <StackPanel>
-                                            <TextBlock Text="{Binding Source}" FontFamily="{StaticResource MonoFont}" FontSize="12.5" Foreground="{StaticResource Text3Brush}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Source}" FontFamily="{StaticResource MonoFont}" FontSize="12.5" Foreground="{DynamicResource Text3Brush}" TextWrapping="Wrap" />
                                             <DockPanel Margin="0,4,0,0">
-                                                <TextBlock Text="→" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" FontFamily="{StaticResource MonoFont}" />
+                                                <TextBlock Text="→" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" FontFamily="{StaticResource MonoFont}" />
                                                 <TextBlock Text="{Binding Output}" FontFamily="{StaticResource MonoFont}" FontSize="12.5" TextWrapping="Wrap" />
                                             </DockPanel>
                                         </StackPanel>
@@ -260,15 +260,15 @@
                 <Border Style="{StaticResource Card}" Padding="20" Margin="0,16,0,0">
                     <StackPanel TextElement.FontSize="14">
                         <TextBlock Text="Özet" Style="{StaticResource SectionTitleText}" FontSize="16" Margin="0,0,0,10" />
-                        <DockPanel Margin="0,0,0,8"><TextBlock DockPanel.Dock="Right" Text="{Binding SummaryFiles}" /><TextBlock Text="Dosya" Foreground="{StaticResource Text3Brush}" /></DockPanel>
-                        <DockPanel Margin="0,0,0,8"><TextBlock DockPanel.Dock="Right" Text="{Binding SummarySpace}" /><TextBlock Text="Gereken alan (tahmini)" Foreground="{StaticResource Text3Brush}" /></DockPanel>
+                        <DockPanel Margin="0,0,0,8"><TextBlock DockPanel.Dock="Right" Text="{Binding SummaryFiles}" /><TextBlock Text="Dosya" Foreground="{DynamicResource Text3Brush}" /></DockPanel>
+                        <DockPanel Margin="0,0,0,8"><TextBlock DockPanel.Dock="Right" Text="{Binding SummarySpace}" /><TextBlock Text="Gereken alan (tahmini)" Foreground="{DynamicResource Text3Brush}" /></DockPanel>
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Right" Text="{Binding SummaryDrive}" />
-                            <TextBlock Text="Hedef" Foreground="{StaticResource Text3Brush}" />
+                            <TextBlock Text="Hedef" Foreground="{DynamicResource Text3Brush}" />
                         </DockPanel>
-                        <Border CornerRadius="10" Background="{StaticResource WarningSoftBrush}" Padding="12,8" Margin="0,12,0,0"
+                        <Border CornerRadius="10" Background="{DynamicResource WarningSoftBrush}" Padding="12,8" Margin="0,12,0,0"
                                 Visibility="{Binding SpaceOk, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-                            <TextBlock Text="Hedef sürücüde yer yetmeyebilir." Foreground="{StaticResource WarningTextBrush}" FontSize="13" />
+                            <TextBlock Text="Hedef sürücüde yer yetmeyebilir." Foreground="{DynamicResource WarningTextBrush}" FontSize="13" />
                         </Border>
                     </StackPanel>
                 </Border>

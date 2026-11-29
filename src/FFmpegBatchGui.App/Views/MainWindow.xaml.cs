@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media;
+using System.Windows.Controls;
 using System.Windows.Shell;
 using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.App.ViewModels;
@@ -24,8 +24,9 @@ public partial class MainWindow : Window
         base.OnSourceInitialized(e);
         if (WindowHelper.ApplyBackdrop(this))
         {
-            // Mica görünsün diye kabuk (başlık + menü) yarı saydam; içerik kartı opak kalır
-            Root.Background = new SolidColorBrush(Color.FromArgb(0xB8, 0x14, 0x14, 0x16));
+            // Mica görünsün diye kabuk (başlık + menü) yarı saydam; içerik kartı opak kalır.
+            // Renk paletten okunur: tema değişince kabuk da değişir.
+            Root.SetResourceReference(Panel.BackgroundProperty, "ShellGlassBrush");
             WindowChrome.SetWindowChrome(this, new WindowChrome
             {
                 CaptionHeight = 48,

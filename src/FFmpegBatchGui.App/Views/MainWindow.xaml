@@ -6,7 +6,7 @@
         Title="FFmpeg Batch GUI" Width="1440" Height="900" MinWidth="1020" MinHeight="640"
         Icon="pack://application:,,,/FFmpegBatchGui;component/Assets/app.ico"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource ShellBrush}" Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource ShellBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="{StaticResource UiFont}" FontSize="15"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
 
@@ -29,7 +29,7 @@
         <views:PageViewConverter x:Key="PageView" />
     </Window.Resources>
 
-    <Grid x:Name="Root" Background="{StaticResource ShellBrush}">
+    <Grid x:Name="Root" Background="{DynamicResource ShellBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />
@@ -51,8 +51,8 @@
                         Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="&#xE72B;" Style="{StaticResource Icon}" FontSize="14" />
                 </Button>
-                <Border Width="20" Height="16" CornerRadius="5" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2" VerticalAlignment="Center">
-                    <Path Data="M0,0 L5,3 L0,6 Z" Fill="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0,0,0" />
+                <Border Width="20" Height="16" CornerRadius="5" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" VerticalAlignment="Center">
+                    <Path Data="M0,0 L5,3 L0,6 Z" Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0,0,0" />
                 </Border>
                 <TextBlock Text="FFmpeg Batch GUI" FontSize="14" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
@@ -63,11 +63,11 @@
                      Text="{Binding GlobalSearch, UpdateSourceTrigger=PropertyChanged}" />
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
-                <Border CornerRadius="15" Background="{StaticResource AccentSoftBrush}" Padding="12,0" Height="30" Margin="0,0,6,0"
+                <Border CornerRadius="15" Background="{DynamicResource AccentSoftBrush}" Padding="12,0" Height="30" Margin="0,0,6,0"
                         Visibility="{Binding HasRunningPill, Converter={StaticResource BoolToVis}}">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="&#xE895;" Style="{StaticResource Icon}" FontSize="12" Foreground="{StaticResource AccentSoftTextBrush}" Margin="0,0,8,0" />
-                        <TextBlock Text="{Binding RunningPill}" FontSize="13" Foreground="{StaticResource AccentSoftTextBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="&#xE895;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource AccentSoftTextBrush}" Margin="0,0,8,0" />
+                        <TextBlock Text="{Binding RunningPill}" FontSize="13" Foreground="{DynamicResource AccentSoftTextBrush}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Border>
                 <TextBlock Text="{Binding Queue.HardwareSummary}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="6,0,10,0" />
@@ -104,8 +104,8 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="Glyph" Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="17" Margin="0,0,12,0" />
                                 <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" />
-                                <Border x:Name="Badge" Grid.Column="2" CornerRadius="9" Background="#FF33333A" Padding="8,1" Visibility="Collapsed">
-                                    <TextBlock Text="{Binding DataContext.QueueCount, RelativeSource={RelativeSource AncestorType=Window}}" FontSize="12" Foreground="{StaticResource TextBrush}" />
+                                <Border x:Name="Badge" Grid.Column="2" CornerRadius="9" Background="{DynamicResource BorderStrongBrush}" Padding="8,1" Visibility="Collapsed">
+                                    <TextBlock Text="{Binding DataContext.QueueCount, RelativeSource={RelativeSource AncestorType=Window}}" FontSize="12" Foreground="{DynamicResource TextBrush}" />
                                 </Border>
                             </Grid>
                             <DataTemplate.Triggers>
@@ -121,7 +121,7 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
 
-                <Border DockPanel.Dock="Bottom" VerticalAlignment="Bottom" Style="{StaticResource Sunken}" Background="{StaticResource CardBrush}" BorderBrush="#FF2A2A30" BorderThickness="1">
+                <Border DockPanel.Dock="Bottom" VerticalAlignment="Bottom" Style="{StaticResource Sunken}" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource InputBorderBrush}" BorderThickness="1">
                     <StackPanel>
                         <TextBlock Text="Kodlayıcılar" Style="{StaticResource LabelText}" FontSize="13" />
                         <TextBlock Text="{Binding Queue.HardwareSummary}" Style="{StaticResource CaptionText}" Margin="0,4,0,0" />
@@ -130,7 +130,7 @@
                 </Border>
             </DockPanel>
 
-            <Border Grid.Column="1" Background="{StaticResource ContentBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,1,0,0" CornerRadius="14,0,0,0" ClipToBounds="True">
+            <Border Grid.Column="1" Background="{DynamicResource ContentBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,1,0,0" CornerRadius="14,0,0,0" ClipToBounds="True">
                 <Grid>
                     <ContentControl Content="{Binding CurrentPage, Converter={StaticResource PageView}}" Focusable="False" />
 
@@ -139,16 +139,16 @@
                             BorderThickness="1" Visibility="{Binding BannerText, Converter={StaticResource NullToVis}}">
                         <Border.Style>
                             <Style TargetType="Border">
-                                <Setter Property="Background" Value="#FF22272D" />
-                                <Setter Property="BorderBrush" Value="#FF33414D" />
+                                <Setter Property="Background" Value="{DynamicResource BannerInfoBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource BannerInfoBorderBrush}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding BannerKind}" Value="Success">
-                                        <Setter Property="Background" Value="#FF1F2A21" />
-                                        <Setter Property="BorderBrush" Value="#FF2F4A33" />
+                                        <Setter Property="Background" Value="{DynamicResource BannerSuccessBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource BannerSuccessBorderBrush}" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding BannerKind}" Value="Warning">
-                                        <Setter Property="Background" Value="#FF2E231C" />
-                                        <Setter Property="BorderBrush" Value="#FF4A3A2A" />
+                                        <Setter Property="Background" Value="{DynamicResource BannerWarningBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource BannerWarningBorderBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -157,7 +157,7 @@
                             <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.45" Color="Black" />
                         </Border.Effect>
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock x:Name="BannerIcon" Text="&#xE946;" Style="{StaticResource Icon}" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
+                            <TextBlock x:Name="BannerIcon" Text="&#xE946;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
                             <TextBlock Text="{Binding BannerText}" TextWrapping="Wrap" MaxWidth="600" VerticalAlignment="Center" FontSize="14" />
                             <Button Style="{StaticResource SecondaryButton}" MinHeight="32" Margin="14,0,0,0" Content="{Binding BannerActionLabel}"
                                     Command="{Binding BannerActionCommand}" Visibility="{Binding BannerActionLabel, Converter={StaticResource NullToVis}}" />

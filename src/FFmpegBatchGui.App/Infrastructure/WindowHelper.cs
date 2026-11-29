@@ -34,14 +34,25 @@ public static class WindowHelper
     [DllImport("dwmapi.dll")]
     private static extern int DwmExtendFrameIntoClientArea(nint hwnd, ref MARGINS margins);
 
+    /// <summary>
+    /// Pencere çerçevesi (ve onunla birlikte Mica arka planı) koyu mu açık mı çizilsin.
+    /// Tema değişince açık pencerelere yeniden uygulanır.
+    /// </summary>
+    public static void SetDarkFrame(Window window, bool dark)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == 0) return;
+        var value = dark ? 1 : 0;
+        DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref value, sizeof(int));
+    }
+
     /// <summary>Mica uygulanabildiyse true döner; o zaman kabuk arka planı yarı saydam yapılır.</summary>
     public static bool ApplyBackdrop(Window window)
     {
         var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == 0) return false;
 
-        var dark = 1;
-        DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+        SetDarkFrame(window, AppTheme.IsDark);
         var round = 2; // DWMWCP_ROUND
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
 

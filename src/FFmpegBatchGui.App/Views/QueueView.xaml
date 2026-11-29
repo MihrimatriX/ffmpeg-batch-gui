@@ -22,24 +22,24 @@
             <Setter Property="Height" Value="30" />
             <Setter Property="Padding" Value="12,0" />
             <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="Background" Value="#FF26262B" />
-            <Setter Property="TextElement.Foreground" Value="{StaticResource Text2Brush}" />
+            <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource Text2Brush}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding StatusKind}" Value="run">
-                    <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
-                    <Setter Property="TextElement.Foreground" Value="{StaticResource AccentSoftTextBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentSoftTextBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusKind}" Value="done">
-                    <Setter Property="Background" Value="{StaticResource SuccessSoftBrush}" />
-                    <Setter Property="TextElement.Foreground" Value="{StaticResource SuccessTextBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource SuccessSoftBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource SuccessTextBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusKind}" Value="err">
-                    <Setter Property="Background" Value="{StaticResource WarningSoftBrush}" />
-                    <Setter Property="TextElement.Foreground" Value="{StaticResource WarningTextBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource WarningTextBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusKind}" Value="pause">
-                    <Setter Property="Background" Value="#FF2A2618" />
-                    <Setter Property="TextElement.Foreground" Value="#FFFFD28A" />
+                    <Setter Property="Background" Value="{DynamicResource PauseSoftBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource PauseTextBrush}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -60,9 +60,9 @@
 
         <Style x:Key="JobProgress" TargetType="ProgressBar" BasedOn="{StaticResource SlimProgress}">
             <Style.Triggers>
-                <DataTrigger Binding="{Binding StatusKind}" Value="done"><Setter Property="Foreground" Value="{StaticResource SuccessBrush}" /></DataTrigger>
-                <DataTrigger Binding="{Binding StatusKind}" Value="err"><Setter Property="Foreground" Value="{StaticResource WarningBrush}" /></DataTrigger>
-                <DataTrigger Binding="{Binding StatusKind}" Value="pause"><Setter Property="Foreground" Value="#FFFFD28A" /></DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="done"><Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" /></DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="err"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}" /></DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="pause"><Setter Property="Foreground" Value="{DynamicResource PauseTextBrush}" /></DataTrigger>
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
@@ -129,7 +129,7 @@
                         <DataTemplate DataType="{x:Type vm:FilterOption}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-                                <Border CornerRadius="8" Background="#FF2A2A30" Padding="7,0" Margin="8,0,0,0">
+                                <Border CornerRadius="8" Background="{DynamicResource PillBrush}" Padding="7,0" Margin="8,0,0,0">
                                     <TextBlock Text="{Binding Count}" FontSize="12" />
                                 </Border>
                             </StackPanel>
@@ -139,21 +139,21 @@
             </DockPanel>
 
             <!-- FFmpeg yok uyarısı -->
-            <Border Grid.Row="2" Margin="0,16,0,0" Padding="16,12" CornerRadius="12" Background="{StaticResource WarningSoftBrush}"
+            <Border Grid.Row="2" Margin="0,16,0,0" Padding="16,12" CornerRadius="12" Background="{DynamicResource WarningSoftBrush}"
                     Visibility="{Binding FFmpegMissing, Converter={StaticResource BoolToVis}}">
-                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource WarningTextBrush}">
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}">
                     FFmpeg bulunamadı. Ayarlar ekranından tek tıkla indirebilir ya da bilgisayarınızdaki FFmpeg klasörünü seçebilirsiniz.
                 </TextBlock>
             </Border>
 
             <!-- Liste -->
-            <Border Grid.Row="3" Margin="0,16,0,0" CornerRadius="16" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="#FF1A1A1D" ClipToBounds="True">
+            <Border Grid.Row="3" Margin="0,16,0,0" CornerRadius="16" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource PanelBrush}" ClipToBounds="True">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Grid Margin="20,12" TextElement.Foreground="{StaticResource Text3Brush}" TextElement.FontSize="13">
+                    <Grid Margin="20,12" TextElement.Foreground="{DynamicResource Text3Brush}" TextElement.FontSize="13">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="2.3*" />
                             <ColumnDefinition Width="2*" />
@@ -165,7 +165,7 @@
                         <TextBlock Grid.Column="2" Text="İlerleme" Margin="20,0,0,0" />
                         <TextBlock Grid.Column="3" Text="Durum" Margin="20,0,0,0" />
                     </Grid>
-                    <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" VerticalAlignment="Bottom" />
+                    <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" VerticalAlignment="Bottom" />
 
                     <ListBox x:Name="JobList" Grid.Row="1" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedJob}"
                              SelectionMode="Extended" SelectionChanged="OnSelectionChanged"
@@ -245,7 +245,7 @@
 
                                         <StackPanel Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Center">
                                             <TextBlock FontSize="14" TextTrimming="CharacterEllipsis">
-                                                <Run Text="{Binding FromText, Mode=OneWay}" Foreground="{StaticResource Text3Brush}" /><Run Text="  →  " Foreground="{StaticResource Text3Brush}" /><Run Text="{Binding ToText, Mode=OneWay}" />
+                                                <Run Text="{Binding FromText, Mode=OneWay}" Foreground="{DynamicResource Text3Brush}" /><Run Text="  →  " Foreground="{DynamicResource Text3Brush}" /><Run Text="{Binding ToText, Mode=OneWay}" />
                                             </TextBlock>
                                             <TextBlock Text="{Binding PresetName}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
@@ -267,16 +267,16 @@
                                     </Grid>
 
                                     <!-- Satır içi hata ve önerilen düzeltme -->
-                                    <Border Margin="0,12,0,0" Padding="14,10" CornerRadius="12" Background="#FF251D18"
+                                    <Border Margin="0,12,0,0" Padding="14,10" CornerRadius="12" Background="{DynamicResource ErrorSoftBrush}"
                                             Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
                                         <DockPanel>
-                                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" MinHeight="34" Background="#FF3A2A20" BorderThickness="0"
-                                                    Foreground="#FFFFE3D6" Margin="12,0,0,0"
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" MinHeight="34" Background="{DynamicResource ErrorButtonBrush}" BorderThickness="0"
+                                                    Foreground="{DynamicResource ErrorButtonTextBrush}" Margin="12,0,0,0"
                                                     Visibility="{Binding HasFixButton, Converter={StaticResource BoolToVis}}"
                                                     Command="{Binding DataContext.ApplyFixCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}">
                                                 <TextBlock Text="{Binding FixLabel}" FontWeight="SemiBold" />
                                             </Button>
-                                            <TextBlock Text="{Binding ErrorText}" Foreground="#FFFFD6C4" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="14" />
+                                            <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource ErrorTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="14" />
                                         </DockPanel>
                                     </Border>
                                 </StackPanel>
@@ -284,13 +284,13 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
                     <!-- Satır sürüklenirken bırakılacağı yeri gösteren çizgi; konumu arka koddan verilir -->
-                    <Border x:Name="DropLine" Grid.Row="1" Height="2" Margin="12,0" CornerRadius="1" VerticalAlignment="Top" Background="{StaticResource AccentBrush}"
+                    <Border x:Name="DropLine" Grid.Row="1" Height="2" Margin="12,0" CornerRadius="1" VerticalAlignment="Top" Background="{DynamicResource AccentBrush}"
                             IsHitTestVisible="False" Visibility="Collapsed" />
 
                     <!-- Boş durum -->
                     <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="40"
                                 Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="&#xE898;" Style="{StaticResource Icon}" FontSize="40" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" />
+                        <TextBlock Text="&#xE898;" Style="{StaticResource Icon}" FontSize="40" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" />
                         <TextBlock Text="Dosya veya klasörleri buraya bırakın" Style="{StaticResource SectionTitleText}" HorizontalAlignment="Center" Margin="0,16,0,6" />
                         <TextBlock Text="Alt klasörler taranır, her dosya ffprobe ile otomatik analiz edilir." Style="{StaticResource BodyText}" HorizontalAlignment="Center" TextAlignment="Center" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
@@ -302,12 +302,12 @@
             </Border>
 
             <!-- Alt şerit: boştayken ipucu, kuyruk çalışırken aynı anda kaç dosya dönüştürüleceği -->
-            <Border Grid.Row="4" Margin="0,14,0,24" Padding="18,10" MinHeight="54" CornerRadius="14" BorderBrush="#FF3A3A42" BorderThickness="1.5"
+            <Border Grid.Row="4" Margin="0,14,0,24" Padding="18,10" MinHeight="54" CornerRadius="14" BorderBrush="{DynamicResource StrongTrackBrush}" BorderThickness="1.5"
                     Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                 <Grid>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                                 Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-                        <TextBlock Text="&#xE898;" Style="{StaticResource Icon}" Foreground="{StaticResource AccentBrush}" FontSize="18" Margin="0,0,12,0" />
+                        <TextBlock Text="&#xE898;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentBrush}" FontSize="18" Margin="0,0,12,0" />
                         <TextBlock Text="Daha fazla dosya ya da klasör sürükleyip bırakabilirsiniz. Sırayı değiştirmek için satırı sürükleyin; sağ tıklayınca diğer işlemler açılır." Style="{StaticResource BodyText}" FontSize="14" />
                     </StackPanel>
 
@@ -334,7 +334,7 @@
         </Grid>
 
         <!-- ================= Sağ: seçili dosyanın hızlı ayarları ================= -->
-        <Border Grid.Column="1" Background="#FF1A1A1D" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0">
+        <Border Grid.Column="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
             <Grid>
                 <TextBlock Text="Ayarlarını görmek için listeden bir dosya seçin." Style="{StaticResource BodyText}" Margin="28" TextAlignment="Center" VerticalAlignment="Center"
                            Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
@@ -348,7 +348,7 @@
                         </TextBlock>
 
                         <!-- Kaynağın ayrıntıları: dosya, video, her ses ve altyazı parçası ayrı satırda -->
-                        <Expander Header="Medya ayrıntıları" Margin="0,12,0,0" Foreground="{StaticResource Text2Brush}" IsExpanded="{Binding ShowDetails}"
+                        <Expander Header="Medya ayrıntıları" Margin="0,12,0,0" Foreground="{DynamicResource Text2Brush}" IsExpanded="{Binding ShowDetails}"
                                   AutomationProperties.Name="Medya ayrıntıları" ToolTip="Dosyadaki video, ses ve altyazı parçaları"
                                   Visibility="{Binding SelectedJob.HasDetails, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
                             <Border Style="{StaticResource Sunken}" Margin="0,8,0,0">
@@ -362,7 +362,7 @@
                                                         <ColumnDefinition Width="*" />
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock Text="{Binding Label}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -448,16 +448,16 @@
                             <TextBlock DockPanel.Dock="Right" Text="{Binding SelectedJob.SourceSizeText}" FontSize="13" />
                             <TextBlock Text="Şimdi" Style="{StaticResource CaptionText}" />
                         </DockPanel>
-                        <Border Height="10" CornerRadius="5" Background="#FF3A3A42" Margin="0,6,0,10" />
+                        <Border Height="10" CornerRadius="5" Background="{DynamicResource StrongTrackBrush}" Margin="0,6,0,10" />
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Right" Text="{Binding SelectedJob.EstimatedText}" FontSize="13" FontWeight="SemiBold" />
                             <TextBlock Text="Dönüşümden sonra" Style="{StaticResource CaptionText}" />
                         </DockPanel>
-                        <ProgressBar Style="{StaticResource SlimProgress}" Height="10" Value="{Binding SelectedJob.SizeRatio, Mode=OneWay}" Margin="0,6,0,0" Background="#FF2A2A30" />
+                        <ProgressBar Style="{StaticResource SlimProgress}" Height="10" Value="{Binding SelectedJob.SizeRatio, Mode=OneWay}" Margin="0,6,0,0" Background="{DynamicResource PillBrush}" />
 
                         <Border Style="{StaticResource Sunken}" Margin="0,18,0,0">
                             <DockPanel>
-                                <TextBlock Text="&#xE7F4;" Style="{StaticResource Icon}" Foreground="{StaticResource AccentBrush}" FontSize="18" Margin="0,0,12,0" />
+                                <TextBlock Text="&#xE7F4;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentBrush}" FontSize="18" Margin="0,0,12,0" />
                                 <StackPanel>
                                     <TextBlock Text="Kodlayıcı" FontSize="14" />
                                     <TextBlock Text="{Binding SelectedJob.EncoderText}" Style="{StaticResource CaptionText}" />
@@ -498,7 +498,7 @@
                         <TextBox Style="{StaticResource CodeBox}" Margin="0,8,0,0" MaxHeight="260" Text="{Binding SelectedJob.CommandText, Mode=OneWay}"
                                  Visibility="{Binding ShowCommand, Converter={StaticResource BoolToVis}}" />
 
-                        <Expander Header="Günlük" Margin="0,14,0,0" Foreground="{StaticResource Text2Brush}">
+                        <Expander Header="Günlük" Margin="0,14,0,0" Foreground="{DynamicResource Text2Brush}">
                             <TextBox Style="{StaticResource CodeBox}" Margin="0,8,0,0" Height="220" Text="{Binding SelectedJob.LogText, Mode=OneWay}" />
                         </Expander>
                     </StackPanel>

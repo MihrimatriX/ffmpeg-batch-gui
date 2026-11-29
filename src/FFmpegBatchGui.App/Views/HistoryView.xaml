@@ -7,15 +7,15 @@
         <Style x:Key="HistoryGlyph" TargetType="TextBlock" BasedOn="{StaticResource Icon}">
             <Setter Property="FontSize" Value="15" />
             <Setter Property="Text" Value="&#xE8D8;" />
-            <Setter Property="Foreground" Value="{StaticResource Text3Brush}" />
+            <Setter Property="Foreground" Value="{DynamicResource Text3Brush}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding StatusKind}" Value="done">
                     <Setter Property="Text" Value="&#xE73E;" />
-                    <Setter Property="Foreground" Value="{StaticResource SuccessTextBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusKind}" Value="err">
                     <Setter Property="Text" Value="&#xE7BA;" />
-                    <Setter Property="Foreground" Value="{StaticResource WarningTextBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -38,7 +38,7 @@
                 </StackPanel>
             </DockPanel>
 
-            <Border CornerRadius="16" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="#FF1A1A1D" ClipToBounds="True">
+            <Border CornerRadius="16" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource PanelBrush}" ClipToBounds="True">
                 <Grid>
                     <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource JobRow}" Background="Transparent" BorderThickness="0"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
@@ -75,7 +75,7 @@
                     <!-- Boş durum -->
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="40"
                                 Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="&#xE81C;" Style="{StaticResource Icon}" FontSize="36" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" />
+                        <TextBlock Text="&#xE81C;" Style="{StaticResource Icon}" FontSize="36" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" />
                         <TextBlock Text="Henüz kayıt yok" Style="{StaticResource SectionTitleText}" HorizontalAlignment="Center" Margin="0,16,0,6" />
                         <TextBlock Text="Biten, iptal edilen ve sorunlu dönüştürmeler komutu ve günlüğüyle burada saklanır; uygulamayı kapatsanız da kalır."
                                    Style="{StaticResource BodyText}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="340" />

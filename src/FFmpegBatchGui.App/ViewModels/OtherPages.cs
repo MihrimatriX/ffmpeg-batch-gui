@@ -350,6 +350,28 @@ public sealed partial class AppSettingsViewModel : ObservableObject
 
     [ObservableProperty] private string _version = "";
 
+    // ---- görünüm
+    public IReadOnlyList<OptionItem> ThemeOptions { get; } =
+    [
+        new("Koyu", ThemeChoice.Dark),
+        new("Açık", ThemeChoice.Light),
+        new("Windows ile aynı", ThemeChoice.System)
+    ];
+
+    /// <summary>Seçilir seçilmez uygulanır ve kaydedilir; pencere yeniden açılmaz.</summary>
+    public OptionItem? SelectedTheme
+    {
+        get => ThemeOptions.FirstOrDefault(o => Equals(o.Value, _services.Settings.Theme));
+        set
+        {
+            if (value?.Value is not ThemeChoice choice || choice == _services.Settings.Theme) return;
+            _services.Settings.Theme = choice;
+            _services.SaveSettings();
+            AppTheme.Apply(choice);
+            OnPropertyChanged();
+        }
+    }
+
     // ---- sistem tepsisi
     public bool ShowTrayIcon
     {
