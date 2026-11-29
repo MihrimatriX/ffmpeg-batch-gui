@@ -209,6 +209,33 @@ public sealed class PreviewTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// Önizlemeyi üretir ve iki karenin aynı anı gösterdiğini ölçer: kodlanmış kare, kaynağın aynı sıradaki karesine
+    /// komşu kareden belirgin biçimde daha çok benzemelidir. İki resim beklenen boyuttadır.
+    /// </summary>
+    private async Task AssertSameMoment(string name, BuildRequest request, double position, (int W, int H) size, List<string> scores)
+    {
+        var log = new List<string>();
+        var frames = await PreviewBuilder.RenderAsync(request, position, _dir, Run, CancellationToken.None, log.Add);
+
+        Assert.True(frames is not null, $"{name}: {string.Join(" | ", log)}");
+        Assert.Equal(size, PngSize(frames.BeforePath));
+        Assert.Equal(size, PngSize(frames.AfterPath));
+        Assert.True(frames.SampleBytes > 0 && frames.Kbps > 0, name);
+        var similarity = await Similarity(frames.AfterPath, frames.BeforePath);
+
+        // Kaynağın komşu karesi: aynı istekle, yalnızca kare numarası bir kaydırılarak çıkarılır.
+        var reference = PreviewBuilder.ReferenceRequest(PreviewBuilder.SampleRequest(request, frames.Window, "kullanılmıyor.mp4"));
+        var neighbour = Path.Combine(_dir, "komşu.png");
+        var (code, error) = await Run(PreviewBuilder.BeforeFrameArgs(reference, frames.Window, frames.Frame == 0 ? 1 : frames.Frame - 1, neighbour), CancellationToken.None);
+        Assert.True(code == 0 && File.Exists(neighbour), error);
+        var wrong = await Similarity(frames.AfterPath, neighbour);
+        File.Delete(neighbour);
+
+        scores.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name}: kare {frames.Frame}, benzerlik {similarity:0.0}, komşu kareyle {wrong:0.0}"));
+        Assert.True(similarity > 80 && similarity > wrong + 15, string.Join("\n", scores));
+    }
+
+    /// <summary>
     /// Her karesi bambaşka bir kumla kaplı klipte kodlanmış kare, kaynağın aynı andaki karesine çok benzer; bir
     /// sonraki (ya da önceki) kareye ise belirgin biçimde daha az. Böylece "aynı an" iddiası komşu kareyle
     /// karşılaştırılarak sınanır. Kadraj değişse de (kırpma, döndürme, hız) iki resim aynı boyuttadır.
@@ -240,30 +267,51 @@ public sealed class PreviewTests : IAsyncLifetime
         foreach (var (name, source, position, size, configure) in cases)
         {
             var media = await probe.ProbeAsync(source, CancellationToken.None);
-            var log = new List<string>();
-            var frames = await PreviewBuilder.RenderAsync(Request(media, configure, catalog), position, _dir, Run, CancellationToken.None, log.Add);
-
-            Assert.True(frames is not null, $"{name}: {string.Join(" | ", log)}");
-            Assert.Equal(size, PngSize(frames.BeforePath));
-            Assert.Equal(size, PngSize(frames.AfterPath));
-            Assert.True(frames.SampleBytes > 0 && frames.Kbps > 0, name);
-            var similarity = await Similarity(frames.AfterPath, frames.BeforePath);
-
-            // Kaynağın komşu karesi: aynı istekle, yalnızca kare numarası bir kaydırılarak çıkarılır.
-            var request = Request(media, configure, catalog);
-            var reference = PreviewBuilder.ReferenceRequest(PreviewBuilder.SampleRequest(request, frames.Window, "kullanılmıyor.mp4"));
-            var neighbour = Path.Combine(_dir, "komşu.png");
-            var (code, error) = await Run(PreviewBuilder.BeforeFrameArgs(reference, frames.Window, frames.Frame == 0 ? 1 : frames.Frame - 1, neighbour), CancellationToken.None);
-            Assert.True(code == 0 && File.Exists(neighbour), error);
-            var wrong = await Similarity(frames.AfterPath, neighbour);
-            File.Delete(neighbour);
-
-            scores.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name}: kare {frames.Frame}, benzerlik {similarity:0.0}, komşu kareyle {wrong:0.0}"));
-            Assert.True(similarity > 80 && similarity > wrong + 15, string.Join("\n", scores));
+            await AssertSameMoment(name, Request(media, configure, catalog), position, size, scores);
         }
         if (Environment.GetEnvironmentVariable("FFBATCH_TEST_VERBOSE") == "1") Console.WriteLine(string.Join("\n", scores));
         // Örnek dosyaları silinir; geriye yalnızca resimler kalır.
         Assert.All(Directory.GetFiles(_dir).Where(f => Path.GetFileName(f).StartsWith("ornek_", StringComparison.Ordinal)), f => Assert.Fail(f));
+    }
+
+    /// <summary>
+    /// Asıl işin önizlemeye taşıdığı iki şey: otomatik kırpmanın bulduğu dikdörtgen (siyah bantlar iki karede de
+    /// yoktur) ve aynı biçimli dosyaların liste dosyasıyla birleştirilmesi (istenen an ikinci dosyaya düşse de bulunur).
+    /// </summary>
+    [FactIfFFmpeg]
+    public async Task Auto_crop_and_merged_files_are_previewed_like_the_real_job()
+    {
+        string[] encode = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "6", "-pix_fmt", "yuv420p"];
+        var banded = Path.Combine(_dir, "siyah bantlı.mp4");
+        var first = Path.Combine(_dir, "kayıt 1.mkv");
+        var second = Path.Combine(_dir, "kayıt 2.mkv");
+        await Gen(["-f", "lavfi", "-i", "testsrc2=s=640x270:r=30:d=3,noise=alls=25:allf=t,pad=640:360:0:45", .. encode, banded]);
+        await Gen(["-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=3,noise=alls=25:allf=t", .. encode, first]);
+        await Gen(["-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=3,noise=alls=25:allf=t:all_seed=7", .. encode, second]);
+
+        var probe = new MediaProbe(_locator);
+        var catalog = await EncoderCatalog.DetectAsync(_locator.FFmpeg!, CancellationToken.None);
+        var scores = new List<string>();
+
+        // Otomatik kırpma: dikdörtgeni asıl işte olduğu gibi cropdetect bulur, önizleme onu kullanır
+        var letterboxed = await probe.ProbeAsync(banded, CancellationToken.None);
+        var crop = await Analyzers.DetectCropAsync(_locator.FFmpeg!, letterboxed, CancellationToken.None);
+        Assert.NotNull(crop);
+        Assert.InRange(crop.Height, 262, 272);
+        var cropped = Request(letterboxed, s => { s.Video.Quality = 12; s.Picture.AutoCrop = true; }, catalog) with { Crop = crop };
+        await AssertSameMoment("otomatik kırpma", cropped, 1.5, (crop.Width, crop.Height), scores);
+
+        // Birleştirilmiş iki kayıt: 3 + 3 sn; 4,5. saniye ikinci dosyanın ortasıdır
+        var merged = MergePlan.Combine([await probe.ProbeAsync(first, CancellationToken.None), await probe.ProbeAsync(second, CancellationToken.None)]);
+        Assert.Equal(MergeMode.Demuxer, merged.Merge);
+        var list = Path.Combine(_dir, "liste.txt");
+        await File.WriteAllTextAsync(list, MergePlan.ListFile(merged.Parts.Select(p => p.Path)), new System.Text.UTF8Encoding(false));
+        var joined = Request(merged, s => s.Video.Quality = 12, catalog) with { ConcatList = list };
+        Assert.Null(PreviewBuilder.Unavailable(joined));
+        await AssertSameMoment("birleştirilmiş, ikinci dosyadan", joined, 4.5, (640, 360), scores);
+        await AssertSameMoment("birleştirilmiş, ek yerinden", joined, 3.0, (640, 360), scores);
+
+        if (Environment.GetEnvironmentVariable("FFBATCH_TEST_VERBOSE") == "1") Console.WriteLine(string.Join("\n", scores));
     }
 
     [FactIfFFmpeg]
