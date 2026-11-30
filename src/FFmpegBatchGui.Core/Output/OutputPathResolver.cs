@@ -13,6 +13,11 @@ public sealed record OutputRequest
     public required Preset Preset { get; init; }
     public required EncodeSettings Settings { get; init; }
     public MediaInfo? Media { get; init; }
+    /// <summary>
+    /// Birleştirilen işin öteki parçaları. Çıktı adı ilk dosyadan türetilir (<c>{ad}_birlesik</c>) ve
+    /// hiçbir parçanın üzerine yazılmaz.
+    /// </summary>
+    public IReadOnlyList<string> OtherParts { get; init; } = [];
     public int Counter { get; init; } = 1;
     public DateTime Now { get; init; } = DateTime.Now;
 }
@@ -33,9 +38,10 @@ public static partial class OutputPathResolver
 
         var candidate = Path.Combine(dir, name + ext);
 
-        // Kaynağın üzerine yazmak asla seçenek değildir
-        if (PathEquals(candidate, r.SourcePath))
-            candidate = Path.Combine(dir, name + "_1" + ext);
+        // Kaynağın (birleştirmede hiçbir parçanın) üzerine yazmak asla seçenek değildir
+        bool IsSource(string p) => PathEquals(p, r.SourcePath) || r.OtherParts.Any(part => PathEquals(p, part));
+        for (var i = 1; IsSource(candidate) && i < 10_000; i++)
+            candidate = Path.Combine(dir, $"{name}_{i}{ext}");
 
         bool Taken(string p) => exists(p) || (reserved?.Contains(p) ?? false);
 
@@ -52,7 +58,7 @@ public static partial class OutputPathResolver
                 for (var i = 2; i < 10_000; i++)
                 {
                     var numbered = Path.Combine(dir, $"{name}_{i}{ext}");
-                    if (!Taken(numbered) && !PathEquals(numbered, r.SourcePath)) { reserved?.Add(numbered); return numbered; }
+                    if (!Taken(numbered) && !IsSource(numbered)) { reserved?.Add(numbered); return numbered; }
                 }
                 return null;
         }
@@ -93,11 +99,16 @@ public static partial class OutputPathResolver
     [GeneratedRegex(@"\{(?<key>[^{}:]+)(?::(?<fmt>[^{}]+))?\}")]
     private static partial Regex TokenRegex();
 
+    /// <summary>Birleştirilmiş çıktının adına eklenen ek.</summary>
+    public static string MergedSuffix => Loc.IsTurkish ? "_birlesik" : "_merged";
+
     public static string RenderName(string template, OutputRequest r, BatchOptions o)
     {
         var baseName = Path.GetFileNameWithoutExtension(r.SourcePath);
+        // Birleştirilmiş çıktı ilk dosyanın adını taşırsa onun dönüştürülmüş hali sanılır.
+        if (r.OtherParts.Count > 0) baseName += MergedSuffix;
         var v = r.Media?.PrimaryVideo;
-        var outHeight = v is null ? 0 : Math.Min(v.Height, r.Settings.Picture.MaxHeight ?? v.Height);
+        var outHeight = v is null ? 0 : Transcoding.PictureGeometry.Compute(r.Settings, v).Height;
 
         var rendered = TokenRegex().Replace(template, m =>
         {

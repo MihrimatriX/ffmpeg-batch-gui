@@ -26,7 +26,7 @@ public sealed partial class WatchRuleViewModel : ObservableObject
     public WatchFolderRule Rule { get; }
     public IReadOnlyList<Preset> Presets { get; }
     public string Folder => Rule.Folder;
-    public string OutputText => string.IsNullOrWhiteSpace(Rule.OutputFolder) ? "genel dışa aktarma ayarı" : Rule.OutputFolder;
+    public string OutputText => string.IsNullOrWhiteSpace(Rule.OutputFolder) ? Loc.T("genel dışa aktarma ayarı") : Rule.OutputFolder;
 
     [ObservableProperty] private Preset? _preset;
     [ObservableProperty] private bool _enabled;
@@ -54,23 +54,26 @@ public sealed partial class ExportViewModel : ObservableObject
 
     public IReadOnlyList<OptionItem> DestinationOptions { get; } =
     [
-        new("Kaynağın yanına", DestinationMode.BesideSource, "Her dosyanın kendi klasöründe alt klasör"),
-        new("Tek bir klasöre", DestinationMode.SingleFolder, "Hepsi aynı yere; alt klasörler düzleştirilir"),
-        new("Klasör yapısını koru", DestinationMode.MirrorStructure, "Eklenen klasörün iç düzeni hedefte aynen kurulur")
+        new(Loc.T("Kaynağın yanına"), DestinationMode.BesideSource, Loc.T("Her dosyanın kendi klasöründe alt klasör")),
+        new(Loc.T("Tek bir klasöre"), DestinationMode.SingleFolder, Loc.T("Hepsi aynı yere; alt klasörler düzleştirilir")),
+        new(Loc.T("Klasör yapısını koru"), DestinationMode.MirrorStructure, Loc.T("Eklenen klasörün iç düzeni hedefte aynen kurulur"))
     ];
     public IReadOnlyList<OptionItem> ConflictOptions { get; } =
-        [new("Numara ekle (_2)", ConflictPolicy.AddNumber), new("Üzerine yaz", ConflictPolicy.Overwrite), new("Atla", ConflictPolicy.Skip)];
+        [new(Loc.T("Numara ekle (_2)"), ConflictPolicy.AddNumber), new(Loc.T("Üzerine yaz"), ConflictPolicy.Overwrite), new(Loc.T("Atla"), ConflictPolicy.Skip)];
     public IReadOnlyList<OptionItem> OrderOptions { get; } =
-        [new("Eklendiği sıra", QueueOrder.AsAdded), new("Kısa olan önce", QueueOrder.ShortestFirst), new("Küçük olan önce", QueueOrder.SmallestFirst)];
+        [new(Loc.T("Eklendiği sıra"), QueueOrder.AsAdded), new(Loc.T("Kısa olan önce"), QueueOrder.ShortestFirst), new(Loc.T("Küçük olan önce"), QueueOrder.SmallestFirst)];
     public IReadOnlyList<OptionItem> ErrorOptions { get; } =
-        [new("Atla, devam et", ErrorPolicy.SkipAndContinue), new("1 kez yeniden dene", ErrorPolicy.RetryOnce), new("Kuyruğu durdur", ErrorPolicy.StopQueue)];
+        [new(Loc.T("Atla, devam et"), ErrorPolicy.SkipAndContinue), new(Loc.T("1 kez yeniden dene"), ErrorPolicy.RetryOnce), new(Loc.T("Kuyruğu durdur"), ErrorPolicy.StopQueue)];
     public IReadOnlyList<OptionItem> SourceOptions { get; } =
-        [new("Olduğu gibi bırak", SourceAction.Keep), new("Arşiv klasörüne taşı", SourceAction.MoveToArchive), new("Geri Dönüşüm Kutusu’na gönder", SourceAction.RecycleBin)];
+        [new(Loc.T("Olduğu gibi bırak"), SourceAction.Keep), new(Loc.T("Arşiv klasörüne taşı"), SourceAction.MoveToArchive), new(Loc.T("Geri Dönüşüm Kutusu’na gönder"), SourceAction.RecycleBin)];
     public IReadOnlyList<OptionItem> PowerOptions { get; } =
-        [new("Hiçbir şey yapma", PowerAction.None), new("Uyku moduna al", PowerAction.Sleep), new("Kapat (60 sn sonra)", PowerAction.Shutdown)];
+        [new(Loc.T("Hiçbir şey yapma"), PowerAction.None), new(Loc.T("Uyku moduna al"), PowerAction.Sleep), new(Loc.T("Kapat (60 sn sonra)"), PowerAction.Shutdown)];
     public IReadOnlyList<OptionItem> PriorityOptions { get; } =
-        [new("Düşük (bilgisayar rahat kullanılır)", ProcessPriorityMode.Low), new("Normal", ProcessPriorityMode.Normal)];
-    public IReadOnlyList<string> Tokens { get; } = ["{ad}", "{önayar}", "{codec}", "{çözünürlük}", "{tarih}", "{sayaç:000}"];
+        [new(Loc.T("Düşük (bilgisayar rahat kullanılır)"), ProcessPriorityMode.Low), new("Normal", ProcessPriorityMode.Normal)];
+    /// <summary>Ad şablonuna eklenebilecek etiketler. Her iki dildeki adlar da tanınır; gösterilenler arayüz dilindekilerdir.</summary>
+    public IReadOnlyList<string> Tokens { get; } = Loc.IsTurkish
+        ? ["{ad}", "{önayar}", "{codec}", "{çözünürlük}", "{tarih}", "{sayaç:000}"]
+        : ["{name}", "{preset}", "{codec}", "{resolution}", "{date}", "{counter:000}"];
 
     private static OptionItem Pick(IReadOnlyList<OptionItem> options, object value) => options.First(o => Equals(o.Value, value));
 
@@ -135,16 +138,17 @@ public sealed partial class ExportViewModel : ObservableObject
                 Preset = j.Job.Preset,
                 Settings = s,
                 Media = j.Job.Media,
+                OtherParts = j.Job.IsMerged ? j.Job.Parts.Skip(1).ToList() : [],
                 Counter = counter++
             }, O, reserved: reserved);
-            Preview.Add(new PathPreview(j.SourcePath, output ?? "(atlanacak: aynı adlı dosya var)"));
+            Preview.Add(new PathPreview(j.SourcePath, output ?? Loc.T("(atlanacak: aynı adlı dosya var)")));
         }
         if (Preview.Count == 0)
-            Preview.Add(new PathPreview(@"C:\Videolar\Drone\Klip.mov", "Kuyruğa dosya ekleyince gerçek çıktı yolları burada görünür."));
+            Preview.Add(new PathPreview(@"C:\Videolar\Drone\Klip.mov", Loc.T("Kuyruğa dosya ekleyince gerçek çıktı yolları burada görünür.")));
 
         var pending = jobs.Where(j => j.Job.CanStart && j.Job.Media is not null).ToList();
         var failed = jobs.Count(j => j.Job.Status == JobStatus.Failed && j.Job.Media is null);
-        SummaryFiles = $"{pending.Count} dosya" + (failed > 0 ? $" · {failed} tanesi okunamadı" : "");
+        SummaryFiles = Loc.T("{0} dosya", pending.Count) + (failed > 0 ? Loc.T(" · {0} tanesi okunamadı", failed) : "");
         var needed = pending.Sum(j => j.EstimatedBytes);
         SummarySpace = "≈ " + Format.Bytes(needed);
 
@@ -155,7 +159,7 @@ public sealed partial class ExportViewModel : ObservableObject
             {
                 var info = new DriveInfo(drive);
                 SpaceOk = info.AvailableFreeSpace > needed * 1.2;
-                SummaryDrive = $"{info.Name.TrimEnd('\\')} sürücüsünde {Format.Bytes(info.AvailableFreeSpace)} boş";
+                SummaryDrive = Loc.T("{0} sürücüsünde {1} boş", info.Name.TrimEnd('\\'), Format.Bytes(info.AvailableFreeSpace));
             }
             else SummaryDrive = "";
         }
@@ -165,14 +169,14 @@ public sealed partial class ExportViewModel : ObservableObject
     [RelayCommand]
     private void BrowseRoot()
     {
-        var dlg = new OpenFolderDialog { Title = "Hedef klasörü seçin" };
+        var dlg = new OpenFolderDialog { Title = Loc.T("Hedef klasörü seçin") };
         if (dlg.ShowDialog() == true) OutputRoot = dlg.FolderName;
     }
 
     [RelayCommand]
     private void BrowseArchive()
     {
-        var dlg = new OpenFolderDialog { Title = "Arşiv klasörünü seçin" };
+        var dlg = new OpenFolderDialog { Title = Loc.T("Arşiv klasörünü seçin") };
         if (dlg.ShowDialog() == true) ArchiveFolder = dlg.FolderName;
     }
 
@@ -183,7 +187,7 @@ public sealed partial class ExportViewModel : ObservableObject
     [RelayCommand]
     private void AddWatchFolder()
     {
-        var dlg = new OpenFolderDialog { Title = "İzlenecek klasörü seçin" };
+        var dlg = new OpenFolderDialog { Title = Loc.T("İzlenecek klasörü seçin") };
         if (dlg.ShowDialog() != true) return;
         var rule = new WatchFolderRule { Folder = dlg.FolderName, PresetId = _services.Settings.DefaultPresetId };
         _services.Settings.WatchFolders.Add(rule);
@@ -206,6 +210,6 @@ public sealed partial class ExportViewModel : ObservableObject
         _services.Watch.Apply(_services.Settings.WatchFolders);
         _services.SaveSettings();
         var active = _services.Settings.WatchFolders.Count(r => r.Enabled);
-        _nav.ShowBanner(active == 0 ? "Klasör izleme kapalı." : $"{active} klasör izleniyor.", BannerKind.Success);
+        _nav.ShowBanner(active == 0 ? Loc.T("Klasör izleme kapalı.") : Loc.T("{0} klasör izleniyor.", active), BannerKind.Success);
     }
 }

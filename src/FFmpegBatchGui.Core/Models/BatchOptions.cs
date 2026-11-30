@@ -13,11 +13,11 @@ public sealed class BatchOptions
 {
     public DestinationMode Destination { get; set; } = DestinationMode.BesideSource;
     public string OutputRoot { get; set; } = "";
-    public string BesideSourceFolderName { get; set; } = "Dönüştürülenler";
+    public string BesideSourceFolderName { get; set; } = Loc.T("Dönüştürülenler");
     public bool PresetSubfolder { get; set; }
 
-    /// <summary>Etiketler: {ad} {önayar} {codec} {çözünürlük} {tarih} {sayaç} {sayaç:000}</summary>
-    public string NameTemplate { get; set; } = "{ad}_{önayar}";
+    /// <summary>Etiketler: {ad} {önayar} {codec} {çözünürlük} {tarih} {sayaç} {sayaç:000}; İngilizce adları da tanınır ({name} {preset}…).</summary>
+    public string NameTemplate { get; set; } = Loc.IsTurkish ? "{ad}_{önayar}" : "{name}_{preset}";
     public bool TransliterateTurkish { get; set; }
     public bool SpacesToUnderscore { get; set; }
     public ConflictPolicy Conflict { get; set; } = ConflictPolicy.AddNumber;
@@ -51,6 +51,12 @@ public sealed class WatchFolderRule
     public string OutputFolder { get; set; } = "";
 }
 
+/// <summary>Arayüz dili. "System": Windows Türkçe ise Türkçe, başka her dilde İngilizce.</summary>
+public enum AppLanguage { System, Turkish, English }
+
+/// <summary>Arayüzün renkleri: koyu, açık ya da Windows'un uygulama rengi ayarı neyse o.</summary>
+public enum ThemeChoice { Dark, Light, System }
+
 public sealed class AppSettings
 {
     public string FFmpegPath { get; set; } = "";
@@ -59,4 +65,14 @@ public sealed class AppSettings
     public BatchOptions Batch { get; set; } = new();
     public List<WatchFolderRule> WatchFolders { get; set; } = [];
     public bool ExpertMode { get; set; }
+    public ThemeChoice Theme { get; set; } = ThemeChoice.Dark;
+    /// <summary>Arayüz dili; değişiklik uygulama yeniden açılınca geçerli olur.</summary>
+    public AppLanguage Language { get; set; } = AppLanguage.System;
+
+    /// <summary>Bildirim alanında (sistem tepsisi) simge gösterilir; ilerleme ve bildirimler oradan izlenir.</summary>
+    public bool TrayIcon { get; set; } = true;
+    /// <summary>Pencere simge durumuna küçültülünce görev çubuğundan da kalkar, yalnızca tepside durur.</summary>
+    public bool MinimizeToTray { get; set; }
+    /// <summary>Dönüştürme sürerken pencere kapatılırsa uygulama kapanmaz; iş tepside sürer.</summary>
+    public bool CloseToTray { get; set; }
 }

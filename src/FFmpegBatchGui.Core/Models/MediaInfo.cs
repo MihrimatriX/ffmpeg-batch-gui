@@ -1,5 +1,8 @@
 namespace FFmpegBatchGui.Core.Models;
 
+/// <summary>Birden çok dosya nasıl uç uca eklenecek? Ayrıntı için <see cref="Transcoding.MergePlan"/>.</summary>
+public enum MergeMode { None, Demuxer, Filter }
+
 /// <summary>ffprobe çıktısından üretilen, dosyanın değişmez analiz sonucu.</summary>
 public sealed record MediaInfo
 {
@@ -9,11 +12,26 @@ public sealed record MediaInfo
     public string FormatName { get; init; } = "";
     public long BitRate { get; init; }
     public int ChapterCount { get; init; }
+    /// <summary>MKV'ye gömülü yazı tipleri gibi ek dosyalar (ASS altyazıların doğru görünmesi için gerekir).</summary>
+    public int AttachmentCount { get; init; }
     public IReadOnlyList<VideoStreamInfo> Video { get; init; } = [];
     public IReadOnlyList<AudioStreamInfo> Audio { get; init; } = [];
     public IReadOnlyList<SubtitleStreamInfo> Subtitles { get; init; } = [];
 
-    public VideoStreamInfo? PrimaryVideo => Video.FirstOrDefault(v => !v.IsAttachedPicture) ?? Video.FirstOrDefault();
+    /// <summary>
+    /// Birleştirilen işte sırayla eklenecek dosyalar; tek dosyada boştur. Birleşik analizde süre ve boyut parçaların
+    /// toplamı, akışlar ilk parçanınkidir; böylece kuyruğun geri kalanı onu tek dosya gibi kullanır.
+    /// </summary>
+    public IReadOnlyList<MediaInfo> Parts { get; init; } = [];
+    public MergeMode Merge { get; init; }
+    /// <summary>Parçalar neden yeniden kodlamadan birleştirilemiyor? Aynı biçimdeyse null.</summary>
+    public string? MergeDifference { get; init; }
+    public bool IsMerged => Parts.Count > 1;
+
+    /// <summary>Gerçek video akışı. MP3/M4A içindeki kapak resmi video sayılmaz.</summary>
+    public VideoStreamInfo? PrimaryVideo => Video.FirstOrDefault(v => !v.IsAttachedPicture);
+    /// <summary>Ses dosyasına gömülü kapak resmi (küçük resim için).</summary>
+    public VideoStreamInfo? CoverArt => Video.FirstOrDefault(v => v.IsAttachedPicture);
     public bool HasVideo => PrimaryVideo is not null;
     public bool HasAudio => Audio.Count > 0;
 
@@ -23,7 +41,7 @@ public sealed record MediaInfo
         get
         {
             if (PrimaryVideo is { } v) return $"{CodecNames.Pretty(v.Codec)} {v.ResolutionLabel}";
-            if (Audio.FirstOrDefault() is { } a) return $"{CodecNames.Pretty(a.Codec)} ses";
+            if (Audio.FirstOrDefault() is { } a) return Loc.T("{0} ses", CodecNames.Pretty(a.Codec));
             return FormatName;
         }
     }
@@ -46,6 +64,13 @@ public sealed record VideoStreamInfo
     public string? FieldOrder { get; init; }
     public bool IsAttachedPicture { get; init; }
     public long FrameCount { get; init; }
+    /// <summary>Telefon videolarındaki döndürme bilgisi (derece). ffmpeg kareleri filtrelerden önce buna göre çevirir.</summary>
+    public int Rotation { get; init; }
+
+    private bool IsSideways => Math.Abs(Rotation) % 180 == 90;
+    /// <summary>Filtrelerin gördüğü (döndürme uygulanmış) genişlik ve yükseklik.</summary>
+    public int DisplayWidth => IsSideways ? Height : Width;
+    public int DisplayHeight => IsSideways ? Width : Height;
 
     public bool IsHdr => ColorTransfer is "smpte2084" or "arib-std-b67";
     public bool IsInterlaced => FieldOrder is "tt" or "bb" or "tb" or "bt";
@@ -71,6 +96,7 @@ public sealed record AudioStreamInfo
     public long BitRate { get; init; }
     public string? Language { get; init; }
     public string? Title { get; init; }
+    public bool IsDefault { get; init; }
 }
 
 public sealed record SubtitleStreamInfo
@@ -82,6 +108,8 @@ public sealed record SubtitleStreamInfo
 
     /// <summary>Metin tabanlı mı (srt/ass/mov_text/webvtt)? PGS/DVD gibi resim altyazılar MP4'e yazılamaz.</summary>
     public bool IsText => Codec is "subrip" or "srt" or "ass" or "ssa" or "mov_text" or "webvtt" or "text";
+    public bool IsDefault { get; init; }
+    public bool IsForced { get; init; }
 }
 
 public static class CodecNames
@@ -94,7 +122,11 @@ public static class CodecNames
         "vp9" => "VP9",
         "vp8" => "VP8",
         "prores" => "ProRes",
-        "dnxhd" => "DNxHD",
+        "dnxhd" => "DNxHD/HR",
+        "gif" => "GIF",
+        "alac" => "ALAC",
+        "vorbis" => "Vorbis",
+        "truehd" => "TrueHD",
         "ffv1" => "FFV1",
         "mpeg2video" => "MPEG-2",
         "mpeg4" => "MPEG-4",

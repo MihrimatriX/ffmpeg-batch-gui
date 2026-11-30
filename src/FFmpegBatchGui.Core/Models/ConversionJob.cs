@@ -4,6 +4,9 @@ namespace FFmpegBatchGui.Core.Models;
 
 public enum JobStatus { Analyzing, Ready, Queued, Running, Paused, Completed, Failed, Canceled, Skipped }
 
+/// <summary>Hata açıklamasının yanında sunulan, tek tıkla uygulanabilen düzeltme.</summary>
+public enum FixAction { None, UseCpuEncoder, UseMkv, DownmixStereo, UseEightBit, DropSubtitles, ClearCustomArguments, OpenSettings }
+
 /// <summary>
 /// Kuyruktaki tek bir dosya. Özellikler arka plan iş parçacığından da güncellenir;
 /// WPF, INotifyPropertyChanged bildirimlerini UI iş parçacığına kendisi taşır.
@@ -18,12 +21,29 @@ public sealed partial class ConversionJob : ObservableObject
         _settings = preset.Settings.Clone();
     }
 
+    /// <summary>Birden çok dosyayı sırayla tek çıktıda birleştiren iş. Çıktının adı ve yeri ilk dosyaya göre belirlenir.</summary>
+    public ConversionJob(IReadOnlyList<string> parts, Preset preset) : this(parts[0], preset)
+    {
+        if (parts.Count > 1) Parts = parts.ToList();
+    }
+
     public Guid Id { get; } = Guid.NewGuid();
     public string SourcePath { get; }
     /// <summary>Dosya bir klasörle eklendiyse o klasör; "klasör yapısını koru" modunda kullanılır.</summary>
     public string? SourceRoot { get; }
-    public string FileName => System.IO.Path.GetFileName(SourcePath);
+    /// <summary>Birleştirilecek dosyalar, eklenme sırasıyla (ilki <see cref="SourcePath"/>). Tek dosyalık işte boştur.</summary>
+    public IReadOnlyList<string> Parts { get; } = [];
+    public bool IsMerged => Parts.Count > 1;
+    public string FileName => IsMerged
+        ? Loc.T("{0} + {1} dosya", System.IO.Path.GetFileName(SourcePath), Parts.Count - 1)
+        : System.IO.Path.GetFileName(SourcePath);
     public DateTime AddedAt { get; } = DateTime.Now;
+
+    /// <summary>
+    /// Listedeki sıra. Kuyruk motoru boşalan yere sıradaki işi seçerken bunu okur; arayüz, kullanıcı satırı
+    /// taşıdığında günceller. Böylece sıra kuyruk çalışırken de değiştirilebilir.
+    /// </summary>
+    public double QueuePosition { get; set; }
 
     [ObservableProperty] private MediaInfo? _media;
     [ObservableProperty] private Preset _preset;
@@ -39,6 +59,8 @@ public sealed partial class ConversionJob : ObservableObject
     [ObservableProperty] private string? _phase;
     [ObservableProperty] private string? _error;
     [ObservableProperty] private string? _suggestedFix;
+    /// <summary>Önerilen düzeltme tek tıkla uygulanabiliyorsa ne yapılacağı.</summary>
+    [ObservableProperty] private FixAction _fixAction;
     [ObservableProperty] private string? _outputPath;
     [ObservableProperty] private long _outputSize;
     [ObservableProperty] private string? _encoderUsed;
@@ -68,17 +90,19 @@ public sealed partial class ConversionJob : ObservableObject
 
     public bool IsFinished => Status is JobStatus.Completed or JobStatus.Failed or JobStatus.Canceled or JobStatus.Skipped;
     public bool CanStart => Status is JobStatus.Ready or JobStatus.Failed or JobStatus.Canceled;
+    public bool IsActive => Status is JobStatus.Queued or JobStatus.Running or JobStatus.Paused;
 
     partial void OnStatusChanged(JobStatus value)
     {
         OnPropertyChanged(nameof(IsFinished));
         OnPropertyChanged(nameof(CanStart));
+        OnPropertyChanged(nameof(IsActive));
     }
 
     public void ResetForRun()
     {
-        Progress = 0; Fps = 0; Speed = 0; Remaining = null; Error = null; SuggestedFix = null;
-        OutputSize = 0; StartedAt = null; FinishedAt = null; Phase = null;
+        Progress = 0; Fps = 0; Speed = 0; Remaining = null; Error = null; SuggestedFix = null; FixAction = FixAction.None;
+        OutputSize = 0; OutputPath = null; StartedAt = null; FinishedAt = null; Phase = null; Command = "";
     }
 
     public void ApplyPreset(Preset preset)

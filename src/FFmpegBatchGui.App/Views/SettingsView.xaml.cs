@@ -28,6 +28,7 @@ public sealed class SettingTemplateSelector : DataTemplateSelector
     public DataTemplate? Number { get; set; }
     public DataTemplate? Slider { get; set; }
     public DataTemplate? Text { get; set; }
+    public DataTemplate? File { get; set; }
 
     public override DataTemplate? SelectTemplate(object item, DependencyObject container) => item switch
     {
@@ -37,6 +38,7 @@ public sealed class SettingTemplateSelector : DataTemplateSelector
         SettingItemViewModel { Kind: SettingKind.Number } => Number,
         SettingItemViewModel { Kind: SettingKind.Slider } => Slider,
         SettingItemViewModel { Kind: SettingKind.Text } => Text,
+        SettingItemViewModel { Kind: SettingKind.File } => File,
         _ => base.SelectTemplate(item, container)
     };
 }

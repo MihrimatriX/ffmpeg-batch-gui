@@ -7,21 +7,23 @@ public static class TargetSizeCalculator
     /// <summary>Kapsayıcı başlıkları ve indeks için ayrılan pay.</summary>
     public const double ContainerOverhead = 0.03;
 
+    /// <summary>Çıktının süresi: kırpma ve hız değişimi uygulanmış.</summary>
     public static TimeSpan EffectiveDuration(EncodeSettings s, MediaInfo media)
     {
         var start = s.TrimStart ?? 0;
         var end = s.TrimEnd is > 0 ? Math.Min(s.TrimEnd.Value, media.Duration.TotalSeconds) : media.Duration.TotalSeconds;
-        return TimeSpan.FromSeconds(Math.Max(0.1, end - start));
+        var speed = s.ChangesSpeed ? s.Speed : 1;
+        return TimeSpan.FromSeconds(Math.Max(0.1, (end - start) / speed));
     }
 
     public static int AudioKbpsTotal(EncodeSettings s, MediaInfo media)
     {
-        if (s.Audio.Codec == AudioCodec.None || media.Audio.Count == 0) return 0;
-        var tracks = s.Audio.Tracks == AudioTrackSelection.All ? media.Audio : media.Audio.Take(1).ToList();
+        var tracks = TrackSelector.Audio(s, media);
+        if (tracks.Count == 0) return 0;
         return s.Audio.Codec switch
         {
             AudioCodec.Copy => (int)(tracks.Sum(a => a.BitRate > 0 ? a.BitRate : 192_000) / 1000),
-            AudioCodec.Flac => tracks.Sum(a => (a.SampleRate > 0 ? a.SampleRate : 48000) * Math.Max(1, a.Channels) * 16 / 2 / 1000),
+            AudioCodec.Flac or AudioCodec.Alac => tracks.Sum(a => (a.SampleRate > 0 ? a.SampleRate : 48000) * Math.Max(1, a.Channels) * 16 / 2 / 1000),
             AudioCodec.Pcm => tracks.Sum(a => (a.SampleRate > 0 ? a.SampleRate : 48000) * Math.Max(1, a.Channels) * 16 / 1000),
             _ => s.Audio.BitrateKbps * tracks.Count
         };
@@ -50,10 +52,9 @@ public static class TargetSizeCalculator
     {
         var v = media.PrimaryVideo;
         if (v is null) return int.MaxValue;
-        var h = Math.Min(v.Height, s.Picture.MaxHeight ?? v.Height);
-        var w = v.Height > 0 ? v.Width * (double)h / v.Height : v.Width;
+        var geo = PictureGeometry.Compute(s, v);
         var fps = Math.Min(v.FrameRate > 0 ? v.FrameRate : 30, s.Picture.MaxFps ?? double.MaxValue);
-        return Math.Max(500, (int)(w * h * fps * 0.4 / 1000));
+        return Math.Max(500, (int)((double)geo.Width * geo.Height * fps * 0.4 / 1000));
     }
 
     /// <summary>
@@ -76,8 +77,8 @@ public static class TargetSizeCalculator
             videoBits = s.Video.BitrateKbps * 1000.0 * dur;
         else
         {
-            var h = Math.Min(v.Height, s.Picture.MaxHeight ?? v.Height);
-            var w = v.Height > 0 ? v.Width * (double)h / v.Height : v.Width;
+            var geo = PictureGeometry.Compute(s, v);
+            double w = geo.Width, h = geo.Height;
             var fps = Math.Min(v.FrameRate > 0 ? v.FrameRate : 30, s.Picture.MaxFps ?? double.MaxValue);
             var pixelsPerSec = w * h * fps;
 
@@ -89,6 +90,13 @@ public static class TargetSizeCalculator
                     ProResProfile.Hq => 3.6, _ => 5.4
                 },
                 VideoCodec.Ffv1 => 6.0,
+                // 1080p 29,97 fps'te LB 45, SQ 145, HQ/HQX 220, 444 440 Mbps
+                VideoCodec.DnxHr => s.Video.DnxHrProfile switch
+                {
+                    DnxHrProfile.Lb => 0.72, DnxHrProfile.Sq => 2.33, DnxHrProfile.FourFourFour => 7.1, _ => 3.54
+                },
+                // 256 renk + LZW: hareketli içerikte piksel başına kabaca 1 bit
+                VideoCodec.Gif => s.Video.GifQuality == GifQuality.Small ? 0.6 : 1.0,
                 _ => 0.08 * Math.Pow(2, (23 - s.Video.Quality) / 6.0) * s.Video.Codec switch
                 {
                     VideoCodec.Hevc => 0.6,
@@ -98,7 +106,7 @@ public static class TargetSizeCalculator
                 }
             };
             // Yüksek çözünürlükte piksel başına daha az bit gerekir
-            if (s.Video.Codec is not (VideoCodec.ProRes or VideoCodec.Ffv1))
+            if (s.Video.Codec is not (VideoCodec.ProRes or VideoCodec.Ffv1 or VideoCodec.DnxHr or VideoCodec.Gif))
                 bpp *= Math.Pow(1920.0 * 1080 / Math.Max(1, w * h), 0.25);
             videoBits = pixelsPerSec * bpp * dur;
         }

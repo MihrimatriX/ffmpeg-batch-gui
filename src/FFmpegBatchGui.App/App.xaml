@@ -7,6 +7,8 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <!-- Renk paleti: açılışta koyu; kayıtlı seçim başkaysa AppTheme açık olanla değiştirir -->
+                <ResourceDictionary Source="Themes/Colors.Dark.xaml" />
                 <ResourceDictionary Source="Themes/Theme.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <inf:BoolToVisibilityConverter x:Key="BoolToVis" />

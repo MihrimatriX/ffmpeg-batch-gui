@@ -20,6 +20,25 @@ public sealed class SettingItemViewModel : ObservableObject
     {
         Def = def;
         _target = target;
+        BrowseCommand = new RelayCommand(Browse);
+        ClearCommand = new RelayCommand(() => Write(""));
+    }
+
+    /// <summary>Dosya türündeki ayarlar için: "Gözat" ve "Kaldır".</summary>
+    public IRelayCommand BrowseCommand { get; }
+    public IRelayCommand ClearCommand { get; }
+
+    private void Browse()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = Def.FileFilter, CheckFileExists = true, Title = Def.Label };
+        var current = TextValue;
+        try
+        {
+            if (current.Length > 0 && System.IO.Path.GetDirectoryName(current) is { Length: > 0 } dir && System.IO.Directory.Exists(dir))
+                dialog.InitialDirectory = dir;
+        }
+        catch (ArgumentException) { /* elle yazılmış bozuk yol */ }
+        if (dialog.ShowDialog() == true) Write(dialog.FileName);
     }
 
     public string Label => Def.Label;
@@ -90,8 +109,10 @@ public sealed class SettingItemViewModel : ObservableObject
     public string TextValue
     {
         get => Def.Get(_target()) as string ?? "";
-        set => Write(value);
+        set => Write(value?.Trim() ?? "");
     }
+
+    public bool HasText => TextValue.Length > 0;
 
     public void Refresh() => OnPropertyChanged(string.Empty);
 }
@@ -154,9 +175,36 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
             }
             Sections.Add(section);
         }
+        TracksText = media is null ? "" : DescribeTracks(media);
         ApplyFilter();
         RefreshSummary();
     }
+
+    private static string DescribeTracks(MediaInfo m)
+    {
+        var lines = new List<string>();
+        if (m.IsMerged)
+        {
+            lines.Add(m.Merge == MergeMode.Demuxer
+                ? Loc.T("Birleştirme: {0} dosya, aynı biçimde. Video ve ses “Kopyala” seçilirse yeniden kodlanmadan eklenir.", m.Parts.Count)
+                : Loc.T("Birleştirme: {0} dosya, biçimleri farklı ({1}). İlk dosyanın boyutuna getirilip yeniden kodlanır.", m.Parts.Count, m.MergeDifference));
+            const int shown = 6;
+            lines.AddRange(m.Parts.Take(shown).Select((p, i) => $"  {i + 1}. {System.IO.Path.GetFileName(p.Path)} ({Format.Duration(p.Duration)})"));
+            if (m.Parts.Count > shown) lines.Add(Loc.T("  … ve {0} dosya daha", m.Parts.Count - shown));
+        }
+        if (m.Audio.Count > 0)
+            lines.Add(Loc.T("Ses: ") + string.Join(", ", m.Audio.Select(a =>
+                $"{TrackSelector.DisplayName(a.Language)} ({CodecNames.Pretty(a.Codec)} {ChannelName(a.Channels)})")));
+        if (m.Subtitles.Count > 0)
+            lines.Add(Loc.T("Altyazı: ") + string.Join(", ", m.Subtitles.Select(x =>
+                TrackSelector.DisplayName(x.Language) + (x.IsForced ? Loc.T(" (zorunlu)") : "") + (x.IsText ? "" : Loc.T(" (resim)")))));
+        return string.Join("\n", lines);
+    }
+
+    private static string ChannelName(int channels) => channels switch
+    {
+        1 => "mono", 2 => "stereo", 6 => "5.1", 8 => "7.1", 0 => "", _ => channels.ToString(CultureInfo.InvariantCulture) + Loc.T(" kanal")
+    };
 
     public string Title { get; }
     public string Subtitle { get; }
@@ -170,14 +218,17 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     [ObservableProperty] private string _resultText = "";
     [ObservableProperty] private string _estimateText = "";
     [ObservableProperty] private string _sourceText = "";
+    /// <summary>Kaynaktaki ses ve altyazı parçaları: "Dile göre" seçiminde neyin yazılacağını gösterir.</summary>
+    public string TracksText { get; private set; } = "";
+    public bool HasTracks => TracksText.Length > 0;
     [ObservableProperty] private bool _noResults;
     [ObservableProperty] private string _newPresetName = "";
     public ObservableCollection<string> Warnings { get; } = [];
 
-    public string SearchPlaceholder => "Ayar ara: keyint, loudnorm, HDR…";
+    public string SearchPlaceholder => Loc.T("Ayar ara: keyint, loudnorm, HDR…");
     public string ModeHint => ExpertMode
-        ? "Uzman modunda her ayar ve karşılık gelen FFmpeg bayrağı görünür."
-        : "Basit modda en çok kullanılan ayarlar var. Uzman’a geçince gelişmiş ayarlar da açılır; arama ikisini birden tarar.";
+        ? Loc.T("Uzman modunda her ayar ve karşılık gelen FFmpeg bayrağı görünür.")
+        : Loc.T("Basit modda en çok kullanılan ayarlar var. Uzman’a geçince gelişmiş ayarlar da açılır; arama ikisini birden tarar.");
 
     partial void OnExpertModeChanged(bool value)
     {
@@ -187,6 +238,8 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
+
+    public string NoResultsText => Loc.T("“{0}” ile eşleşen ayar yok. FFmpeg bayrak adıyla da arayabilirsiniz (ör. -g, -bf).", SearchText.Trim());
 
     [RelayCommand] private void SetBasic() => ExpertMode = false;
     [RelayCommand] private void SetExpert() => ExpertMode = true;
@@ -224,6 +277,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
             total += section.Visible.Count;
         }
         NoResults = q.Length > 0 && total == 0;
+        OnPropertyChanged(nameof(NoResultsText));
     }
 
     private void RefreshSummary()
@@ -233,8 +287,16 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
         foreach (var w in r.Warnings) Warnings.Add(w);
 
         var s = r.Settings;
+        if (s.Video.RateControl == RateControl.TargetQuality)
+        {
+            // Ölçüm yapılabiliyor mu sorusunun cevabı ayarlarda değil, kurulu ffmpeg'dedir; normalleştirici bunu bilemez.
+            Warnings.Add(_services.Encoders.CanMeasureVmaf || !_services.EncodersDetected
+                ? Loc.T("Kalite değeri kodlamadan önce ölçülerek bulunur; komuttaki değer ({0}) ve tahmini boyut yalnızca başlangıçtır.", s.Video.Quality)
+                : Loc.T("Bu FFmpeg'de VMAF ölçümü (libvmaf) yok: hedef kalite aranamaz ve “Kalite seviyesi”ndeki değer ({0}) kullanılır. Uygulama ayarlarındaki “FFmpeg'i indir” düğmesinin kurduğu derlemede ölçüm vardır.", s.Video.Quality));
+        }
         var codec = s.Video.Codec == VideoCodec.None || EncodeSettings.IsAudioOnly(s.Container)
-            ? $"{s.Audio.Codec} ses"
+            ? Loc.T("{0} ses", s.Audio.Codec)
+            : s.Container == Container.Gif ? Loc.T("256 renk")
             : $"{s.Video.Codec}{(s.Video.TenBit ? " 10-bit" : "")}";
         ResultText = $"{codec} · {s.Container.ToString().ToUpperInvariant()}";
         SourceText = _media is null ? "—" : $"{_media.ShortDescription} · {Format.Bytes(_media.SizeBytes)}";
@@ -248,13 +310,13 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
                 Media = _media,
                 Settings = s,
                 Encoder = _media.HasVideo ? enc : null,
-                OutputPath = "çıktı" + EncodeSettings.ExtensionFor(s.Container),
-                Pass = s.Video.TwoPass && s.Video.RateControl != RateControl.ConstantQuality && enc?.Name is "libx264" or "libx265" or "libvpx-vp9" ? 2 : 0,
+                OutputPath = Loc.T("çıktı") + EncodeSettings.ExtensionFor(s.Container),
+                Pass = s.Video.TwoPass && s.Video.UsesBitrate && enc?.Name is "libx264" or "libx265" or "libvpx-vp9" ? 2 : 0,
                 PassLogFile = "pass"
             });
             CommandPreview = ArgSplitter.ToCommandLine("ffmpeg", args);
         }
-        else CommandPreview = "Komut önizlemesi için kuyruğa bir dosya ekleyin.";
+        else CommandPreview = Loc.T("Komut önizlemesi için kuyruğa bir dosya ekleyin.");
     }
 
     [RelayCommand] private void Back() => _nav.GoBack();
@@ -262,24 +324,24 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     [RelayCommand]
     private void CopyCommand()
     {
-        try { Clipboard.SetText(CommandPreview); _nav.ShowBanner("Komut panoya kopyalandı.", BannerKind.Success); }
+        try { Clipboard.SetText(CommandPreview); _nav.ShowBanner(Loc.T("Komut panoya kopyalandı."), BannerKind.Success); }
         catch (System.Runtime.InteropServices.COMException) { }
     }
 
     [RelayCommand]
     private void SaveAsPreset()
     {
-        var name = string.IsNullOrWhiteSpace(NewPresetName) ? "Yeni ön ayar " + DateTime.Now.ToString("HH.mm", CultureInfo.InvariantCulture) : NewPresetName.Trim();
+        var name = string.IsNullOrWhiteSpace(NewPresetName) ? Loc.T("Yeni ön ayar ") + DateTime.Now.ToString("HH.mm", CultureInfo.InvariantCulture) : NewPresetName.Trim();
         var p = new Preset
         {
             Name = name,
             Tag = Core.Output.OutputPathResolver.SanitizeFileName(Core.Output.OutputPathResolver.Transliterate(name).ToLowerInvariant().Replace(' ', '-')),
             Settings = _target().Clone(),
-            Description = "Tüm ayarlar ekranından kaydedildi."
+            Description = Loc.T("Tüm ayarlar ekranından kaydedildi.")
         };
         _services.Presets.Add(p);
         NewPresetName = "";
-        _nav.ShowBanner($"“{name}” ön ayarı kaydedildi.", BannerKind.Success);
+        _nav.ShowBanner(Loc.T("“{0}” ön ayarı kaydedildi.", name), BannerKind.Success);
     }
 
     [RelayCommand]
@@ -294,6 +356,6 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
             j.Refresh();
             count++;
         }
-        _nav.ShowBanner(count == 0 ? "Uygulanacak başka dosya yok." : $"Ayarlar {count} dosyaya daha uygulandı.", BannerKind.Success);
+        _nav.ShowBanner(count == 0 ? Loc.T("Uygulanacak başka dosya yok.") : Loc.T("Ayarlar {0} dosyaya daha uygulandı.", count), BannerKind.Success);
     }
 }

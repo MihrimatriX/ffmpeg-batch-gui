@@ -1,3 +1,5 @@
+using System.Net.Http;
+using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.Core.Models;
 using FFmpegBatchGui.Core.Presets;
 using FFmpegBatchGui.Core.Probing;
@@ -16,20 +18,26 @@ public sealed class AppServices : IDisposable
     public FFmpegLocator Locator { get; }
     public MediaProbe Probe { get; }
     public BatchEngine Engine { get; }
+    public HistoryStore History { get; }
     public WatchFolderService Watch { get; } = new();
+    /// <summary>Dosya Gezgini'ndeki sağ tık satırı. Testler kendi kayıt defteri köküyle değiştirir.</summary>
+    public ExplorerMenu Explorer { get; init; } = new();
     public EncoderCatalog Encoders { get; private set; } = EncoderCatalog.SoftwareOnly;
     public bool EncodersDetected { get; private set; }
 
     public event Action? EncodersChanged;
 
-    public AppServices()
+    /// <param name="store">Testler için: veriler %AppData% yerine verilen klasöre yazılır.</param>
+    public AppServices(JsonStore? store = null)
     {
-        Store = new JsonStore();
+        Store = store ?? new JsonStore();
         Settings = Store.Load("settings.json", () => new AppSettings());
         Presets = new PresetLibrary(Store);
         Locator = new FFmpegLocator(() => Settings.FFmpegPath, () => Settings.FFprobePath);
         Probe = new MediaProbe(Locator);
         Engine = new BatchEngine(Locator, Probe, () => Encoders);
+        History = new HistoryStore(Store);
+        Engine.JobFinished += job => History.Add(job);
     }
 
     public async Task DetectEncodersAsync()
@@ -51,14 +59,34 @@ public sealed class AppServices : IDisposable
     {
         get
         {
-            if (Locator.FFmpeg is null) return "FFmpeg bulunamadı";
-            if (!EncodersDetected) return "Kodlayıcılar algılanıyor…";
+            if (Locator.FFmpeg is null) return Loc.T("FFmpeg bulunamadı");
+            if (!EncodersDetected) return Loc.T("Kodlayıcılar algılanıyor…");
             var hw = new List<string>();
             if (Encoders.Available.Any(e => e.EndsWith("_nvenc", StringComparison.Ordinal))) hw.Add("NVENC");
             if (Encoders.Available.Any(e => e.EndsWith("_qsv", StringComparison.Ordinal))) hw.Add("Quick Sync");
             if (Encoders.Available.Any(e => e.EndsWith("_amf", StringComparison.Ordinal))) hw.Add("AMF");
-            return hw.Count == 0 ? "Yalnızca işlemci kodlayıcıları" : string.Join(" · ", hw);
+            return hw.Count == 0 ? Loc.T("Yalnızca işlemci kodlayıcıları") : string.Join(" · ", hw);
         }
+    }
+
+    /// <summary>
+    /// FFmpeg'i indirip kullanıcı klasörüne kurar ve ayarı o kopyaya çevirir. Ayar en öncelikli arama yeridir:
+    /// yalnızca temizlenseydi, uygulamanın yanındaki ya da elle seçilmiş eski bir kopya kullanılmaya devam eder,
+    /// indirme "başarılı" görünür ama hiçbir şey değişmezdi.
+    /// </summary>
+    public async Task<InstallResult> InstallFFmpegAsync(IProgress<InstallProgress>? progress, CancellationToken ct)
+    {
+        using var http = new HttpClient();
+        // GitHub adsız istemcileri reddeder; kişisel bilgi içermeyen genel bir ad gönderilir.
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("FFmpegBatchGui");
+        var result = await new FFmpegInstaller(http).InstallAsync(FFmpegInstaller.DefaultFolder, progress, ct);
+        if (!result.Ok) return result;
+
+        Settings.FFmpegPath = result.FFmpegPath ?? "";
+        Settings.FFprobePath = result.FFprobePath ?? "";
+        SaveSettings();
+        await DetectEncodersAsync();
+        return result;
     }
 
     public void SaveSettings() => Store.Save("settings.json", Settings);

@@ -1,0 +1,48 @@
+name: release
+
+# Sürüm etiketi gönderilince çalışır (git tag v1.2.3 && git push origin v1.2.3): derler, bütün testleri koşar,
+# kurulum paketini üretip dener ve GitHub Release'i dosyalarıyla birlikte yayımlar.
+# Etiketinde "-" olan sürümler (v1.2.3-beta.1) ön sürüm olarak işaretlenir.
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      # Etiket adı komutlara doğrudan yazılmaz, ortam değişkeninden okunur (adın içindeki işaretler komut sayılmasın).
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Sürüm numarası (etiketten)
+        run: |
+          $version = $env:TAG -replace '^v', ''
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Etiket v1.2.3 ya da v1.2.3-beta.1 biçiminde olmalı: $env:TAG" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "PRERELEASE=$($version.Contains('-').ToString().ToLowerInvariant())" >> $env:GITHUB_ENV
+      - name: FFmpeg (entegrasyon testleri için)
+        run: choco install ffmpeg -y --no-progress
+      - run: dotnet build -c Release "-p:Version=$env:VERSION"
+      - run: dotnet test -c Release --no-build
+      - name: Yayınla (tek dosya, win-x64)
+        run: dotnet publish src/FFmpegBatchGui.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true "-p:Version=$env:VERSION" -o publish
+      - name: Kurulum paketi, taşınabilir zip ve SHA-256 listesi
+        run: ./tools/build-installer.ps1 -Version $env:VERSION -PublishDir publish -OutDir dist
+      - name: Kurulum paketini dene (kur, denetle, kaldır)
+        run: ./tools/test-installer.ps1 -Installer (Get-ChildItem dist -Filter *-setup.exe).FullName
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $flags = @('--title', "FFmpeg Batch GUI $env:VERSION", '--generate-notes', '--verify-tag')
+          if ($env:PRERELEASE -eq 'true') { $flags += '--prerelease' }
+          gh release create $env:TAG (Get-ChildItem dist -File).FullName @flags
+          if ($LASTEXITCODE -ne 0) { throw "Release oluşturulamadı (gh $LASTEXITCODE)." }

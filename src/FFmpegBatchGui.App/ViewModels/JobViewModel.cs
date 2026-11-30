@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.App.Services;
 using FFmpegBatchGui.Core.Models;
+using FFmpegBatchGui.Core.Probing;
 using FFmpegBatchGui.Core.Transcoding;
 
 namespace FFmpegBatchGui.App.ViewModels;
@@ -11,6 +12,11 @@ namespace FFmpegBatchGui.App.ViewModels;
 public sealed class JobViewModel : ObservableObject
 {
     private readonly AppServices _services;
+    private Plan? _plan;
+    private IReadOnlyList<MediaDetailRow>? _details;
+
+    /// <summary>Ayarların bu dosyaya uyarlanmış hali ve seçilecek kodlayıcı. Hesabı pahalıdır (derin kopya), bu yüzden saklanır.</summary>
+    private sealed record Plan(EncodeSettings Settings, ResolvedEncoder? Encoder);
 
     public JobViewModel(ConversionJob job, AppServices services)
     {
@@ -23,12 +29,78 @@ public sealed class JobViewModel : ObservableObject
 
     private void OnJobChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // Günlük satırları çok sık gelir; yalnızca günlük metnini yenile
-        if (e.PropertyName == nameof(ConversionJob.LogText)) { OnPropertyChanged(nameof(LogText)); return; }
+        switch (e.PropertyName)
+        {
+            // Sık gelenler: yalnızca ilgili metinler yenilenir. Hepsini yenilemek her ilerleme satırında
+            // tüm satırı ve yan paneli (komut önizlemesi, boyut tahmini) baştan hesaplatır.
+            case nameof(ConversionJob.LogText):
+                OnPropertyChanged(nameof(LogText));
+                break;
+            case nameof(ConversionJob.Progress):
+            case nameof(ConversionJob.Fps):
+            case nameof(ConversionJob.Speed):
+            case nameof(ConversionJob.Remaining):
+            case nameof(ConversionJob.Phase):
+                OnPropertyChanged(nameof(Progress));
+                OnPropertyChanged(nameof(PercentText));
+                OnPropertyChanged(nameof(DetailText));
+                break;
+            case nameof(ConversionJob.ThumbnailPath):
+                OnPropertyChanged(nameof(ThumbnailPath));
+                break;
+            case nameof(ConversionJob.Command):
+                OnPropertyChanged(nameof(Command));
+                OnPropertyChanged(nameof(CommandText));
+                break;
+            case nameof(ConversionJob.Media):
+            case nameof(ConversionJob.Settings):
+            case nameof(ConversionJob.Preset):
+                if (e.PropertyName == nameof(ConversionJob.Media)) _details = null;
+                _plan = null;
+                OnPropertyChanged(string.Empty);
+                break;
+            default:
+                OnPropertyChanged(string.Empty);
+                break;
+        }
+    }
+
+    /// <summary>Ayarlar yerinde değiştirildiğinde (Tüm ayarlar ekranı, kalite seçimi) çağrılır.</summary>
+    public void Refresh()
+    {
+        _plan = null;
         OnPropertyChanged(string.Empty);
     }
 
-    public void Refresh() => OnPropertyChanged(string.Empty);
+    /// <summary>
+    /// Kullanıcı ayarı değiştirdi. Bitmiş, sorunlu ya da iptal edilmiş dosya yeni ayarlarla yeniden
+    /// dönüştürülebilsin diye "Hazır"a döner.
+    /// </summary>
+    public void MarkEdited()
+    {
+        Job.IsCustomized = true;
+        if (Job.IsFinished && Job.Media is not null)
+        {
+            Job.ResetForRun();
+            Job.Status = JobStatus.Ready;
+        }
+        Refresh();
+    }
+
+    /// <summary>Dönüştürülmekte olan dosyanın ayarı değiştirilemez; sırada bekleyeninki değiştirilebilir.</summary>
+    public bool CanEdit => Job.Status is not (JobStatus.Running or JobStatus.Paused);
+
+    private Plan Current
+    {
+        get
+        {
+            if (_plan is { } cached) return cached;
+            var s = SettingsNormalizer.Normalize(Job.Settings, Job.Media).Settings;
+            var hasVideo = Job.Media?.HasVideo ?? true;
+            var encoder = s.Video.Codec == VideoCodec.None || !hasVideo ? null : _services.Encoders.Resolve(s.Video.Codec, s.Video.Backend);
+            return _plan = new Plan(s, encoder);
+        }
+    }
 
     public string FileName => Job.FileName;
     public string SourcePath => Job.SourcePath;
@@ -41,40 +113,87 @@ public sealed class JobViewModel : ObservableObject
     {
         get
         {
-            if (!string.IsNullOrEmpty(Job.Command)) return Job.Command;
-            if (Job.Media is not { } m) return "Dosya analiz edilince komut burada görünür.";
-            var s = SettingsNormalizer.Normalize(Job.Settings, m).Settings;
-            var enc = s.Video.Codec == VideoCodec.None || !m.HasVideo ? null : _services.Encoders.Resolve(s.Video.Codec, s.Video.Backend);
+            if (!string.IsNullOrEmpty(Job.Command) && (Job.IsFinished || Job.Status is JobStatus.Running or JobStatus.Paused)) return Job.Command;
+            if (Job.Media is not { } m) return Loc.T("Dosya analiz edilince komut burada görünür.");
+            var plan = Current;
             var args = ArgumentBuilder.Build(new BuildRequest
             {
-                Media = m, Settings = s, Encoder = enc,
-                OutputPath = System.IO.Path.GetFileNameWithoutExtension(Job.SourcePath) + EncodeSettings.ExtensionFor(s.Container)
+                Media = m, Settings = plan.Settings, Encoder = plan.Encoder,
+                OutputPath = System.IO.Path.GetFileNameWithoutExtension(Job.SourcePath) + (Job.IsMerged ? Core.Output.OutputPathResolver.MergedSuffix : "") + EncodeSettings.ExtensionFor(plan.Settings.Container)
             });
             return ArgSplitter.ToCommandLine("ffmpeg", args);
         }
     }
-    public string PresetName => Job.IsCustomized ? Job.Preset.Name + " · özel" : Job.Preset.Name;
 
-    public string DurationText => Job.Media is { } m ? Format.Duration(m.Duration) : "analiz ediliyor";
+    /// <summary>
+    /// Bu dosyanın şimdiki ayarları ve seçilecek kodlayıcıyla oluşacak iş; analiz bitmediyse null. Önizleme gibi
+    /// araçlar, kuyruğun kullanacağı ayarların aynısını buradan alır.
+    /// </summary>
+    public BuildRequest? Request(string outputPath) => Job.Media is { } m
+        ? new BuildRequest { Media = m, Settings = Current.Settings, Encoder = Current.Encoder, OutputPath = outputPath }
+        : null;
+
+    public string PresetName => Job.IsCustomized ? Job.Preset.Name + Loc.T(" · özel") : Job.Preset.Name;
+
+    public string DurationText => Job.Media is { } m
+        ? Format.Duration(m.Duration) + (Job.IsMerged ? Loc.T(" · {0} parça", Job.Parts.Count) : "")
+        : Job.Status == JobStatus.Failed ? Loc.T("okunamadı") : Loc.T("analiz ediliyor");
     public string SourceSizeText => Format.Bytes(Job.Media?.SizeBytes ?? new FileInfoSafe(Job.SourcePath).Length);
-    public string FromText => Job.Media?.ShortDescription ?? "—";
+    public string FromText => Job.Media is { Merge: MergeMode.Filter } ? Loc.T("Farklı biçimler") : Job.Media?.ShortDescription ?? "—";
+
+    // ---- medya ayrıntıları
+    /// <summary>
+    /// Kaynağın ayrıntıları: dosya, video, her ses ve altyazı parçası ayrı satırda. Analiz bitmeden boştur.
+    /// Liste saklanır; satır her yenilendiğinde (ilerleme, ayar değişikliği) panel baştan kurulmasın diye.
+    /// </summary>
+    public IReadOnlyList<MediaDetailRow> Details => _details ??= Job.Media is { } m ? MediaDetails.Describe(m) : [];
+    public bool HasDetails => Details.Count > 0;
+    /// <summary>Panoya kopyalanan düz metin; ilk satır dosya adıdır.</summary>
+    public string DetailsText => FileName + Environment.NewLine + MediaDetails.ToText(Details);
+
+    // ---- birleştirilmiş iş
+    public bool IsMerged => Job.IsMerged;
+    /// <summary>İpucunda tek dosyanın yolu, birleştirilmiş işte bütün parçalar.</summary>
+    public string SourceTooltip => Job.IsMerged ? string.Join(Environment.NewLine, Job.Parts) : Job.SourcePath;
+
+    /// <summary>Parçalar eklenme sırasıyla: "1. gezi 1.mp4 (2 dk 10 sn)".</summary>
+    public string PartsText
+    {
+        get
+        {
+            if (!Job.IsMerged) return "";
+            var durations = Job.Media?.Parts;
+            return string.Join(Environment.NewLine, Job.Parts.Select((p, i) =>
+                $"{i + 1}. {System.IO.Path.GetFileName(p)}" + (durations is { } d && i < d.Count ? $" ({Format.Duration(d[i].Duration)})" : "")));
+        }
+    }
+
+    /// <summary>Parçalar nasıl birleştirilecek ve kullanıcı bundan ne anlamalı?</summary>
+    public string MergeNote => Job.Media switch
+    {
+        { Merge: MergeMode.Demuxer } => Loc.T("Dosyalar aynı biçimde: “Yalnızca kapsayıcı değiştir” ön ayarıyla yeniden kodlamadan, saniyeler içinde birleştirilebilir."),
+        { Merge: MergeMode.Filter } m => Loc.T("Dosyalar aynı biçimde değil ({0}). Hepsi ilk dosyanın boyutuna ve kare hızına getirilip yeniden kodlanır; oranı farklı olanların kenarına siyah bant eklenir.", m.MergeDifference),
+        _ => ""
+    };
 
     public string ToText
     {
         get
         {
-            var s = SettingsNormalizer.Normalize(Job.Settings, Job.Media).Settings;
+            var s = Current.Settings;
             var container = s.Container.ToString().ToUpperInvariant();
             if (s.Video.Codec == VideoCodec.None || Job.Media?.HasVideo == false)
-                return $"{s.Audio.Codec.ToString().ToUpperInvariant()} ses";
+                return Loc.T("{0} ses", s.Audio.Codec.ToString().ToUpperInvariant());
+            var res = s.Picture.MaxHeight is int h && (Job.Media?.PrimaryVideo?.DisplayHeight ?? 0) > h ? $" {h}p" : "";
+            if (s.Container == Core.Models.Container.Gif) return $"GIF{res}";
             var codec = s.Video.Codec switch
             {
                 VideoCodec.H264 => "H.264", VideoCodec.Hevc => "HEVC", VideoCodec.Av1 => "AV1", VideoCodec.Vp9 => "VP9",
-                VideoCodec.ProRes => "ProRes", VideoCodec.Ffv1 => "FFV1", _ => "Kopya"
+                VideoCodec.ProRes => "ProRes", VideoCodec.DnxHr => "DNxHR", VideoCodec.Ffv1 => "FFV1", _ => Loc.T("Kopya")
             };
             var bit = s.Video.TenBit && s.Video.Codec is VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 ? " 10-bit" : "";
-            var res = s.Picture.MaxHeight is int h && (Job.Media?.PrimaryVideo?.Height ?? 0) > h ? $" {h}p" : "";
-            return $"{codec}{bit}{res} · {container}";
+            var extra = (s.ChangesSpeed ? $" {s.Speed:0.##}×" : "") + (s.Picture.CropAspect is { } aspect ? $" {aspect}" : "");
+            return $"{codec}{bit}{res}{extra} · {container}";
         }
     }
 
@@ -91,15 +210,15 @@ public sealed class JobViewModel : ObservableObject
 
     public string StatusLabel => Job.Status switch
     {
-        JobStatus.Analyzing => "Analiz",
-        JobStatus.Ready => "Hazır",
-        JobStatus.Queued => "Sırada",
-        JobStatus.Running => "Dönüştürülüyor",
-        JobStatus.Paused => "Duraklatıldı",
-        JobStatus.Completed => "Bitti",
-        JobStatus.Failed => "Sorun var",
-        JobStatus.Canceled => "İptal edildi",
-        JobStatus.Skipped => "Atlandı",
+        JobStatus.Analyzing => Loc.T("Analiz"),
+        JobStatus.Ready => Loc.T("Hazır"),
+        JobStatus.Queued => Loc.T("Sırada"),
+        JobStatus.Running => Loc.T("Dönüştürülüyor"),
+        JobStatus.Paused => Loc.T("Duraklatıldı"),
+        JobStatus.Completed => Loc.T("Bitti"),
+        JobStatus.Failed => Loc.T("Sorun var"),
+        JobStatus.Canceled => Loc.T("İptal edildi"),
+        JobStatus.Skipped => Loc.T("Atlandı"),
         _ => ""
     };
 
@@ -109,20 +228,20 @@ public sealed class JobViewModel : ObservableObject
     public string DetailText => Job.Status switch
     {
         JobStatus.Running when Job.Phase is { } p => p,
-        JobStatus.Running => (Job.Remaining is { } r ? Format.Duration(r) + " kaldı" : "başlıyor") + (Job.Speed > 0 ? $" · {Format.Number(Job.Speed)}× hız" : ""),
-        JobStatus.Paused => "duraklatıldı",
+        JobStatus.Running => (Job.Remaining is { } r ? Loc.T("{0} kaldı", Format.Duration(r)) : Loc.T("başlıyor")) + (Job.Speed > 0 ? Loc.T(" · {0}× hız", Format.Number(Job.Speed)) : ""),
+        JobStatus.Paused => Loc.T("duraklatıldı"),
         JobStatus.Completed => CompletedDetail(),
-        JobStatus.Failed => "durdu",
-        JobStatus.Queued => "sırada",
-        JobStatus.Analyzing => "ffprobe ile okunuyor",
-        JobStatus.Skipped => Job.Error ?? "atlandı",
-        JobStatus.Canceled => "iptal edildi",
-        _ => "başlatılmayı bekliyor"
+        JobStatus.Failed => Loc.T("durdu"),
+        JobStatus.Queued => Loc.T("sırada"),
+        JobStatus.Analyzing => Loc.T("ffprobe ile okunuyor"),
+        JobStatus.Skipped => Job.Error ?? Loc.T("atlandı"),
+        JobStatus.Canceled => Loc.T("iptal edildi"),
+        _ => Loc.T("başlatılmayı bekliyor")
     };
 
     private string CompletedDetail()
     {
-        var took = Job.StartedAt is { } s && Job.FinishedAt is { } f ? Format.Duration(f - s) + " sürdü" : "";
+        var took = Job.StartedAt is { } s && Job.FinishedAt is { } f ? Loc.T("{0} sürdü", Format.Duration(f - s)) : "";
         var src = Job.Media?.SizeBytes ?? 0;
         if (src > 0 && Job.OutputSize > 0)
         {
@@ -133,34 +252,42 @@ public sealed class JobViewModel : ObservableObject
     }
 
     public bool HasError => Job.Status == JobStatus.Failed && Job.Error is not null;
-    public string? ErrorText => Job.Error;
-    public string? FixText => Job.SuggestedFix;
+    /// <summary>Ne olduğu ve ne yapılabileceği, tek metin halinde.</summary>
+    public string? ErrorText => Job.SuggestedFix is { Length: > 0 } hint ? $"{Job.Error} {hint}" : Job.Error;
+
+    /// <summary>Öneri tek tıkla uygulanabiliyorsa düğme gösterilir; yalnızca tavsiyeyse (disk dolu, dosya bozuk) gösterilmez.</summary>
+    public bool HasFixButton => HasError && Job.FixAction != FixAction.None && (Job.FixAction != FixAction.OpenSettings || Job.Media is not null);
+
+    public string FixLabel => Job.FixAction switch
+    {
+        FixAction.UseCpuEncoder => Loc.T("İşlemci kodlayıcıya geç"),
+        FixAction.UseMkv => Loc.T("MKV yap"),
+        FixAction.DownmixStereo => Loc.T("Stereo'ya indir"),
+        FixAction.UseEightBit => Loc.T("8-bit'e geç"),
+        FixAction.DropSubtitles => Loc.T("Altyazıları çıkar"),
+        FixAction.ClearCustomArguments => Loc.T("Özel argümanları temizle"),
+        FixAction.OpenSettings => Loc.T("Ayarları aç"),
+        _ => ""
+    };
 
     public long EstimatedBytes => Job.Media is { } m
-        ? Job.Status == JobStatus.Completed ? Job.OutputSize : TargetSizeCalculator.EstimateBytes(SettingsNormalizer.Normalize(Job.Settings, m).Settings, m)
+        ? Job.Status == JobStatus.Completed ? Job.OutputSize : TargetSizeCalculator.EstimateBytes(Current.Settings, m)
         : 0;
 
-    public string EstimatedText => Job.Status == JobStatus.Completed ? Format.Bytes(Job.OutputSize) + " (gerçek)" : EstimatedBytes > 0 ? "≈ " + Format.Bytes(EstimatedBytes) : "—";
+    public string EstimatedText => Job.Status == JobStatus.Completed ? Format.Bytes(Job.OutputSize) + Loc.T(" (gerçek)") : EstimatedBytes > 0 ? "≈ " + Format.Bytes(EstimatedBytes) : "—";
     public double SizeRatio => Job.Media?.SizeBytes is > 0 and var src ? Math.Clamp(EstimatedBytes / (double)src, 0.02, 1) : 0;
 
     public string EncoderText
     {
         get
         {
-            var s = SettingsNormalizer.Normalize(Job.Settings, Job.Media).Settings;
-            if (s.Video.Codec == VideoCodec.None || Job.Media?.HasVideo == false) return "Yalnızca ses";
-            return _services.Encoders.Resolve(s.Video.Codec, s.Video.Backend)?.DisplayName ?? "Uygun kodlayıcı yok";
+            var plan = Current;
+            if (plan.Settings.Video.Codec == VideoCodec.None || Job.Media?.HasVideo == false) return Loc.T("Yalnızca ses");
+            return plan.Encoder?.DisplayName ?? Loc.T("Uygun kodlayıcı yok");
         }
     }
 
-    public bool IsHardware
-    {
-        get
-        {
-            var s = Job.Settings;
-            return s.Video.Codec is not (VideoCodec.None or VideoCodec.Copy) && _services.Encoders.Resolve(s.Video.Codec, s.Video.Backend)?.IsHardware == true;
-        }
-    }
+    public bool IsHardware => Current.Encoder?.IsHardware == true;
 
     /// <summary>Dosya henüz analiz edilmediyse boyutu doğrudan diskten oku.</summary>
     private readonly struct FileInfoSafe(string path)

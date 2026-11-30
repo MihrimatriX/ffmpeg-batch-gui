@@ -1,6 +1,6 @@
 namespace FFmpegBatchGui.Core.Processes;
 
-/// <summary>ffmpeg / ffprobe yürütülebilirlerini bulur: ayar → uygulama klasörü → PATH.</summary>
+/// <summary>ffmpeg / ffprobe yürütülebilirlerini bulur: ayar → uygulama klasörü → uygulamanın indirdiği kopya → PATH.</summary>
 public sealed class FFmpegLocator
 {
     private readonly Func<string> _configuredFfmpeg;
@@ -27,7 +27,9 @@ public sealed class FFmpegLocator
                  {
                      Path.Combine(baseDir, exe),
                      Path.Combine(baseDir, "ffmpeg", exe),
-                     Path.Combine(baseDir, "ffmpeg", "bin", exe)
+                     Path.Combine(baseDir, "ffmpeg", "bin", exe),
+                     // "FFmpeg'i indir" düğmesinin kurduğu kopya
+                     Path.Combine(FFmpegInstaller.DefaultFolder, "bin", exe)
                  })
         {
             if (File.Exists(candidate)) return candidate;

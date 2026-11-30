@@ -12,18 +12,20 @@ public sealed record ResolvedEncoder(string Name, EncoderBackend Backend, VideoC
 
     public string DisplayName => Backend switch
     {
-        EncoderBackend.Nvenc => "NVENC · ekran kartı",
+        EncoderBackend.Nvenc => Loc.T("NVENC · ekran kartı"),
         EncoderBackend.Qsv => "Quick Sync · Intel",
         EncoderBackend.Amf => "AMF · AMD",
         _ => Name switch
         {
-            "libx264" => "x264 · işlemci",
-            "libx265" => "x265 · işlemci",
-            "libsvtav1" => "SVT-AV1 · işlemci",
-            "libvpx-vp9" => "libvpx · işlemci",
-            "prores_ks" => "ProRes · işlemci",
-            "ffv1" => "FFV1 · işlemci",
-            "copy" => "Kopyala (yeniden kodlama yok)",
+            "libx264" => Loc.T("x264 · işlemci"),
+            "libx265" => Loc.T("x265 · işlemci"),
+            "libsvtav1" => Loc.T("SVT-AV1 · işlemci"),
+            "libvpx-vp9" => Loc.T("libvpx · işlemci"),
+            "prores_ks" => Loc.T("ProRes · işlemci"),
+            "ffv1" => Loc.T("FFV1 · işlemci"),
+            "dnxhd" => Loc.T("DNxHR · işlemci"),
+            "gif" => Loc.T("GIF · işlemci"),
+            "copy" => Loc.T("Kopyala (yeniden kodlama yok)"),
             _ => Name
         }
     };
@@ -37,15 +39,29 @@ public sealed record ResolvedEncoder(string Name, EncoderBackend Backend, VideoC
 public sealed class EncoderCatalog
 {
     private readonly HashSet<string> _available;
+    private readonly HashSet<string> _filters;
 
-    public EncoderCatalog(IEnumerable<string> availableEncoders) =>
+    public EncoderCatalog(IEnumerable<string> availableEncoders, IEnumerable<string>? filters = null)
+    {
         _available = new HashSet<string>(availableEncoders, StringComparer.Ordinal);
+        _filters = new HashSet<string>(filters ?? [], StringComparer.Ordinal);
+    }
 
     public IReadOnlyCollection<string> Available => _available;
     public bool Has(string encoder) => _available.Contains(encoder);
 
+    /// <summary>Bu ffmpeg derlemesinde adı verilen filtre var mı? Filtre listesi okunamadıysa hep false.</summary>
+    public bool HasFilter(string filter) => _filters.Contains(filter);
+
+    /// <summary>
+    /// "Hedef kalite" için gereken VMAF ölçümü yapılabiliyor mu? libvmaf her derlemede bulunmaz
+    /// (uygulamanın indirdiği derlemede vardır; Linux dağıtımlarının paketlerinde çoğunlukla yoktur).
+    /// </summary>
+    public bool CanMeasureVmaf => HasFilter("libvmaf");
+
     /// <summary>Test ve ffmpeg bulunamadığında kullanılacak, yalnızca yazılım kodlayıcıları içeren katalog.</summary>
-    public static EncoderCatalog SoftwareOnly { get; } = new(["libx264", "libx265", "libsvtav1", "libvpx-vp9", "prores_ks", "ffv1", "aac", "libopus", "flac", "libmp3lame"]);
+    public static EncoderCatalog SoftwareOnly { get; } = new(["libx264", "libx265", "libsvtav1", "libvpx-vp9", "prores_ks", "ffv1", "dnxhd", "gif",
+                                                              "aac", "libopus", "flac", "libmp3lame", "ac3", "eac3", "alac", "libvorbis"]);
 
     private static readonly Dictionary<(VideoCodec, EncoderBackend), string> Names = new()
     {
@@ -65,6 +81,8 @@ public sealed class EncoderCatalog
         [(VideoCodec.Vp9, EncoderBackend.Qsv)] = "vp9_qsv",
         [(VideoCodec.ProRes, EncoderBackend.Cpu)] = "prores_ks",
         [(VideoCodec.Ffv1, EncoderBackend.Cpu)] = "ffv1",
+        [(VideoCodec.DnxHr, EncoderBackend.Cpu)] = "dnxhd",
+        [(VideoCodec.Gif, EncoderBackend.Cpu)] = "gif",
     };
 
     private static readonly EncoderBackend[] AutoOrder = [EncoderBackend.Nvenc, EncoderBackend.Qsv, EncoderBackend.Amf, EncoderBackend.Cpu];
@@ -89,6 +107,7 @@ public sealed class EncoderCatalog
     /// <summary>ffmpeg'e sorar ve donanım kodlayıcılarını deneme kodlamasıyla doğrular.</summary>
     public static async Task<EncoderCatalog> DetectAsync(string ffmpeg, CancellationToken ct)
     {
+        var filterList = ProcessRunner.CaptureAsync(ffmpeg, ["-hide_banner", "-filters"], ct);
         var (_, stdout, _) = await ProcessRunner.CaptureAsync(ffmpeg, ["-hide_banner", "-encoders"], ct).ConfigureAwait(false);
         var listed = ParseEncoderList(stdout);
 
@@ -108,7 +127,20 @@ public sealed class EncoderCatalog
         foreach (var (enc, ok) in await Task.WhenAll(probes).ConfigureAwait(false))
             if (ok) verified.Add(enc);
 
-        return new EncoderCatalog(verified);
+        return new EncoderCatalog(verified, ParseFilterList((await filterList.ConfigureAwait(false)).Stdout));
+    }
+
+    /// <summary><c>ffmpeg -filters</c> çıktısındaki " TS. ssim   VV->V   açıklama" satırlarından adları çıkarır.</summary>
+    public static List<string> ParseFilterList(string output)
+    {
+        var result = new List<string>();
+        foreach (var raw in output.Split('\n'))
+        {
+            var parts = raw.TrimEnd('\r').Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            // Baştaki açıklama satırlarında ("T.. = Timeline support") üçüncü sözcük "->" içermez.
+            if (parts.Length >= 3 && parts[2].Contains("->", StringComparison.Ordinal)) result.Add(parts[1]);
+        }
+        return result;
     }
 
     /// <summary><c>ffmpeg -encoders</c> çıktısındaki " V....D libx264  açıklama" satırlarından adları çıkarır.</summary>
