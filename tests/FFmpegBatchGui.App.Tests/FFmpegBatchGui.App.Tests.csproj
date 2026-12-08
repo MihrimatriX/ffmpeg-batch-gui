@@ -2,16 +2,16 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
-    <NoWarn>$(NoWarn);WPF0001</NoWarn>
-    <!-- Gerçek pencere açan testler: yalnızca Windows'ta çalışır. Linux/macOS'ta proje derlenir ama "dotnet test" atlar. -->
+    <!-- Pencereler ekransız (headless) açılır; tepsi simgesi ve kayıt defteri testleri Windows ister.
+         Linux/macOS'ta proje derlenir ama "dotnet test" atlar. -->
     <IsTestProject Condition="'$(OS)' != 'Windows_NT'">false</IsTestProject>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="12.1.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />

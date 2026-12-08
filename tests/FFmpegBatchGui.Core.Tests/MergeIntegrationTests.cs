@@ -146,7 +146,7 @@ public sealed class MergeIntegrationTests : IAsyncLifetime
         Assert.Equal((640, 360), (e.PrimaryVideo!.Width, e.PrimaryVideo.Height));   // 1280×720 tuval, 360p'ye indirildi
         Assert.Equal(25, e.PrimaryVideo.FrameRate, 0.1);
         Assert.Contains("trim=start=1.5", edited.Command);
-        Assert.Contains("-pass 2", edited.Command);
+        Assert.Contains("-pass:v 2", edited.Command);
 
         // Kopyalama istenmişti ama parçalar farklı: uyarıyla yeniden kodlanır, iş yine de biter
         AssertCompleted(remux);

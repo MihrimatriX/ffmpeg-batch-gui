@@ -55,6 +55,11 @@ public sealed class AppServices : IDisposable
         EncodersChanged?.Invoke();
     }
 
+    /// <summary>Ekran kartı kodlayıcısı var mı: yoksa "ekran kartında aynı anda" ayarının anlamı yoktur, gösterilmez.</summary>
+    public bool HasHardwareEncoders => Encoders.Available.Any(e => e.EndsWith("_nvenc", StringComparison.Ordinal)
+                                                                || e.EndsWith("_qsv", StringComparison.Ordinal)
+                                                                || e.EndsWith("_amf", StringComparison.Ordinal));
+
     public string HardwareSummary
     {
         get

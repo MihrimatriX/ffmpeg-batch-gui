@@ -1,0 +1,108 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:FFmpegBatchGui.App.Infrastructure"
+             xmlns:vm="using:FFmpegBatchGui.App.ViewModels"
+             x:Class="FFmpegBatchGui.App.Views.HistoryView"
+             x:DataType="vm:HistoryViewModel">
+
+    <UserControl.Styles>
+        <!-- Kaydın sonucu: bitti yeşil, sorunlu turuncu, iptal soluk -->
+        <Style Selector="TextBlock.glyph"><Setter Property="Foreground" Value="{DynamicResource Text3Brush}" /></Style>
+        <Style Selector="TextBlock.glyph.done"><Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}" /></Style>
+        <Style Selector="TextBlock.glyph.err"><Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" /></Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="*,1.2*">
+
+        <!-- ================= Sol: kayıtlar ================= -->
+        <DockPanel Margin="28,26,16,24" MinWidth="380">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                <Button DockPanel.Dock="Right" Classes="ghost" VerticalAlignment="Bottom" l:Tr.Content="Geçmişi temizle" Command="{Binding ClearCommand}"
+                        IsVisible="{Binding !IsEmpty}" />
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="title" l:Tr.Text="Geçmiş" />
+                    <TextBlock Classes="body" Text="{Binding SummaryText}" />
+                </StackPanel>
+            </DockPanel>
+
+            <Border CornerRadius="16" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource PanelBrush}" ClipToBounds="True">
+                <Panel>
+                    <ListBox Classes="rows" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" l:Tr.Name="Geçmiş">
+                        <ListBox.KeyBindings>
+                            <KeyBinding Gesture="Delete" Command="{Binding RemoveCommand}" />
+                        </ListBox.KeyBindings>
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem l:Tr.Header="Çıktıyı klasörde göster" Command="{Binding OpenOutputCommand}" />
+                                <MenuItem l:Tr.Header="Yeniden kuyruğa ekle" Command="{Binding RequeueCommand}" />
+                                <MenuItem l:Tr.Header="Komut ve günlüğü kopyala" Command="{Binding CopyLogCommand}" />
+                                <Separator />
+                                <MenuItem l:Tr.Header="Kayıttan sil" Command="{Binding RemoveCommand}" InputGesture="Delete" />
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:HistoryItemViewModel">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Classes="icon glyph" FontSize="15" Margin="0,0,14,0"
+                                               Classes.done="{Binding StatusKind, Converter={x:Static l:Convert.Is}, ConverterParameter=done}"
+                                               Classes.err="{Binding StatusKind, Converter={x:Static l:Convert.Is}, ConverterParameter=err}"
+                                               Text="{Binding StatusKind, Converter={x:Static vm:Glyphs.Status}}"
+                                               ToolTip.Tip="{Binding StatusLabel}" AutomationProperties.Name="{Binding StatusLabel}" />
+                                    <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding WhenText}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Classes="trim" Text="{Binding FileName}" FontWeight="SemiBold" ToolTip.Tip="{Binding SourcePath}" />
+                                        <TextBlock Classes="caption trim">
+                                            <Run Text="{Binding PresetName}" /><Run Text=" · " /><Run Text="{Binding DetailText}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Boş durum -->
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="40" IsVisible="{Binding IsEmpty}">
+                        <Border Width="80" Height="80" CornerRadius="40" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center">
+                            <TextBlock Classes="icon" Text="&#xE81C;" FontSize="32" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" />
+                        </Border>
+                        <TextBlock Classes="section" l:Tr.Text="Henüz kayıt yok" HorizontalAlignment="Center" Margin="0,18,0,6" />
+                        <TextBlock Classes="body" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="340"
+                                   l:Tr.Text="Biten, iptal edilen ve sorunlu dönüştürmeler komutu ve günlüğüyle burada saklanır; uygulamayı kapatsanız da kalır." />
+                    </StackPanel>
+                </Panel>
+            </Border>
+        </DockPanel>
+
+        <!-- ================= Sağ: seçili kaydın ayrıntısı ================= -->
+        <Panel Grid.Column="1" Margin="12,26,28,24">
+            <TextBlock Classes="body" l:Tr.Text="Komutu ve günlüğü görmek için soldan bir kayıt seçin." TextAlignment="Center" VerticalAlignment="Center"
+                       IsVisible="{Binding !HasSelection}" />
+
+            <DockPanel IsVisible="{Binding HasSelection}">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="2">
+                    <TextBlock Classes="section trim" Text="{Binding Selected.FileName}" />
+                    <TextBlock Classes="caption trim" Text="{Binding Selected.SourcePath}" ToolTip.Tip="{Binding Selected.SourcePath}" />
+                    <TextBlock Classes="body" Text="{Binding Selected.DetailText}" Margin="0,6,0,0" />
+                </StackPanel>
+
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <Button Margin="0,0,8,8" Command="{Binding OpenOutputCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="&#xE8B7;" /><TextBlock l:Tr.Text="Çıktıyı göster" /></StackPanel>
+                    </Button>
+                    <Button Margin="0,0,8,8" Command="{Binding RequeueCommand}" l:Tr.ToolTip="Kaynak dosyayı varsayılan ön ayarla kuyruğa geri ekler">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="&#xE72C;" /><TextBlock l:Tr.Text="Yeniden kuyruğa ekle" /></StackPanel>
+                    </Button>
+                    <Button Margin="0,0,8,8" Command="{Binding CopyLogCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="&#xE8C8;" /><TextBlock l:Tr.Text="Komut ve günlüğü kopyala" /></StackPanel>
+                    </Button>
+                    <Button Classes="ghost" Margin="0,0,8,8" l:Tr.Content="Kayıttan sil" Command="{Binding RemoveCommand}" />
+                </WrapPanel>
+
+                <TextBlock DockPanel.Dock="Top" Classes="label" l:Tr.Text="Çalıştırılan komut" Margin="0,0,0,8" />
+                <TextBox DockPanel.Dock="Top" Classes="code" MaxHeight="180" Margin="0,0,0,14" Text="{Binding Selected.Command, Mode=OneWay}" l:Tr.Name="Çalıştırılan komut" />
+                <TextBlock DockPanel.Dock="Top" Classes="label" l:Tr.Text="FFmpeg günlüğü (son satırlar)" Margin="0,0,0,8" />
+                <TextBox Classes="code" Text="{Binding Selected.LogText, Mode=OneWay}" l:Tr.Name="FFmpeg günlüğü" />
+            </DockPanel>
+        </Panel>
+    </Grid>
+</UserControl>

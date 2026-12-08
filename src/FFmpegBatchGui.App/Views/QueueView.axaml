@@ -1,0 +1,531 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:FFmpegBatchGui.App.Infrastructure"
+             xmlns:vm="using:FFmpegBatchGui.App.ViewModels"
+             xmlns:core="using:FFmpegBatchGui.Core.Models"
+             xmlns:probe="using:FFmpegBatchGui.Core.Probing"
+             x:Class="FFmpegBatchGui.App.Views.QueueView"
+             x:DataType="vm:QueueViewModel"
+             DragDrop.AllowDrop="True" Background="Transparent">
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+O" Command="{Binding AddFilesCommand}" />
+    </UserControl.KeyBindings>
+
+    <UserControl.Styles>
+        <Style Selector="Grid.head TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Text3Brush}" />
+        </Style>
+        <!-- Ekran üç adımdır: 1 dosyalar, 2 biçim ve kalite, 3 kaydet ve başlat. Her bölümün başında numarası durur. -->
+        <Style Selector="Border.stepNo">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="CornerRadius" Value="13" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.stepNo TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.stepTitle">
+            <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <!-- Sağ paneldeki soru başlıkları -->
+        <Style Selector="TextBlock.panelLabel">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,18,0,8" />
+        </Style>
+        <!-- Ayar bölümleri: boş kalan bölüm (ör. Basit modda "Özel argümanlar") gizlenir; çipler panele sığsın diye biraz küçüktür -->
+        <Style Selector="ListBox.sections ListBoxItem" x:DataType="vm:SettingSectionViewModel">
+            <Setter Property="IsVisible" Value="{Binding IsVisible}" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style Selector="ListBox.sections ListBoxItem /template/ Border#Bd">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+        <Style Selector="ListBox.quality ListBoxItem /template/ Border#Bd">
+            <Setter Property="Padding" Value="6,9" />
+            <Setter Property="Margin" Value="0,0,6,8" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="*,Auto" ColumnDefinitions="*,Auto">
+
+        <!-- ================= 1 · Dosyalar ================= -->
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="28,22,24,16" MinWidth="440">
+
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                    <Button Command="{Binding AddFilesCommand}" ToolTip.Tip="Ctrl+O">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="&#xE710;" /><TextBlock l:Tr.Text="Dosya ekle" /></StackPanel>
+                    </Button>
+                    <Button Command="{Binding AddFolderCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="&#xE8B7;" /><TextBlock l:Tr.Text="Klasör ekle" /></StackPanel>
+                    </Button>
+                </StackPanel>
+                <Border DockPanel.Dock="Left" Classes="stepNo" Margin="0,0,12,0"><TextBlock Text="1" /></Border>
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Classes="stepTitle" l:Tr.Text="Dosyalar" />
+                    <TextBlock Classes="caption trim" FontSize="13" Text="{Binding SummaryText}" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Süzgeçler ve ipucu -->
+            <DockPanel Grid.Row="1" Margin="0,16,0,0" IsVisible="{Binding !IsEmpty}">
+                <ListBox Classes="chips" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}" l:Tr.Name="Duruma göre süz">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FilterOption">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                <Border Classes="pill"><TextBlock Text="{Binding Count}" /></Border>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <!-- FFmpeg yok uyarısı -->
+            <Border Grid.Row="2" Classes="warning" Margin="0,14,0,0" IsVisible="{Binding FFmpegMissing}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Classes="icon" Text="&#xE7BA;" />
+                    <TextBlock TextWrapping="Wrap"
+                               l:Tr.Text="FFmpeg bulunamadı. Ayarlar ekranından tek tıkla indirebilir ya da bilgisayarınızdaki FFmpeg klasörünü seçebilirsiniz." />
+                </StackPanel>
+            </Border>
+
+            <!-- Liste -->
+            <Border Grid.Row="3" Margin="0,14,0,0" CornerRadius="14" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    Background="{DynamicResource PanelBrush}" ClipToBounds="True">
+                <Grid RowDefinitions="Auto,*">
+                    <ListBox x:Name="JobList" Grid.Row="1" Classes="rows" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedJob}"
+                             SelectionMode="Multiple" DragDrop.AllowDrop="True" l:Tr.Name="Kuyruktaki dosyalar">
+                        <ListBox.KeyBindings>
+                            <KeyBinding Gesture="Delete" Command="{Binding RemoveSelectedCommand}" />
+                            <KeyBinding Gesture="Escape" Command="{Binding ClearSelectionCommand}" />
+                            <KeyBinding Gesture="Ctrl+Enter" Command="{Binding StartSelectedCommand}" />
+                            <KeyBinding Gesture="Alt+Up" Command="{Binding MoveCommand}" CommandParameter="up" />
+                            <KeyBinding Gesture="Alt+Down" Command="{Binding MoveCommand}" CommandParameter="down" />
+                            <KeyBinding Gesture="Alt+Home" Command="{Binding MoveCommand}" CommandParameter="top" />
+                            <KeyBinding Gesture="Alt+End" Command="{Binding MoveCommand}" CommandParameter="bottom" />
+                            <KeyBinding Gesture="Ctrl+M" Command="{Binding MergeSelectedCommand}" />
+                            <KeyBinding Gesture="Ctrl+P" Command="{Binding OpenPreviewCommand}" />
+                        </ListBox.KeyBindings>
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem l:Tr.Header="Şimdi dönüştür" Command="{Binding StartSelectedCommand}" InputGesture="Ctrl+Enter" />
+                                <MenuItem l:Tr.Header="Durdur" Command="{Binding StopSelectedCommand}" />
+                                <Separator />
+                                <MenuItem l:Tr.Header="Sırada öne al" Command="{Binding MoveCommand}" CommandParameter="top" InputGesture="Alt+Home" />
+                                <MenuItem l:Tr.Header="Bir yukarı taşı" Command="{Binding MoveCommand}" CommandParameter="up" InputGesture="Alt+Up" />
+                                <MenuItem l:Tr.Header="Bir aşağı taşı" Command="{Binding MoveCommand}" CommandParameter="down" InputGesture="Alt+Down" />
+                                <MenuItem l:Tr.Header="Sıranın sonuna al" Command="{Binding MoveCommand}" CommandParameter="bottom" InputGesture="Alt+End" />
+                                <Separator />
+                                <MenuItem l:Tr.Header="Seçilenleri tek dosyada birleştir" Command="{Binding MergeSelectedCommand}" InputGesture="Ctrl+M" />
+                                <MenuItem l:Tr.Header="Birleştirmeyi ayır" Command="{Binding SplitSelectedCommand}" />
+                                <Separator />
+                                <MenuItem l:Tr.Header="Tüm ayarlar…" Command="{Binding OpenSettingsCommand}" />
+                                <MenuItem l:Tr.Header="Önizle…" Command="{Binding OpenPreviewCommand}" InputGesture="Ctrl+P" />
+                                <MenuItem l:Tr.Header="Kaynağı klasörde göster" Command="{Binding OpenSourceCommand}" />
+                                <MenuItem l:Tr.Header="Çıktıyı klasörde göster" Command="{Binding OpenOutputCommand}" />
+                                <MenuItem l:Tr.Header="Yeniden dönüştürmeye hazırla" Command="{Binding ResetSelectedCommand}" />
+                                <Separator />
+                                <MenuItem l:Tr.Header="Kuyruktan kaldır" Command="{Binding RemoveSelectedCommand}" InputGesture="Delete" />
+                                <MenuItem l:Tr.Header="Bitenleri temizle" Command="{Binding ClearFinishedCommand}" />
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:JobViewModel">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                        <Border Width="80" Height="50" Margin="0,0,14,0" CornerRadius="8" ClipToBounds="True" VerticalAlignment="Center"
+                                                Background="{DynamicResource SurfaceBrush}">
+                                            <Panel>
+                                                <TextBlock Classes="icon" Text="&#xE8A5;" HorizontalAlignment="Center" Foreground="{DynamicResource Text3Brush}" />
+                                                <Image Source="{Binding ThumbnailPath, Converter={x:Static l:Convert.Thumbnail}}" Stretch="UniformToFill" />
+                                            </Panel>
+                                        </Border>
+
+                                        <!-- Ad; altında dosyanın şimdiki hali ve dönüştürülünce ne olacağı. Başladıysa ilerleme de burada. -->
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                            <TextBlock Classes="trim" Text="{Binding FileName}" FontSize="14.5" FontWeight="SemiBold" ToolTip.Tip="{Binding SourceTooltip}" />
+                                            <Grid ColumnDefinitions="50,*" RowDefinitions="Auto,Auto">
+                                                <TextBlock Classes="caption" l:Tr.Text="Şimdi" Margin="0,0,0,3" />
+                                                <TextBlock Grid.Column="1" Classes="trim" FontSize="13" Foreground="{DynamicResource Text2Brush}">
+                                                    <Run Text="{Binding DurationText}" /><Run Text=" · " /><Run Text="{Binding SourceSizeText}" /><Run Text=" · " /><Run Text="{Binding FromText}" />
+                                                </TextBlock>
+                                                <TextBlock Grid.Row="1" Classes="caption" l:Tr.Text="Sonra" />
+                                                <TextBlock Grid.Row="1" Grid.Column="1" Classes="trim" FontSize="13" ToolTip.Tip="{Binding PresetName}">
+                                                    <Run Text="{Binding ToText}" FontWeight="SemiBold" /><Run Text="{Binding AfterText}" Foreground="{DynamicResource Text2Brush}" /><Run Text="   " /><Run Text="{Binding PresetName}" Foreground="{DynamicResource Text3Brush}" />
+                                                </TextBlock>
+                                            </Grid>
+                                            <Grid ColumnDefinitions="50,*,Auto" Margin="0,3,0,0" IsVisible="{Binding HasStarted}">
+                                                <TextBlock Text="{Binding PercentText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <ProgressBar Grid.Column="1" VerticalAlignment="Center" Value="{Binding Progress, Mode=OneWay}"
+                                                             Classes.done="{Binding StatusKind, Converter={x:Static l:Convert.Is}, ConverterParameter=done}"
+                                                             Classes.err="{Binding StatusKind, Converter={x:Static l:Convert.Is}, ConverterParameter=err}"
+                                                             Classes.pause="{Binding StatusKind, Converter={x:Static l:Convert.Is}, ConverterParameter=pause}" />
+                                                <TextBlock Grid.Column="2" Classes="caption trim" MaxWidth="250" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                           Text="{Binding DetailText}" ToolTip.Tip="{Binding DetailText}" />
+                                            </Grid>
+                                            <TextBlock Classes="caption trim" FontSize="12" Margin="50,0,0,0" Text="{Binding RateText}" ToolTip.Tip="{Binding RateText}"
+                                                       IsVisible="{Binding HasRate}" />
+                                        </StackPanel>
+
+                                        <Border Grid.Column="2" Margin="16,0,0,0" Classes="status" VerticalAlignment="Center"
+                                                Classes.run="{Binding StatusKind, Converter={x:Static l:Convert.Is}, ConverterParameter=run}"
+                                                Classes.done="{Binding StatusKind, Converter={x:Static l:Convert.Is}, ConverterParameter=done}"
+                                                Classes.err="{Binding StatusKind, Converter={x:Static l:Convert.Is}, ConverterParameter=err}"
+                                                Classes.pause="{Binding StatusKind, Converter={x:Static l:Convert.Is}, ConverterParameter=pause}">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock Classes="icon" FontSize="11" Text="{Binding StatusKind, Converter={x:Static vm:Glyphs.Status}}" />
+                                                <TextBlock Text="{Binding StatusLabel}" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- Her satırın kendi kaldırma düğmesi: sağ tık menüsünü bilmeyen de dosyayı listeden çıkarabilsin -->
+                                        <Button Grid.Column="3" Classes="ghost" Width="32" MinHeight="32" Padding="0" Margin="6,0,-8,0" VerticalAlignment="Center"
+                                                CommandParameter="{Binding}" Command="{Binding $parent[ListBox].((vm:QueueViewModel)DataContext).RemoveJobCommand}"
+                                                l:Tr.ToolTip="Kuyruktan kaldır" l:Tr.Name="Kuyruktan kaldır">
+                                            <TextBlock Classes="icon" Text="&#xE711;" FontSize="12" />
+                                        </Button>
+                                    </Grid>
+
+                                    <!-- Satır içi hata ve önerilen düzeltme -->
+                                    <Border Margin="94,10,0,0" Padding="14,10" CornerRadius="10" Background="{DynamicResource ErrorSoftBrush}" IsVisible="{Binding HasError}">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Classes="fix" Margin="12,0,0,0" IsVisible="{Binding HasFixButton}"
+                                                    Content="{Binding FixLabel}" CommandParameter="{Binding}"
+                                                    Command="{Binding $parent[ListBox].((vm:QueueViewModel)DataContext).ApplyFixCommand}" />
+                                            <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource ErrorTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13.5" />
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Satır sürüklenirken bırakılacağı yeri gösteren çizgi; konumu arka koddan verilir -->
+                    <Border x:Name="DropLine" Grid.Row="1" Height="2" Margin="12,0" CornerRadius="1" VerticalAlignment="Top"
+                            Background="{DynamicResource AccentBrush}" IsHitTestVisible="False" IsVisible="False" />
+
+                    <!-- Boş durum: ne yapılacağını üç adımda söyler -->
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="40" IsVisible="{Binding IsEmpty}">
+                        <Border Width="96" Height="96" CornerRadius="48" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center">
+                            <TextBlock Classes="icon" Text="&#xE898;" FontSize="38" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" />
+                        </Border>
+                        <TextBlock Classes="title" FontSize="24" l:Tr.Text="Dosya veya klasörleri buraya bırakın" HorizontalAlignment="Center" Margin="0,22,0,8" />
+                        <TextBlock Classes="body" l:Tr.Text="Video ve ses dosyalarını toplu halde başka biçime dönüştürün." HorizontalAlignment="Center" TextAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0" Spacing="8">
+                            <Button Classes="primary" MinHeight="44" Padding="26,0" l:Tr.Content="Dosya seç" Command="{Binding AddFilesCommand}" />
+                            <Button MinHeight="44" Padding="22,0" l:Tr.Content="Klasör seç" Command="{Binding AddFolderCommand}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,34,0,0" Spacing="10">
+                            <Border Classes="stepNo"><TextBlock Text="1" /></Border>
+                            <TextBlock l:Tr.Text="Dosyaları ekleyin" VerticalAlignment="Center" Margin="0,0,14,0" />
+                            <Border Classes="stepNo"><TextBlock Text="2" /></Border>
+                            <TextBlock l:Tr.Text="Biçimi ve kaliteyi seçin" VerticalAlignment="Center" Margin="0,0,14,0" />
+                            <Border Classes="stepNo"><TextBlock Text="3" /></Border>
+                            <TextBlock l:Tr.Text="Başlatın" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Classes="caption" l:Tr.Text="Sürükle bırak · Ctrl+O dosya ekle · Ctrl+K ara" HorizontalAlignment="Center" Margin="0,22,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <!-- Fareyle yapılabilen ama görünmeyen işler: sıralama, çoklu seçim, sağ tık menüsü -->
+            <TextBlock Grid.Row="4" Classes="caption" Margin="2,10,0,0" IsVisible="{Binding !IsEmpty}"
+                       l:Tr.Text="İpucu: birden çok dosya seçmek için Ctrl ya da Shift ile tıklayın, sıralamak için sürükleyin; birleştirme ve klasörde gösterme gibi işlemler sağ tık menüsündedir." />
+        </Grid>
+
+        <!-- ================= 2 · Biçim ve kalite: seçili dosya(lar), seçim yoksa hepsi ================= -->
+        <Border Grid.Column="1" Width="460" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0"
+                IsVisible="{Binding !IsEmpty}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="24,22,24,24">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Border Classes="stepNo"><TextBlock Text="2" /></Border>
+                        <TextBlock Classes="stepTitle" l:Tr.Text="Biçim ve kalite" />
+                    </StackPanel>
+
+                    <!-- Kime uygulanıyor: tek dosya, seçilenler ya da hepsi -->
+                    <Border Classes="sunken" Margin="0,16,0,0">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Classes="ghost link" MinHeight="30" VerticalAlignment="Top" Margin="8,-4,-8,0"
+                                        Command="{Binding ClearSelectionCommand}" IsVisible="{Binding !IsAllFiles}" l:Tr.Content="Tüm dosyalar"
+                                        l:Tr.ToolTip="Seçimi kaldırır; buradaki seçimler yeniden bütün dosyalara uygulanır (Esc)" />
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="{Binding SelectionTitle}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Text2Brush}" Text="{Binding SelectionText}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <!-- Boyut karşılaştırması: tek dosyada o dosya, yoksa seçilenlerin ya da hepsinin toplamı -->
+                            <DockPanel Margin="0,12,0,0">
+                                <TextBlock DockPanel.Dock="Right" FontSize="13">
+                                    <Run Text="{Binding SelectionSourceText}" /><Run Text="  →  " /><Run Text="{Binding SelectionEstimateText}" FontWeight="SemiBold" />
+                                </TextBlock>
+                                <TextBlock Classes="caption" l:Tr.Text="Dosya boyutu" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ProgressBar Height="8" MinHeight="8" CornerRadius="4" Margin="0,8,0,2" Background="{DynamicResource StrongTrackBrush}"
+                                         Value="{Binding SelectionRatio, Mode=OneWay}" l:Tr.ToolTip="Dönüşümden sonraki boyutun şimdikine oranı" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Birden çok satır seçiliyken: tek dosyada birleştir -->
+                    <Button Margin="0,14,0,0" MinHeight="40" HorizontalAlignment="Stretch" Command="{Binding MergeSelectedCommand}"
+                            l:Tr.ToolTip="Seçili dosyaları listedeki sırayla uç uca ekler (Ctrl+M)" IsVisible="{Binding CanMerge}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Classes="icon" Text="&#xE71B;" />
+                            <TextBlock Text="{Binding MergeLabel}" />
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Seçili satır birleştirilmiş bir işse: parçalar ve nasıl birleştirileceği -->
+                    <Border Classes="sunken" Margin="0,12,0,0" IsVisible="{Binding IsMergedSelected}">
+                        <StackPanel Spacing="8">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Classes="ghost" l:Tr.Content="Ayır" MinHeight="30" Command="{Binding SplitSelectedCommand}"
+                                        l:Tr.ToolTip="Birleştirmeyi geri alır; dosyalar yeniden ayrı satırlar olur" />
+                                <TextBlock l:Tr.Text="Birleştirilecek dosyalar" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock Classes="caption" FontSize="13" Text="{Binding SelectedJob.PartsText}" />
+                            <TextBlock Classes="caption" FontSize="13" Text="{Binding SelectedJob.MergeNote}" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Classes="panelLabel" l:Tr.Text="Ne için dönüştürülsün?" />
+                    <!-- Ön ayarın grubu, adın altında küçük yazıyla: açılır listede gruplar kendiliğinden ayırt edilir -->
+                    <ComboBox ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}" HorizontalAlignment="Stretch" MinHeight="50"
+                              l:Tr.Name="Ön ayar" l:Tr.Placeholder="Bir ön ayar seçin">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="core:Preset">
+                                <StackPanel Margin="0,3">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                    <TextBlock Classes="caption trim" FontSize="12" MaxWidth="370" HorizontalAlignment="Left">
+                                        <Run Text="{Binding Group}" /><Run Text=" · " /><Run Text="{Binding Description}" />
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <Border Classes="note" Margin="0,12,0,0" IsVisible="{Binding IsMixedPresets}">
+                        <TextBlock TextWrapping="Wrap" FontSize="13"
+                                   l:Tr.Text="Bu dosyalar farklı ön ayarlar kullanıyor. Yukarıdan birini seçerseniz hepsine uygulanır." />
+                    </Border>
+
+                    <Border Classes="sunken" Margin="0,12,0,0" IsVisible="{Binding ShowTargetSizeNote}">
+                        <TextBlock Classes="body" FontSize="13.5" Text="{Binding TargetSizeNote}" />
+                    </Border>
+
+                    <StackPanel IsVisible="{Binding ShowQuality}">
+                        <TextBlock Classes="panelLabel" l:Tr.Text="Kalite" />
+                        <!-- Dört seviye yan yana; seçili olanın açıklaması altında yazar. Tek dosyada her seviyenin tahmini boyutu da görünür. -->
+                        <ListBox Classes="cards fourcol quality" ItemsSource="{Binding QualityLevels}" SelectedItem="{Binding SelectedQuality}" Margin="0,0,-6,0"
+                                 l:Tr.Name="Kalite">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:QualityLevel">
+                                    <StackPanel Spacing="1" VerticalAlignment="Center" ToolTip.Tip="{Binding Hint}">
+                                        <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
+                                        <TextBlock Classes="caption" FontSize="12" TextAlignment="Center" Text="{Binding SizeText}"
+                                                   IsVisible="{Binding SizeText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Classes="caption" Margin="2,0,0,0">
+                            <Run Text="{Binding SelectedQuality.Name}" /><Run Text=": " /><Run Text="{Binding SelectedQuality.Hint}" />
+                        </TextBlock>
+                    </StackPanel>
+
+                    <!-- Ayrıntılı ayarlar: "Tüm ayarlar" sayfasındaki satırların aynısı, bölüm bölüm. Değişiklik üstte yazan hedefe uygulanır. -->
+                    <DockPanel Margin="0,18,0,10">
+                        <Border DockPanel.Dock="Right" Background="{DynamicResource SunkenBrush}" CornerRadius="11" Padding="3"
+                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                l:Tr.ToolTip="Uzman, gelişmiş ayarları ve karşılık gelen FFmpeg bayraklarını da gösterir">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <RadioButton Classes="seg" GroupName="queueMode" l:Tr.Content="Basit" IsChecked="{Binding !Editor.ExpertMode, Mode=OneWay}" />
+                                <RadioButton Classes="seg" GroupName="queueMode" l:Tr.Content="Uzman" IsChecked="{Binding Editor.ExpertMode}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock FontSize="14" FontWeight="SemiBold" l:Tr.Text="Ayrıntılı ayarlar" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Border Classes="note" Margin="0,0,0,10" IsVisible="{Binding !CanEditSettings}">
+                        <TextBlock TextWrapping="Wrap" FontSize="13"
+                                   l:Tr.Text="Dönüştürülmekte olan dosyanın ayarları değiştirilemez. Önce durdurun ya da bitmesini bekleyin." />
+                    </Border>
+                    <StackPanel IsEnabled="{Binding CanEditSettings}">
+                        <!-- Bölümler sekme gibi: bir seferde yalnızca seçili bölümün ayarları görünür -->
+                        <ListBox Classes="chips sections" ItemsSource="{Binding Editor.Sections}" SelectedItem="{Binding Editor.SelectedSection}"
+                                 l:Tr.Name="Ayar bölümleri">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SettingSectionViewModel"><TextBlock Text="{Binding Title}" /></DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <Border Classes="sunken" Padding="0" Margin="0,4,0,0">
+                            <StackPanel>
+                                <TextBlock Classes="caption" Margin="16,12" Text="{Binding Editor.SelectedSection.Subtitle}" />
+                                <ItemsControl ItemsSource="{Binding Editor.SelectedSection.Visible}" l:Tr.Name="Ayrıntılı ayarlar">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SettingItemViewModel">
+                                            <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Padding="16,12,16,14">
+                                                <StackPanel Spacing="4">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
+                                                        <Border CornerRadius="6" Background="{DynamicResource ExpertSoftBrush}" Padding="7,1" VerticalAlignment="Center"
+                                                                IsVisible="{Binding IsExpert}">
+                                                            <TextBlock l:Tr.Text="UZMAN" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ExpertTextBrush}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Classes="caption" FontSize="13" Text="{Binding Help}" />
+                                                    <TextBlock Classes="mono" FontSize="11.5" Foreground="{DynamicResource Text3Brush}" Text="{Binding Flag}"
+                                                               IsVisible="{Binding ShowFlag}" />
+                                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Editor}" Margin="0,6,0,0" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Seçimin yol açtığı uyarılar (ör. bu dosya türü bu codec'i taşımaz) -->
+                    <ItemsControl ItemsSource="{Binding Editor.Warnings}" Margin="0,10,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Border Classes="warning" Padding="12,8" Margin="0,0,0,6">
+                                    <TextBlock Text="{Binding}" FontSize="13" TextWrapping="Wrap" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Tek dosyaya özgü işler: önizleme ve ayarların büyük ekranı -->
+                    <UniformGrid Columns="2" Margin="0,6,0,0" IsVisible="{Binding HasSelection}">
+                        <Button Margin="0,0,4,0" MinHeight="42" HorizontalAlignment="Stretch" Command="{Binding OpenPreviewCommand}"
+                                l:Tr.ToolTip="Videodan kısa bir örneği şimdiki ayarlarla kodlar; kaynak ile çıktıyı yan yana gösterir">
+                            <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="&#xE7B3;" /><TextBlock l:Tr.Text="Önizle" /></StackPanel>
+                        </Button>
+                        <Button Margin="4,0,0,0" MinHeight="42" HorizontalAlignment="Stretch" Command="{Binding OpenSettingsCommand}"
+                                l:Tr.ToolTip="Ayarları büyük ekranda açar: ayar arama, FFmpeg komutu ve ön ayar olarak kaydetme">
+                            <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="&#xE9E9;" /><TextBlock l:Tr.Text="Tüm ayarlar" /></StackPanel>
+                        </Button>
+                    </UniformGrid>
+                    <TextBlock Classes="caption" Margin="2,6,0,0" IsVisible="{Binding !HasSelection}"
+                               l:Tr.Text="Önizleme ve ön ayar olarak kaydetme için listeden tek bir dosya seçin." />
+
+                    <!-- Kaynağın ayrıntıları: dosya, video, her ses ve altyazı parçası ayrı satırda -->
+                    <Expander l:Tr.Header="Medya ayrıntıları" Margin="0,16,0,0" IsExpanded="{Binding ShowDetails}"
+                              l:Tr.Name="Medya ayrıntıları" l:Tr.ToolTip="Dosyadaki video, ses ve altyazı parçaları"
+                              IsVisible="{Binding SelectedJob.HasDetails, FallbackValue=False}">
+                        <Border Classes="sunken">
+                            <StackPanel>
+                                <ItemsControl ItemsSource="{Binding SelectedJob.Details}" l:Tr.Name="Medya ayrıntıları listesi">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="probe:MediaDetailRow">
+                                            <Grid ColumnDefinitions="96,*" Margin="0,0,0,10">
+                                                <TextBlock Classes="caption trim" Text="{Binding Label}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13" TextWrapping="Wrap" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Classes="ghost" HorizontalAlignment="Left" MinHeight="30" Margin="-10,0,0,0" Command="{Binding CopyDetailsCommand}"
+                                        l:Tr.ToolTip="Ayrıntıları düz metin olarak panoya kopyalar">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Classes="icon" Text="&#xE8C8;" FontSize="13" />
+                                        <TextBlock l:Tr.Text="Panoya kopyala" FontSize="13" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Expander>
+
+                    <!-- Meraklısına: kodlayıcı, çalışacak komut ve FFmpeg'in yazdıkları -->
+                    <Expander l:Tr.Header="Teknik ayrıntılar" Margin="0,10,0,0" IsVisible="{Binding HasSelection}"
+                              l:Tr.ToolTip="Kullanılacak kodlayıcı, FFmpeg komutu ve günlük">
+                        <StackPanel Spacing="8">
+                            <Border Classes="sunken">
+                                <DockPanel>
+                                    <TextBlock Classes="icon" Text="&#xE7F4;" Foreground="{DynamicResource AccentBrush}" FontSize="18" Margin="0,0,12,0" />
+                                    <StackPanel>
+                                        <TextBlock l:Tr.Text="Kodlayıcı" />
+                                        <TextBlock Classes="caption" Text="{Binding SelectedJob.EncoderText}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <TextBlock Classes="caption" l:Tr.Text="FFmpeg komutu" Margin="2,6,0,0" />
+                            <TextBox Classes="code" MaxHeight="260" Text="{Binding SelectedJob.CommandText, Mode=OneWay}" l:Tr.Name="FFmpeg komutu" />
+                            <TextBlock Classes="caption" l:Tr.Text="Günlük" Margin="2,6,0,0" />
+                            <TextBox Classes="code" Height="200" Text="{Binding SelectedJob.LogText, Mode=OneWay}" l:Tr.Name="Günlük" />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- ================= 3 · Kaydet ve başlat: çalıştırma düğmelerinin tek yeri ================= -->
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,1,0,0" Padding="28,14,24,16" IsVisible="{Binding !IsEmpty}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0" Spacing="8">
+                    <!-- Başlat'a basınca ne olacağı: kaç dosya, toplam süre, şimdiki ve tahmini boyut -->
+                    <TextBlock Classes="caption trim" MaxWidth="320" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Text="{Binding BatchText}" IsVisible="{Binding !IsRunning}" />
+                    <Button MinHeight="46" Command="{Binding StartSelectedCommand}" IsVisible="{Binding HasSelection}"
+                            l:Tr.ToolTip="Yalnızca seçili dosyaları dönüştürür (Ctrl+Enter)">
+                        <TextBlock l:Tr.Text="Seçilenleri dönüştür" />
+                    </Button>
+                    <!-- Çalışırken: duraklat / durdur -->
+                    <Button MinHeight="46" Command="{Binding PauseResumeCommand}" IsVisible="{Binding IsRunning}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Classes="icon" Text="{Binding IsPaused, Converter={x:Static vm:Glyphs.PauseResume}}" />
+                            <TextBlock Text="{Binding IsPaused, Converter={x:Static vm:Glyphs.PauseResumeLabel}}" />
+                        </StackPanel>
+                    </Button>
+                    <Button MinHeight="46" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="&#xE71A;" /><TextBlock l:Tr.Text="Durdur" /></StackPanel>
+                    </Button>
+                    <Button Classes="primary" MinHeight="46" Padding="30,0" FontSize="15" Command="{Binding StartCommand}" IsVisible="{Binding !IsRunning}"
+                            l:Tr.ToolTip="Listede bekleyen bütün dosyaları dönüştürür">
+                        <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="icon" Text="&#xE768;" /><TextBlock l:Tr.Text="Dönüştürmeyi başlat" /></StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <Border DockPanel.Dock="Left" Classes="stepNo" Margin="0,0,14,0"><TextBlock Text="3" /></Border>
+                <Panel VerticalAlignment="Center">
+                    <!-- Beklerken: çıktıların nereye gideceği -->
+                    <StackPanel IsVisible="{Binding !IsRunning}" Spacing="1">
+                        <TextBlock Classes="caption" l:Tr.Text="Kaydedilecek yer" />
+                        <!-- Yer dar kalırsa klasör yolu kısalır; "Değiştir" her zaman görünür -->
+                        <DockPanel HorizontalAlignment="Left">
+                            <TextBlock DockPanel.Dock="Left" Classes="icon" Text="&#xE8B7;" FontSize="15" Margin="0,0,8,0" Foreground="{DynamicResource Text3Brush}" />
+                            <Button DockPanel.Dock="Right" Classes="ghost link" MinHeight="28" Margin="8,0,0,0" l:Tr.Content="Değiştir"
+                                    Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenExportCommand}"
+                                    l:Tr.ToolTip="Kayıt klasörünü, dosya adlarını ve toplu iş seçeneklerini değiştirin" />
+                            <TextBlock Classes="trim" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Text="{Binding DestinationText}" ToolTip.Tip="{Binding DestinationText}" />
+                        </DockPanel>
+                    </StackPanel>
+                    <!-- Çalışırken: genel ilerleme -->
+                    <StackPanel IsVisible="{Binding IsRunning}" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Classes="trim" Text="{Binding BatchText}" ToolTip.Tip="{Binding BatchText}" />
+                        <ProgressBar Value="{Binding OverallProgress, Mode=OneWay}" Classes.pause="{Binding IsPaused}" />
+                    </StackPanel>
+                </Panel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

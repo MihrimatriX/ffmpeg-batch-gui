@@ -24,7 +24,8 @@ public class ThemePaletteTests
 
     /// <summary>Paletteki fırçalar: anahtar → renk (#AARRGGBB).</summary>
     private static Dictionary<string, string> Palette(string name) =>
-        XDocument.Load(Path.Combine(AppFolder, "Themes", $"Colors.{name}.xaml")).Root!
+        XDocument.Load(Path.Combine(AppFolder, "Themes", "Palette.axaml")).Descendants()
+            .Single(e => e.Name.LocalName == "ResourceDictionary" && (string?)e.Attribute(Xaml + "Key") == name)
             .Elements().Where(e => e.Name.LocalName == "SolidColorBrush")
             .ToDictionary(e => (string)e.Attribute(Xaml + "Key")!, e => (string)e.Attribute("Color")!);
 
@@ -33,7 +34,7 @@ public class ThemePaletteTests
         var separator = Path.DirectorySeparatorChar;
         return Directory.EnumerateFiles(AppFolder, pattern, SearchOption.AllDirectories)
             .Where(p => !p.Contains($"{separator}bin{separator}") && !p.Contains($"{separator}obj{separator}"))
-            .Where(p => !Path.GetFileName(p).StartsWith("Colors.", StringComparison.Ordinal));
+            .Where(p => !Path.GetFileName(p).StartsWith("Palette.", StringComparison.Ordinal));
     }
 
     private static string Short(string path) => Path.GetRelativePath(AppFolder, path).Replace('\\', '/');
@@ -58,7 +59,7 @@ public class ThemePaletteTests
         var problems = new List<string>();
         var asked = new HashSet<string>();
 
-        foreach (var file in Sources("*.xaml"))
+        foreach (var file in Sources("*.axaml"))
         {
             var text = File.ReadAllText(file);
             foreach (Match m in Regex.Matches(text, @"\{DynamicResource (\w+)\}"))
@@ -72,7 +73,7 @@ public class ThemePaletteTests
                     problems.Add($"{Short(file)}: “{m.Groups[1].Value}” StaticResource ile okunuyor; DynamicResource olmalı.");
         }
         foreach (var file in Sources("*.cs"))
-            foreach (Match m in Regex.Matches(File.ReadAllText(file), @"SetResourceReference\([^,]+,\s*""(\w+)""\)"))
+            foreach (Match m in Regex.Matches(File.ReadAllText(file), @"GetResourceObservable\(""(\w+)""\)"))
             {
                 asked.Add(m.Groups[1].Value);
                 if (!palette.Contains(m.Groups[1].Value)) problems.Add($"{Short(file)}: “{m.Groups[1].Value}” palette yok.");

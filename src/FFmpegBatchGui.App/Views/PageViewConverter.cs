@@ -1,8 +1,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Data;
+using Avalonia.Controls;
+using Avalonia.Data.Converters;
 using FFmpegBatchGui.App.ViewModels;
 
 namespace FFmpegBatchGui.App.Views;
@@ -18,15 +17,17 @@ namespace FFmpegBatchGui.App.Views;
 /// </summary>
 public sealed class PageViewConverter : IValueConverter
 {
+    public static readonly PageViewConverter Instance = new();
+
     // Zayıf tablo: "Tüm ayarlar" gibi her açılışta yeniden oluşturulan sayfalar kapanınca görünümleriyle birlikte toplanır.
-    private readonly ConditionalWeakTable<object, FrameworkElement> _views = new();
+    private readonly ConditionalWeakTable<object, Control> _views = new();
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is null ? null : _views.GetValue(value, Create);
 
-    private static FrameworkElement Create(object page)
+    private static Control Create(object page)
     {
-        FrameworkElement view = page switch
+        Control view = page switch
         {
             QueueViewModel => new QueueView(),
             SettingsViewModel => new SettingsView(),
@@ -35,7 +36,7 @@ public sealed class PageViewConverter : IValueConverter
             PresetsViewModel => new PresetsView(),
             HistoryViewModel => new HistoryView(),
             AppSettingsViewModel => new AppSettingsView(),
-            _ => new ContentPresenter { Content = page }
+            _ => new ContentControl { Content = page }
         };
         view.DataContext = page;
         return view;

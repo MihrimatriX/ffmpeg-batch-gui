@@ -3,16 +3,15 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
-    <!-- Yalnızca bildirim alanı simgesi (NotifyIcon) için; arayüzün tamamı WPF'tir. -->
+    <!-- Yalnızca bildirim alanı simgesi (NotifyIcon) için: Avalonia'nın tepsi simgesi Windows bildirimi gösteremez. -->
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>FFmpegBatchGui.App</RootNamespace>
     <AssemblyName>FFmpegBatchGui</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <!-- WPF Fluent teması (ThemeMode) .NET 10'da hâlâ "deneysel" işaretli -->
-    <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <SatelliteResourceLanguages>tr;en</SatelliteResourceLanguages>
+    <!-- Bağlamalar derlenir: adı yanlış yazılmış bir özellik çalışırken değil, derlerken yakalanır. -->
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,16 +19,19 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.4" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.4" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.4" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Pencere ve tepsi simgesi buradan yüklenir (tools/make-icon.py ile üretilir). -->
-    <Resource Include="Assets\app.ico" />
+    <AvaloniaResource Include="Assets\app.ico" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- WinForms'un örtük using'leri WPF türleriyle çakışır (Application, Button, Color…); gereken yerde açıkça yazılır. -->
+    <!-- WinForms'un örtük using'leri Avalonia türleriyle çakışır (Application, Button, Color…); gereken yerde açıkça yazılır. -->
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
     <!-- Loc.T("…"): arayüz metinlerinin çevirisi -->

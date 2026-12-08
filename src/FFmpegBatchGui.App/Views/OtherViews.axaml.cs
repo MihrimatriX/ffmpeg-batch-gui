@@ -1,5 +1,5 @@
-using System.Windows;
-using System.Windows.Controls;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
 using FFmpegBatchGui.App.ViewModels;
 
 namespace FFmpegBatchGui.App.Views;
@@ -13,7 +13,7 @@ public partial class PresetsView : UserControl
 {
     public PresetsView() => InitializeComponent();
 
-    private void OnMetaChanged(object sender, RoutedEventArgs e) => (DataContext as PresetsViewModel)?.SaveMeta();
+    private void OnMetaChanged(object? sender, RoutedEventArgs e) => (DataContext as PresetsViewModel)?.SaveMeta();
 }
 
 public partial class HistoryView : UserControl

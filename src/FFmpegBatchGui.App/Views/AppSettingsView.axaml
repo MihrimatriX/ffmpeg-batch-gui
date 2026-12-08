@@ -1,0 +1,189 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:FFmpegBatchGui.App.Infrastructure"
+             xmlns:vm="using:FFmpegBatchGui.App.ViewModels"
+             x:Class="FFmpegBatchGui.App.Views.AppSettingsView"
+             x:DataType="vm:AppSettingsViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.rowLabel">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Width" Value="150" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <!-- Simge yokken pencereyi gizlemek onu geri getirilemez kılardı; bu iki seçenek simgeye bağlıdır -->
+        <Style Selector="StackPanel.dependent:disabled"><Setter Property="Opacity" Value="0.5" /></Style>
+    </UserControl.Styles>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,26,28,40" MaxWidth="920" HorizontalAlignment="Left" Spacing="18">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="title" l:Tr.Text="Ayarlar" />
+                <TextBlock Classes="body" l:Tr.Text="FFmpeg'in yeri, algılanan kodlayıcılar, görünüm, Windows ile bütünleşme ve uygulama verileri" />
+            </StackPanel>
+
+            <!-- FFmpeg -->
+            <Border Classes="card">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Classes="primary" l:Tr.Content="FFmpeg klasörünü seç…" Command="{Binding BrowseFFmpegCommand}" />
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="section" Text="FFmpeg" />
+                            <TextBlock Classes="caption" FontSize="13" Text="{Binding Version}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto" Margin="0,16,0,0">
+                        <TextBlock Text="ffmpeg" Foreground="{DynamicResource Text3Brush}" Margin="0,0,0,6" />
+                        <TextBlock Grid.Column="1" Classes="mono" FontSize="13" Foreground="{DynamicResource TextBrush}" Text="{Binding FFmpegPath}" />
+                        <TextBlock Grid.Row="1" Text="ffprobe" Foreground="{DynamicResource Text3Brush}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Classes="mono" FontSize="13" Foreground="{DynamicResource TextBrush}" Text="{Binding FFprobePath}" />
+                    </Grid>
+                    <Border Classes="warning" Margin="0,16,0,0" IsVisible="{Binding Missing}">
+                        <StackPanel Spacing="10">
+                            <TextBlock TextWrapping="Wrap"
+                                       l:Tr.Text="FFmpeg bulunamadı. Aşağıdaki düğmeyle tek tıkla indirebilir ya da kendi indirdiğiniz “full” sürümün klasörünü seçebilirsiniz." />
+                            <WrapPanel>
+                                <Button Content="gyan.dev (full)" Margin="0,0,8,0" Command="{Binding OpenLinkCommand}" CommandParameter="https://www.gyan.dev/ffmpeg/builds/" />
+                                <Button Content="BtbN (GitHub)" Command="{Binding OpenLinkCommand}" CommandParameter="https://github.com/BtbN/FFmpeg-Builds/releases" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Uygulama içinden indirme: yönetici izni ve PATH gerekmez -->
+                    <DockPanel Margin="0,16,0,0">
+                        <Button DockPanel.Dock="Right" Classes="ghost" l:Tr.Content="İptal" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding CancelDownloadCommand}"
+                                IsVisible="{Binding IsDownloading}" />
+                        <Button DockPanel.Dock="Right" Content="{Binding DownloadLabel}" Margin="16,0,0,0" VerticalAlignment="Top"
+                                Command="{Binding DownloadFFmpegCommand}" IsEnabled="{Binding CanDownload}" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Classes="caption" FontSize="13"
+                                       l:Tr.Text="Yaklaşık 150 MB indirilir (BtbN GPL derlemesi: SVT-AV1, zscale, libvmaf ve tüm donanım kodlayıcıları). Dosya denenip doğrulandıktan sonra kullanıcı klasörünüze kurulur; yönetici izni gerekmez." />
+                            <StackPanel Margin="0,10,0,0" Spacing="6" IsVisible="{Binding IsDownloading}">
+                                <ProgressBar Maximum="100" Value="{Binding DownloadPercent, Mode=OneWay}" IsIndeterminate="{Binding !DownloadSizeKnown}"
+                                             l:Tr.Name="FFmpeg indirme ilerlemesi" />
+                                <TextBlock Classes="caption" FontSize="13" Text="{Binding DownloadText}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Kodlayıcılar -->
+            <Border Classes="card">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" l:Tr.Content="Yeniden algıla" Command="{Binding RedetectCommand}" />
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="section" l:Tr.Text="Kodlayıcılar" />
+                            <TextBlock Classes="caption" FontSize="14" Text="{Binding HardwareSummary}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock Classes="body" Margin="0,12,0,12"
+                               l:Tr.Text="Donanım kodlayıcıları listede görünmekle kalmaz, açılışta tek karelik deneme kodlamasıyla doğrulanır. Doğrulanmayanlar (sürücü eksik, kart desteklemiyor) kullanılmaz; ön ayar otomatikse işlemciye geçilir." />
+                    <ItemsControl ItemsSource="{Binding Encoders}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Border CornerRadius="8" Background="{DynamicResource SurfaceBrush}" Padding="10,5" Margin="0,0,8,8">
+                                    <TextBlock Classes="mono" Foreground="{DynamicResource TextBrush}" Text="{Binding}" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Görünüm -->
+            <Border Classes="card">
+                <StackPanel>
+                    <TextBlock Classes="section" l:Tr.Text="Görünüm" />
+                    <TextBlock Classes="body" Margin="0,12,0,14"
+                               l:Tr.Text="Koyu ya da açık renkler; seçince hemen değişir. “Windows ile aynı” seçilirse Windows'taki uygulama rengi ayarı izlenir (Ayarlar › Kişiselleştirme › Renkler) ve o değişince uygulama da değişir." />
+                    <DockPanel>
+                        <TextBlock Classes="rowLabel" l:Tr.Text="Tema" />
+                        <ListBox Classes="segmented" ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding SelectedTheme}" l:Tr.Name="Tema" />
+                    </DockPanel>
+                    <DockPanel Margin="0,14,0,0">
+                        <TextBlock Classes="rowLabel" l:Tr.Text="Dil" />
+                        <ListBox Classes="segmented" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage}" l:Tr.Name="Dil" />
+                    </DockPanel>
+                    <TextBlock Classes="caption" Foreground="{DynamicResource WarningTextBrush}" Margin="150,8,0,0" Text="{Binding LanguageNote}"
+                               IsVisible="{Binding LanguageNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Tepsi -->
+            <Border Classes="card">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="section" l:Tr.Text="Sistem tepsisi ve bildirimler" />
+                    <TextBlock Classes="body" Margin="0,4,0,6"
+                               l:Tr.Text="Saatin yanındaki simge ilerlemeyi pencere kapalıyken de gösterir: üstüne gelince ne kadar kaldığı yazar, tıklayınca pencere açılır, sağ tıkla kuyruk başlatılır, duraklatılır ya da durdurulur. Kuyruk bittiğinde pencere önde değilse Windows bildirimi gelir (Dışa aktarma sayfasındaki “Bitince ses ve bildirim” açıkken)." />
+                    <Border Classes="sunken">
+                        <DockPanel>
+                            <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding ShowTrayIcon}" l:Tr.Name="Tepside simge göster" />
+                            <TextBlock Classes="label" l:Tr.Text="Tepside simge göster" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <StackPanel Classes="dependent" Spacing="8" IsEnabled="{Binding ShowTrayIcon}">
+                        <Border Classes="sunken">
+                            <DockPanel>
+                                <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding MinimizeToTray}" l:Tr.Name="Küçültünce tepsiye gizle" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="label" l:Tr.Text="Simge durumuna küçültünce tepsiye gizle" />
+                                    <TextBlock Classes="caption" l:Tr.Text="Pencere görev çubuğundan da kalkar; simgeye tıklayınca geri gelir." />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border Classes="sunken">
+                            <DockPanel>
+                                <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding CloseToTray}" l:Tr.Name="Kapatınca tepside devam et" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="label" l:Tr.Text="Dönüştürme sürerken pencere kapatılınca tepside devam et" />
+                                    <TextBlock Classes="caption"
+                                               l:Tr.Text="Kapalıyken pencereyi kapatmak, dönüştürmeyi durdurmak için onay ister. Tepsi menüsündeki “Çıkış” her zaman gerçekten çıkar." />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Dosya Gezgini -->
+            <Border Classes="card">
+                <StackPanel>
+                    <TextBlock Classes="section" l:Tr.Text="Dosya Gezgini" />
+                    <TextBlock Classes="body" Margin="0,12,0,14"
+                               l:Tr.Text="Uygulama açıkken bir dosyayı “Birlikte aç” ile ya da sağ tık menüsünden gönderirseniz ikinci bir pencere açılmaz; dosya açık pencerenin kuyruğuna eklenir." />
+                    <Border Classes="sunken">
+                        <DockPanel>
+                            <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding ExplorerMenuOn}" l:Tr.Name="Sağ tık menüsüne ekle" />
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="label" l:Tr.Text="Sağ tık menüsüne “FFmpeg Batch GUI ile dönüştür” ekle" />
+                                <TextBlock Classes="caption"
+                                           l:Tr.Text="Video ve ses dosyalarında, klasörlerde görünür; birkaç dosya birlikte seçilebilir. Windows 11'de “Daha fazla seçenek göster” altındadır. Yalnızca sizin kullanıcı hesabınıza eklenir, yönetici izni gerekmez." />
+                                <TextBlock Classes="caption" Foreground="{DynamicResource WarningTextBrush}" Margin="0,2,0,0" Text="{Binding ExplorerMenuNote}"
+                                           IsVisible="{Binding ExplorerMenuNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Veriler -->
+            <Border Classes="card">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" l:Tr.Content="Klasörü aç" Command="{Binding OpenDataFolderCommand}" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="section" l:Tr.Text="Uygulama verileri" />
+                            <TextBlock Classes="mono" FontSize="13" Foreground="{DynamicResource Text2Brush}" Text="{Binding DataFolder}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock Classes="body" Margin="0,12,0,0"
+                               l:Tr.Text="settings.json, presets.json, queue.json ve küçük resim önbelleği burada. Kuyruk, uygulama kapanırken kaydedilir ve açılışta geri yüklenir." />
+                    <TextBlock Classes="caption" Margin="0,16,0,0"><Run Text="{Binding AppVersion}" /><Run Text=" · side project GAMES" /></TextBlock>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

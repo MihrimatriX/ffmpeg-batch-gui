@@ -98,10 +98,6 @@
     <value> · {0} saved</value>
     <comment> · {0} yer kazanıldı</comment>
   </data>
-  <data name="s368C029A6D35C27B" xml:space="preserve">
-    <value> · {0}× speed</value>
-    <comment> · {0}× hız</comment>
-  </data>
   <data name="sAE5C620FAB65FBF9" xml:space="preserve">
     <value> · custom</value>
     <comment> · özel</comment>
@@ -238,10 +234,6 @@
     <value>Subfolder name</value>
     <comment>Alt klasör adı</comment>
   </data>
-  <data name="sCE009BF12D659651" xml:space="preserve">
-    <value>Subfolders are scanned and every file is analyzed automatically with ffprobe.</value>
-    <comment>Alt klasörler taranır, her dosya ffprobe ile otomatik analiz edilir.</comment>
-  </data>
   <data name="s508D081D3D37E20B" xml:space="preserve">
     <value>Crop bottom</value>
     <comment>Alttan kırp</comment>
@@ -342,10 +334,6 @@
     <value>Skipped</value>
     <comment>Atlandı</comment>
   </data>
-  <data name="s5CFCBA5D562AFE77" xml:space="preserve">
-    <value>Search settings</value>
-    <comment>Ayar ara</comment>
-  </data>
   <data name="s81B3FB206784027D" xml:space="preserve">
     <value>Search settings: keyint, loudnorm, HDR…</value>
     <comment>Ayar ara: keyint, loudnorm, HDR…</comment>
@@ -374,10 +362,6 @@
     <value>Review the settings or try the CPU encoder.</value>
     <comment>Ayarları gözden geçirin ya da işlemci kodlayıcıyı deneyin.</comment>
   </data>
-  <data name="sA387BE9CDCEFE33C" xml:space="preserve">
-    <value>Select a file in the list to see its settings.</value>
-    <comment>Ayarlarını görmek için listeden bir dosya seçin.</comment>
-  </data>
   <data name="s30F69661DB0AE901" xml:space="preserve">
     <value>Mirror</value>
     <comment>Ayna görüntüsü</comment>
@@ -397,10 +381,6 @@
   <data name="s0FD6554C5E552FC6" xml:space="preserve">
     <value>An output with the same name already exists; skipped as set in the options.</value>
     <comment>Aynı adlı çıktı zaten var; ayarlara göre atlandı.</comment>
-  </data>
-  <data name="s9711ACBD75766169" xml:space="preserve">
-    <value>Number of files converted at once. You can add new files and change the order.</value>
-    <comment>Aynı anda dönüştürülen dosya sayısı. Yeni dosya ekleyebilir, sırayı değiştirebilirsiniz.</comment>
   </data>
   <data name="s4519E1327B52F175" xml:space="preserve">
     <value>How many files at once, in what order</value>
@@ -630,10 +610,6 @@
     <value>Size</value>
     <comment>Boyut</comment>
   </data>
-  <data name="s481B69E46772197F" xml:space="preserve">
-    <value>Size comparison</value>
-    <comment>Boyut karşılaştırması</comment>
-  </data>
   <data name="s6D4F966C08CE970B" xml:space="preserve">
     <value>Size, frame rate, cropping and filters</value>
     <comment>Boyut, kare hızı, kırpma ve filtreler</comment>
@@ -737,10 +713,6 @@
   <data name="s9065AECA172232AC" xml:space="preserve">
     <value>For DaVinci Resolve and Avid; more widely supported on Windows than ProRes.</value>
     <comment>DaVinci Resolve ve Avid için; Windows'ta ProRes'ten daha yaygın desteklenir.</comment>
-  </data>
-  <data name="s702E40386588C2CD" xml:space="preserve">
-    <value>You can drag and drop more files or folders. Drag a row to change the order; right-click for more actions.</value>
-    <comment>Daha fazla dosya ya da klasör sürükleyip bırakabilirsiniz. Sırayı değiştirmek için satırı sürükleyin; sağ tıklayınca diğer işlemler açılır.</comment>
   </data>
   <data name="s874366C7EEF2D141" xml:space="preserve">
     <value>Better picture</value>
@@ -942,10 +914,6 @@
     <value>Stop</value>
     <comment>Durdur</comment>
   </data>
-  <data name="s8BD057388E28CFE9" xml:space="preserve">
-    <value>Status</value>
-    <comment>Durum</comment>
-  </data>
   <data name="s7DFDCA47DA4A58BB" xml:space="preserve">
     <value>Filter by status</value>
     <comment>Duruma göre süz</comment>
@@ -998,10 +966,6 @@ Yine de çıkılsın mı?</comment>
     <value>Converting</value>
     <comment>Dönüştürülüyor</comment>
   </data>
-  <data name="s4C4BADDEF68AD856" xml:space="preserve">
-    <value>After conversion</value>
-    <comment>Dönüşümden sonra</comment>
-  </data>
   <data name="s41C6C8B51E2DEC91" xml:space="preserve">
     <value>Fix applied; the file is ready to start again.</value>
     <comment>Düzeltme uygulandı; dosya yeniden başlatılmaya hazır.</comment>
@@ -1030,17 +994,9 @@ Yine de çıkılsın mı?</comment>
     <value>Export (.json)</value>
     <comment>Dışa aktar (.json)</comment>
   </data>
-  <data name="sF5DA82A3D8823F1E" xml:space="preserve">
-    <value>Export</value>
-    <comment>Dışa aktarma</comment>
-  </data>
   <data name="s97979CFBC46FB2A9" xml:space="preserve">
     <value>Choose another destination folder on the Export page.</value>
     <comment>Dışa aktarma ekranından başka bir hedef klasör seçin.</comment>
-  </data>
-  <data name="s7B023E645EE50BF8" xml:space="preserve">
-    <value>Export and batch</value>
-    <comment>Dışa aktarma ve toplu işlem</comment>
   </data>
   <data name="s97E248088561C95E" xml:space="preserve">
     <value>Extra video filter</value>
@@ -1062,10 +1018,6 @@ Yine de çıkılsın mı?</comment>
     <value>Attachments</value>
     <comment>Ekler</comment>
   </data>
-  <data name="sCDF5678DFCE5B7FB" xml:space="preserve">
-    <value>Graphics card</value>
-    <comment>Ekran kartı</comment>
-  </data>
   <data name="s5A08E9734D05DFA0" xml:space="preserve">
     <value>The graphics card does not support 10-bit encoding with this codec.</value>
     <comment>Ekran kartı bu codec'te 10-bit kodlamayı desteklemiyor.</comment>
@@ -1085,14 +1037,6 @@ Yine de çıkılsın mı?</comment>
   <data name="sE415C669E8331F9D" xml:space="preserve">
     <value>At once on the graphics card</value>
     <comment>Ekran kartında aynı anda</comment>
-  </data>
-  <data name="s3B0B2A718F71637C" xml:space="preserve">
-    <value>Increase the number of files converted at once on the graphics card</value>
-    <comment>Ekran kartında aynı anda dönüştürülen dosya sayısını artır</comment>
-  </data>
-  <data name="s74DBCFCB69AAC1AC" xml:space="preserve">
-    <value>Decrease the number of files converted at once on the graphics card</value>
-    <comment>Ekran kartında aynı anda dönüştürülen dosya sayısını azalt</comment>
   </data>
   <data name="s96FBA38142A31716" xml:space="preserve">
     <value>Reduce parallel jobs on the graphics card or choose the CPU encoder.</value>
@@ -1225,14 +1169,6 @@ Yine de çıkılsın mı?</comment>
   <data name="s58F5A25451B866E2" xml:space="preserve">
     <value>FFmpeg command</value>
     <comment>FFmpeg komutu</comment>
-  </data>
-  <data name="sF906D36191708203" xml:space="preserve">
-    <value>Hide the FFmpeg command</value>
-    <comment>FFmpeg komutunu gizle</comment>
-  </data>
-  <data name="s22F82B1086552196" xml:space="preserve">
-    <value>Show the FFmpeg command</value>
-    <comment>FFmpeg komutunu göster</comment>
   </data>
   <data name="sAACB522A6376E908" xml:space="preserve">
     <value>Update FFmpeg</value>
@@ -2154,10 +2090,6 @@ Yine de çıkılsın mı?</comment>
     <value>NVENC · graphics card</value>
     <comment>NVENC · ekran kartı</comment>
   </data>
-  <data name="sDBE444BDF8D95DF8" xml:space="preserve">
-    <value>Converts to</value>
-    <comment>Ne olacak</comment>
-  </data>
   <data name="sAE363D6B69425043" xml:space="preserve">
     <value>Where to save?</value>
     <comment>Nereye kaydedilsin?</comment>
@@ -2430,17 +2362,9 @@ Yine de çıkılsın mı?</comment>
     <value>No suitable encoder was found for the selected codec.</value>
     <comment>Seçili codec için uygun kodlayıcı bulunamadı.</comment>
   </data>
-  <data name="s468916BDAFF358E0" xml:space="preserve">
-    <value>Selected file</value>
-    <comment>Seçili dosya</comment>
-  </data>
   <data name="s364811D65FB59A0B" xml:space="preserve">
     <value>Some of the selected files could not be read or are still being analyzed; try again without them.</value>
     <comment>Seçili dosyalardan bazıları okunamadı ya da hâlâ analiz ediliyor; onlar olmadan yeniden deneyin.</comment>
-  </data>
-  <data name="s748A03BC70120E27" xml:space="preserve">
-    <value>Stops the selected files; queued ones go back to “Ready”</value>
-    <comment>Seçili dosyaları durdurur; sırada bekleyenler “Hazır”a döner</comment>
   </data>
   <data name="sB2080E26EE2C7C43" xml:space="preserve">
     <value>Joins the selected files end to end in list order (Ctrl+M)</value>
@@ -2634,10 +2558,6 @@ Yine de çıkılsın mı?</comment>
     <value>Batch</value>
     <comment>Toplu işlem</comment>
   </data>
-  <data name="s531AE59B889EFD1A" xml:space="preserve">
-    <value>All settings (codec, color, audio, subtitles…)</value>
-    <comment>Tüm ayarlar (codec, renk, ses, altyazı…)</comment>
-  </data>
   <data name="sA40ADDE32EFB55E8" xml:space="preserve">
     <value>Saved from the All settings page.</value>
     <comment>Tüm ayarlar ekranından kaydedildi.</comment>
@@ -2657,10 +2577,6 @@ Yine de çıkılsın mı?</comment>
   <data name="sF43A65AD826800A3" xml:space="preserve">
     <value>All</value>
     <comment>Tümü</comment>
-  </data>
-  <data name="sE5F16D93F44E1515" xml:space="preserve">
-    <value>Start all</value>
-    <comment>Tümünü başlat</comment>
   </data>
   <data name="s0F8B5CB2E84B210D" xml:space="preserve">
     <value>Turkish</value>
@@ -3510,10 +3426,6 @@ Yine de çıkılsın mı?</comment>
     <value>Priority</value>
     <comment>Öncelik</comment>
   </data>
-  <data name="sEED022CF088AFBB1" xml:space="preserve">
-    <value>Preview (source / output)</value>
-    <comment>Önizle (kaynak / çıktı)</comment>
-  </data>
   <data name="sCE599816ACB545E3" xml:space="preserve">
     <value>The file must be analyzed before it can be previewed.</value>
     <comment>Önizleme için dosyanın analiz edilmiş olması gerekir.</comment>
@@ -3622,10 +3534,6 @@ Yine de çıkılsın mı?</comment>
     <value>Lookahead</value>
     <comment>İleriye bakma</comment>
   </data>
-  <data name="s6650E909CEBD1564" xml:space="preserve">
-    <value>Progress</value>
-    <comment>İlerleme</comment>
-  </data>
   <data name="sDF845288DED57475" xml:space="preserve">
     <value>Error from the first attempt: </value>
     <comment>İlk denemenin hatası: </comment>
@@ -3706,10 +3614,6 @@ Yine de çıkılsın mı?</comment>
     <value>Encoder behavior for the type of content</value>
     <comment>İçerik türüne göre kodlayıcı davranışı</comment>
   </data>
-  <data name="s3CEAE8D88D6D341C" xml:space="preserve">
-    <value>CPU</value>
-    <comment>İşlemci</comment>
-  </data>
   <data name="s1B947A344C071ED1" xml:space="preserve">
     <value>CPU (x264/x265/SVT-AV1)</value>
     <comment>İşlemci (x264/x265/SVT-AV1)</comment>
@@ -3721,14 +3625,6 @@ Yine de çıkılsın mı?</comment>
   <data name="s4A26B5F474400DB1" xml:space="preserve">
     <value>At once on the CPU</value>
     <comment>İşlemcide aynı anda</comment>
-  </data>
-  <data name="s3F336FA02E4FAA0D" xml:space="preserve">
-    <value>Increase the number of files converted at once on the CPU</value>
-    <comment>İşlemcide aynı anda dönüştürülen dosya sayısını artır</comment>
-  </data>
-  <data name="s60A4514F2A550AC5" xml:space="preserve">
-    <value>Decrease the number of files converted at once on the CPU</value>
-    <comment>İşlemcide aynı anda dönüştürülen dosya sayısını azalt</comment>
   </data>
   <data name="s404702F0650CFFFE" xml:space="preserve">
     <value>ı→i, ş→s; for uploading to the web</value>
@@ -3765,5 +3661,185 @@ Yine de çıkılsın mı?</comment>
   <data name="s1401967043081FAC" xml:space="preserve">
     <value>Preset “{0}” saved.</value>
     <comment>“{0}” ön ayarı kaydedildi.</comment>
+  </data>
+  <data name="sEB0101C871C424B4" xml:space="preserve">
+    <value>Preview</value>
+    <comment>Önizle</comment>
+  </data>
+  <data name="sAF77F1525F0F4876" xml:space="preserve">
+    <value>{0:0}% · {1} of {2} {2|file|files} done</value>
+    <comment>%{0:0} · {1} / {2} dosya bitti</comment>
+  </data>
+  <data name="s2893266E86E80DDA" xml:space="preserve">
+    <value> · {0}× combined speed</value>
+    <comment> · toplam {0}× hız</comment>
+  </data>
+  <data name="s392E9A5F922AB898" xml:space="preserve">
+    <value>No files waiting to start.</value>
+    <comment>Başlatılmayı bekleyen dosya yok.</comment>
+  </data>
+  <data name="sD85A4C14B64569FE" xml:space="preserve">
+    <value>All settings</value>
+    <comment>Tüm ayarlar</comment>
+  </data>
+  <data name="s813106DB8191B251" xml:space="preserve">
+    <value>{0} {0|file|files} waiting · {1} · {2} → {3}</value>
+    <comment>{0} dosya bekliyor · {1} · {2} → {3}</comment>
+  </data>
+  <data name="sC47EB3FE008A470C" xml:space="preserve">
+    <value>{0}× speed</value>
+    <comment>{0}× hız</comment>
+  </data>
+  <data name="sC8826682C832FB86" xml:space="preserve">
+    <value>Batch conversion</value>
+    <comment>Toplu dönüştürme</comment>
+  </data>
+  <data name="sD7FBAC1B57060877" xml:space="preserve">
+    <value>Reading file…</value>
+    <comment>Dosya okunuyor…</comment>
+  </data>
+  <data name="s4ED27D7A1F0A1D91" xml:space="preserve">
+    <value>will be about {0}</value>
+    <comment>yaklaşık {0} olacak</comment>
+  </data>
+  <data name="sB556149F07F9249D" xml:space="preserve">
+    <value>Save location</value>
+    <comment>Kayıt yeri</comment>
+  </data>
+  <data name="s18F0AF7B0CC706F4" xml:space="preserve">
+    <value>Choices here apply to every file in the list.</value>
+    <comment>Buradaki seçimler listedeki bütün dosyalara uygulanır.</comment>
+  </data>
+  <data name="sAF6D4FC2D3205862" xml:space="preserve">
+    <value>Choices here apply to all selected files.</value>
+    <comment>Buradaki seçimler seçili dosyaların hepsine uygulanır.</comment>
+  </data>
+  <data name="sA00A645229B2D33B" xml:space="preserve">
+    <value>Choices here apply to this file only.</value>
+    <comment>Buradaki seçimler yalnızca bu dosyaya uygulanır.</comment>
+  </data>
+  <data name="s1D04A85D4C18D726" xml:space="preserve">
+    <value>The “{0}” folder next to each file</value>
+    <comment>Her dosyanın yanındaki “{0}” klasörü</comment>
+  </data>
+  <data name="s9BD78D03491F626C" xml:space="preserve">
+    <value>No folder chosen</value>
+    <comment>Klasör seçilmedi</comment>
+  </data>
+  <data name="sF9767FC9735E2B5E" xml:space="preserve">
+    <value>All files ({0})</value>
+    <comment>Tüm dosyalar ({0})</comment>
+  </data>
+  <data name="s4759D9AFB3C8EBB1" xml:space="preserve">
+    <value>Save location and batch</value>
+    <comment>Kayıt yeri ve toplu işlem</comment>
+  </data>
+  <data name="s36E14D97CFD96356" xml:space="preserve">
+    <value>Files</value>
+    <comment>Dosyalar</comment>
+  </data>
+  <data name="s3C8ED3C057040B98" xml:space="preserve">
+    <value>Convert video and audio files to another format in bulk.</value>
+    <comment>Video ve ses dosyalarını toplu halde başka biçime dönüştürün.</comment>
+  </data>
+  <data name="s0C4E7826CB4E4E66" xml:space="preserve">
+    <value>Add your files</value>
+    <comment>Dosyaları ekleyin</comment>
+  </data>
+  <data name="sF21F3AFF6450655C" xml:space="preserve">
+    <value>Choose format and quality</value>
+    <comment>Biçimi ve kaliteyi seçin</comment>
+  </data>
+  <data name="s98AC909FD25E8DD6" xml:space="preserve">
+    <value>Start</value>
+    <comment>Başlatın</comment>
+  </data>
+  <data name="s88F60113E0E30A6D" xml:space="preserve">
+    <value>Format and quality</value>
+    <comment>Biçim ve kalite</comment>
+  </data>
+  <data name="s05FAF1FF609C427C" xml:space="preserve">
+    <value>All files</value>
+    <comment>Tüm dosyalar</comment>
+  </data>
+  <data name="s5C0B94ABEDA427A2" xml:space="preserve">
+    <value>Clears the selection; choices here apply to every file again (Esc)</value>
+    <comment>Seçimi kaldırır; buradaki seçimler yeniden bütün dosyalara uygulanır (Esc)</comment>
+  </data>
+  <data name="s140DEA62DC0B413C" xml:space="preserve">
+    <value>What is it for?</value>
+    <comment>Ne için dönüştürülsün?</comment>
+  </data>
+  <data name="s960FA982D45DFEEE" xml:space="preserve">
+    <value>Choose a preset</value>
+    <comment>Bir ön ayar seçin</comment>
+  </data>
+  <data name="s669DA37B2C118776" xml:space="preserve">
+    <value>These files use different presets. Choosing one above applies it to all of them.</value>
+    <comment>Bu dosyalar farklı ön ayarlar kullanıyor. Yukarıdan birini seçerseniz hepsine uygulanır.</comment>
+  </data>
+  <data name="sEDD1366D6CD2FC71" xml:space="preserve">
+    <value>File size</value>
+    <comment>Dosya boyutu</comment>
+  </data>
+  <data name="s05425ECE9C73A9E2" xml:space="preserve">
+    <value>Technical details</value>
+    <comment>Teknik ayrıntılar</comment>
+  </data>
+  <data name="sD09E3847EB325640" xml:space="preserve">
+    <value>The encoder that will be used, the FFmpeg command and the log</value>
+    <comment>Kullanılacak kodlayıcı, FFmpeg komutu ve günlük</comment>
+  </data>
+  <data name="sF680A505166B75B1" xml:space="preserve">
+    <value>Converts every file waiting in the list</value>
+    <comment>Listede bekleyen bütün dosyaları dönüştürür</comment>
+  </data>
+  <data name="s261B86D6F77759AA" xml:space="preserve">
+    <value>Start converting</value>
+    <comment>Dönüştürmeyi başlat</comment>
+  </data>
+  <data name="sBE3BE8B21ACE6DD9" xml:space="preserve">
+    <value>Save to</value>
+    <comment>Kaydedilecek yer</comment>
+  </data>
+  <data name="s1DE4BD6BFD9CB0E2" xml:space="preserve">
+    <value>Change</value>
+    <comment>Değiştir</comment>
+  </data>
+  <data name="s399EB7CD6AA62AC2" xml:space="preserve">
+    <value>Change the output folder, file names and batch options</value>
+    <comment>Kayıt klasörünü, dosya adlarını ve toplu iş seçeneklerini değiştirin</comment>
+  </data>
+  <data name="sDA554B494B09BC7A" xml:space="preserve">
+    <value>Tip: Ctrl-click or Shift-click to select several files, drag to reorder; merging, showing in folder and more are in the right-click menu.</value>
+    <comment>İpucu: birden çok dosya seçmek için Ctrl ya da Shift ile tıklayın, sıralamak için sürükleyin; birleştirme ve klasörde gösterme gibi işlemler sağ tık menüsündedir.</comment>
+  </data>
+  <data name="s7BDE5505FD3EFB9D" xml:space="preserve">
+    <value>Size after conversion compared with the size now</value>
+    <comment>Dönüşümden sonraki boyutun şimdikine oranı</comment>
+  </data>
+  <data name="s948633CBA95F246A" xml:space="preserve">
+    <value>Expert also shows the advanced settings and the matching FFmpeg flags</value>
+    <comment>Uzman, gelişmiş ayarları ve karşılık gelen FFmpeg bayraklarını da gösterir</comment>
+  </data>
+  <data name="s02F3938DFC138654" xml:space="preserve">
+    <value>Detailed settings</value>
+    <comment>Ayrıntılı ayarlar</comment>
+  </data>
+  <data name="s3FAC8E82FF3F70D9" xml:space="preserve">
+    <value>Setting sections</value>
+    <comment>Ayar bölümleri</comment>
+  </data>
+  <data name="s721B46A134EAEF75" xml:space="preserve">
+    <value>Opens the settings full screen: setting search, the FFmpeg command and saving as a preset</value>
+    <comment>Ayarları büyük ekranda açar: ayar arama, FFmpeg komutu ve ön ayar olarak kaydetme</comment>
+  </data>
+  <data name="s654B51DA264E6E37" xml:space="preserve">
+    <value>Select a single file in the list to preview it or save its settings as a preset.</value>
+    <comment>Önizleme ve ön ayar olarak kaydetme için listeden tek bir dosya seçin.</comment>
+  </data>
+  <data name="s2E6606FCD5E83508" xml:space="preserve">
+    <value>Convert selected</value>
+    <comment>Seçilenleri dönüştür</comment>
   </data>
 </root>

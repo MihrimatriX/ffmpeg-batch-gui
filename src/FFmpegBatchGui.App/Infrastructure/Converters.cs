@@ -1,6 +1,6 @@
-using System.Globalization;
-using System.Windows;
-using System.Windows.Data;
+using System.IO;
+using Avalonia.Data.Converters;
+using Avalonia.Media.Imaging;
 
 namespace FFmpegBatchGui.App.Infrastructure;
 
@@ -11,6 +11,8 @@ public static class Format
         if (bytes <= 0) return "—";
         double mb = bytes / 1048576.0;
         if (mb >= 1024) return (mb / 1024).ToString("0.0", Loc.Culture) + " GB";
+        // 1 MB'ın altı "0.0 MB" diye görünmesin
+        if (mb < 1) return Math.Max(1, bytes / 1024.0).ToString("0", Loc.Culture) + " KB";
         if (mb < 10) return mb.ToString("0.0", Loc.Culture) + " MB";
         return mb.ToString("0", Loc.Culture) + " MB";
     }
@@ -26,55 +28,31 @@ public static class Format
     public static string Number(double value, string format = "0.#") => value.ToString(format, Loc.Culture);
 }
 
-public sealed class BoolToVisibilityConverter : IValueConverter
+/// <summary>XAML'deki küçük dönüştürücüler: <c>{x:Static l:Convert.Is}</c> gibi kullanılır.</summary>
+public static class Convert
 {
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    /// <summary>Değer parametreye eşit mi (metin olarak). Durum sınıfları için: <c>Classes.run="{Binding StatusKind, Converter=…, ConverterParameter=run}"</c>.</summary>
+    public static IValueConverter Is { get; } = new FuncValueConverter<object?, object?, bool>((value, parameter) => value?.ToString() == parameter?.ToString());
+
+    /// <summary>Küçük resmin dosya yolu → resim. Yol yoksa ya da okunamıyorsa boş (yedek simge görünür).</summary>
+    public static IValueConverter Thumbnail { get; } = new FuncValueConverter<string?, Bitmap?>(LoadThumbnail);
+
+    // ponytail: önbellek kuyruk boyunca büyür (satır başına ~20 KB); binlerce satırda LRU gerekirse eklenir.
+    private static readonly Dictionary<string, Bitmap> Thumbnails = new(StringComparer.OrdinalIgnoreCase);
+
+    private static Bitmap? LoadThumbnail(string? path)
     {
-        var b = value is true;
-        if (parameter is "invert") b = !b;
-        return b ? Visibility.Visible : Visibility.Collapsed;
+        if (string.IsNullOrEmpty(path)) return null;
+        if (Thumbnails.TryGetValue(path, out var cached)) return cached;
+        try
+        {
+            // Belleğe alınır: dosya kilitlenmez, önbellek temizlenince silinebilir.
+            using var stream = new MemoryStream(File.ReadAllBytes(path));
+            return Thumbnails[path] = Bitmap.DecodeToWidth(stream, 160);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
     }
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is Visibility.Visible ^ parameter is "invert";
-}
-
-public sealed class NullToVisibilityConverter : IValueConverter
-{
-    public object Convert(object? value, Type targetType, object parameter, CultureInfo culture)
-    {
-        var has = value is not null && !(value is string s && string.IsNullOrWhiteSpace(s));
-        if (parameter is "invert") has = !has;
-        return has ? Visibility.Visible : Visibility.Collapsed;
-    }
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
-}
-
-/// <summary>Enum ↔ RadioButton/ListBox: ConverterParameter ile eşitlik.</summary>
-public sealed class EnumEqualsConverter : IValueConverter
-{
-    public object Convert(object? value, Type targetType, object parameter, CultureInfo culture) =>
-        value?.ToString() == parameter?.ToString();
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is true && parameter is string s ? Enum.Parse(targetType, s) : Binding.DoNothing;
-}
-
-public sealed class BytesConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is long l ? Format.Bytes(l) : "—";
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
-}
-
-/// <summary>Panel genişliği için: değer &lt; parametre ise true.</summary>
-public sealed class LessThanConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is double d && double.TryParse(parameter?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var limit) && d < limit;
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
-}
-
-public sealed class InverseBoolConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is not true;
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => value is not true;
 }

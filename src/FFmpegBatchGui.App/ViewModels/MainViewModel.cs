@@ -1,8 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Media;
-using System.Windows;
-using System.Windows.Threading;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FFmpegBatchGui.App.Infrastructure;
@@ -32,7 +31,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         NavItems =
         [
             new("queue", Loc.T("Kuyruk"), ""),
-            new("export", Loc.T("Dışa aktarma"), "", Indented: true),
+            new("export", Loc.T("Kayıt yeri"), ""),
             new("presets", Loc.T("Ön ayarlar"), ""),
             new("history", Loc.T("Geçmiş"), ""),
             new("settings", Loc.T("Ayarlar"), "")
@@ -47,7 +46,8 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
                 OnPropertyChanged(nameof(RunningPill));
                 OnPropertyChanged(nameof(HasRunningPill));
                 OnPropertyChanged(nameof(OverallProgress));
-                OnPropertyChanged(nameof(TaskbarState));
+                OnPropertyChanged(nameof(IsRunning));
+                OnPropertyChanged(nameof(IsPaused));
             }
             if (e.PropertyName is nameof(QueueViewModel.SummaryText) or nameof(QueueViewModel.RunningPill) or nameof(QueueViewModel.IsPaused))
                 OnPropertyChanged(nameof(TrayText));
@@ -76,10 +76,8 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
     public string RunningPill => Queue.RunningPill;
     public bool HasRunningPill => !string.IsNullOrEmpty(Queue.RunningPill);
     public double OverallProgress => Queue.OverallProgress;
-    public System.Windows.Shell.TaskbarItemProgressState TaskbarState =>
-        !Queue.IsRunning ? System.Windows.Shell.TaskbarItemProgressState.None
-        : Queue.IsPaused ? System.Windows.Shell.TaskbarItemProgressState.Paused
-        : System.Windows.Shell.TaskbarItemProgressState.Normal;
+    public bool IsRunning => Queue.IsRunning;
+    public bool IsPaused => Queue.IsPaused;
     public bool CanGoBack => _back.Count > 0 && CurrentPage is SettingsViewModel or PreviewViewModel;
 
     public string SearchPlaceholder => (CurrentPage as ISearchable)?.SearchPlaceholder ?? Loc.T("Kuyrukta ara");
@@ -148,6 +146,9 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         OnPropertyChanged(nameof(CanGoBack));
     }
 
+    /// <summary>Kuyruk ekranındaki "Değiştir": çıktıların nereye ve hangi adla kaydedileceği sayfasını açar.</summary>
+    [RelayCommand] private void OpenExport() => Navigate(Export);
+
     [RelayCommand]
     public void GoBack()
     {
@@ -180,7 +181,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
 
     private void OnQueueCompleted(BatchSummary s)
     {
-        Application.Current.Dispatcher.BeginInvoke(() =>
+        Ui.Post(() =>
         {
             var o = _services.Settings.Batch;
             var saved = s.InputBytes - s.OutputBytes;
@@ -194,7 +195,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
             if (o.Notify)
             {
                 SystemSounds.Asterisk.Play();
-                if (Application.Current.MainWindow is { } w) WindowHelper.Flash(w);
+                if (Ui.MainWindow is { } w) WindowHelper.Flash(w);
                 // Pencere önde değilse (ya da tepsideyse) Windows bildirimi olarak da gösterilir; karar tepsi simgesinindir.
                 ToastRequested?.Invoke(new TrayToast(Loc.T("Kuyruk bitti"), result, s.Failed > 0));
             }
@@ -281,7 +282,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
 
     private void OnWatchedFile(string path, WatchFolderRule rule)
     {
-        Application.Current.Dispatcher.BeginInvoke(async () =>
+        Ui.Post(async () =>
         {
             var preset = _services.Presets.Find(rule.PresetId) ?? _services.Presets.Default(_services.Settings.DefaultPresetId);
             var added = await Queue.AddPathsAsync([path], preset);

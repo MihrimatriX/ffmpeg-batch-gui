@@ -35,7 +35,7 @@ public partial class LocalizationTests
     [GeneratedRegex("""Loc\.T\(\s*"((?:[^"\\]|\\.)*)"(\s*\))?""")]
     private static partial Regex CodeCall();
 
-    [GeneratedRegex("l:Tr\\.(?:Text|Content|Header|ToolTip|Name)(?:=\"|\" Value=\")([^\"]*)\"")]
+    [GeneratedRegex("l:Tr\\.(?:Text|Content|Header|ToolTip|Name|Placeholder)(?:=\"|\" Value=\")([^\"]*)\"")]
     private static partial Regex XamlText();
 
     [GeneratedRegex("""Loc\.C\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)""")]
@@ -50,7 +50,7 @@ public partial class LocalizationTests
     [GeneratedRegex("<!--.*?-->", RegexOptions.Singleline)]
     private static partial Regex XamlComment();
 
-    [GeneratedRegex("(?<!l:Tr\\.)\\b(Text|Content|Header|ToolTip|Title|AutomationProperties\\.Name)=\"([^\"{][^\"]*)\"")]
+    [GeneratedRegex("(?<!l:Tr\\.)\\b(Text|Content|Header|ToolTip\\.Tip|PlaceholderText|Title|AutomationProperties\\.Name)=\"([^\"{][^\"]*)\"")]
     private static partial Regex XamlLiteral();
 
     [GeneratedRegex(@"<([\w:.]+)[^<>]*>([^<>]+)<")]
@@ -98,7 +98,7 @@ public partial class LocalizationTests
             foreach (Match m in ContextCall().Matches(code))
                 Add(Loc.ContextKey(Unescape(m.Groups[1].Value), Unescape(m.Groups[2].Value)), file, formatted: false);
         }
-        foreach (var file in SourceFiles("*.xaml"))
+        foreach (var file in SourceFiles("*.axaml"))
             foreach (Match m in XamlText().Matches(File.ReadAllText(file)))
                 Add(WebUtility.HtmlDecode(m.Groups[1].Value), file, formatted: false);
         return texts;
@@ -305,10 +305,10 @@ public partial class LocalizationTests
     {
         // Text="Kuyruk" yazılmış bir öğe derlenir ve Türkçe arayüzde doğru görünür; eksik ancak İngilizce açılınca
         // fark edilir. İki dilde aynı kalan adlar (marka, program, kısayol) ve simge yazı tipi kodları serbesttir.
-        string[] sameInBothLanguages = ["FFmpeg", "ffmpeg", "ffprobe", "FFmpeg Batch GUI", "gyan.dev (full)", "BtbN (GitHub)", " · side project GAMES", "Ctrl+O"];
+        string[] sameInBothLanguages = ["FFmpeg", "ffmpeg", "ffprobe", "FFmpeg Batch GUI", "gyan.dev (full)", "BtbN (GitHub)", " · side project GAMES", "Ctrl+O", "Ctrl K"];
         var literals = new List<string>();
         var screens = 0;
-        foreach (var file in SourceFiles("*.xaml"))
+        foreach (var file in SourceFiles("*.axaml"))
         {
             var xaml = XamlComment().Replace(File.ReadAllText(file), "");
             var where = Path.GetRelativePath(Root, file);

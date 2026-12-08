@@ -1,8 +1,9 @@
 using System.ComponentModel;
-using System.Windows;
-using System.Windows.Input;
-using System.Windows.Controls;
-using System.Windows.Shell;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
 using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.App.ViewModels;
 
@@ -10,34 +11,68 @@ namespace FFmpegBatchGui.App.Views;
 
 public partial class MainWindow : Window
 {
-    public static readonly RoutedCommand FocusSearch = new();
-
     public MainWindow()
     {
         InitializeComponent();
-        CommandBindings.Add(new CommandBinding(FocusSearch, (_, _) => { GlobalSearchBox.Focus(); GlobalSearchBox.SelectAll(); }));
-        StateChanged += (_, _) => OnWindowStateChanged();
+        // Ctrl+K / Ctrl+F: arama kutusu. Tünelden yakalanır: odak bir listedeyken de çalışsın.
+        AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+        Closing += OnClosing;
+        TransparencyLevelHint = [WindowTransparencyLevel.Mica, WindowTransparencyLevel.None];
+        Opened += (_, _) =>
+        {
+            if (ActualTransparencyLevel == WindowTransparencyLevel.Mica)
+            {
+                // Mica görünsün diye kabuk (başlık + menü) yarı saydam; içerik kartı opak kalır.
+                Background = Brushes.Transparent;
+                Root.Bind(Panel.BackgroundProperty, Root.GetResourceObservable("ShellGlassBrush"));
+            }
+            UpdateMaximizeButton();
+            UpdateTaskbar();
+        };
     }
 
-    protected override void OnSourceInitialized(EventArgs e)
+    private void OnShortcut(object? sender, KeyEventArgs e)
     {
-        base.OnSourceInitialized(e);
-        if (WindowHelper.ApplyBackdrop(this))
-        {
-            // Mica görünsün diye kabuk (başlık + menü) yarı saydam; içerik kartı opak kalır.
-            // Renk paletten okunur: tema değişince kabuk da değişir.
-            Root.SetResourceReference(Panel.BackgroundProperty, "ShellGlassBrush");
-            WindowChrome.SetWindowChrome(this, new WindowChrome
-            {
-                CaptionHeight = 48,
-                ResizeBorderThickness = new Thickness(6),
-                GlassFrameThickness = new Thickness(-1),
-                CornerRadius = new CornerRadius(0),
-                UseAeroCaptionButtons = false
-            });
-        }
-        WindowHelper.EnableSnapLayouts(this, MaxButton);
-        UpdateMaximizeState();
+        if (e.KeyModifiers != KeyModifiers.Control || e.Key is not (Key.K or Key.F)) return;
+        GlobalSearchBox.Focus();
+        GlobalSearchBox.SelectAll();
+        e.Handled = true;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty) OnWindowStateChanged();
+    }
+
+    private void UpdateMaximizeButton()
+    {
+        var max = WindowState == WindowState.Maximized;
+        MaxButton.Content = max ? "" : "";
+        ToolTip.SetTip(MaxButton, max ? Loc.T("Önceki boyutuna getir") : Loc.T("Ekranı kapla"));
+    }
+
+    private void Minimize_Click(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void Maximize_Click(object? sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void Close_Click(object? sender, RoutedEventArgs e) => Close();
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is MainViewModel vm) vm.PropertyChanged += OnViewModelChanged;
+    }
+
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainViewModel.IsRunning) or nameof(MainViewModel.IsPaused) or nameof(MainViewModel.OverallProgress))
+            UpdateTaskbar();
+    }
+
+    /// <summary>Görev çubuğu simgesindeki ilerleme: dönüştürme sürerken dolar, duraklayınca sarıya döner.</summary>
+    private void UpdateTaskbar()
+    {
+        if (DataContext is MainViewModel vm) WindowHelper.SetTaskbarProgress(this, vm.IsRunning, vm.IsPaused, vm.OverallProgress);
     }
 
     /// <summary>Oturum kapanırken (Windows'u kapat, oturumu kapat) soru sorulmaz.</summary>
@@ -59,7 +94,7 @@ public partial class MainWindow : Window
 
     private void OnWindowStateChanged()
     {
-        UpdateMaximizeState();
+        if (MaxButton is not null) UpdateMaximizeButton();   // XAML yüklenirken de çağrılır
         if (WindowState != WindowState.Minimized)
         {
             _stateBeforeMinimize = WindowState;
@@ -97,9 +132,8 @@ public partial class MainWindow : Window
     /// Dönüştürme sürerken pencere kapatılırsa önce sorar; onaylanırsa işleri durdurur ve FFmpeg'in yarım
     /// dosyaları silmesini bekleyip öyle kapanır. Bekleyen dosyalar kuyrukta kalır ve bir sonraki açılışta geri gelir.
     /// </summary>
-    protected override async void OnClosing(CancelEventArgs e)
+    private async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        base.OnClosing(e);
         var exiting = _exitRequested;
         _exitRequested = false;
         if (e.Cancel || SkipCloseConfirmation || DataContext is not MainViewModel { Queue.IsRunning: true } vm) return;
@@ -111,27 +145,14 @@ public partial class MainWindow : Window
             HideToTray();
             return;
         }
-        var answer = MessageBox.Show(this,
+        var yes = await Ui.ConfirmAsync(this, Loc.T("Dönüştürme sürüyor"),
             Loc.T("Dönüştürme sürüyor. Çıkarsanız o an dönüştürülen dosyalar yarıda kesilir; kuyruktaki dosyalar bir sonraki açılışta geri gelir.\n\nYine de çıkılsın mı?"),
-            Loc.T("Dönüştürme sürüyor"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (answer != MessageBoxResult.Yes) return;
+            Loc.T("Çıkış"), Loc.T("Vazgeç"));
+        if (!yes) return;
 
         SkipCloseConfirmation = true;
         IsEnabled = false;
         try { await vm.Queue.StopAndWaitAsync(); }
         finally { Close(); }
     }
-
-    private void UpdateMaximizeState()
-    {
-        var max = WindowState == WindowState.Maximized;
-        Root.Margin = max ? WindowHelper.MaximizedPadding() : new Thickness(0);
-        MaxButton.Content = max ? "" : "";
-        MaxButton.ToolTip = max ? Loc.T("Önceki boyutuna getir") : Loc.T("Ekranı kapla");
-    }
-
-    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-    private void Maximize_Click(object sender, RoutedEventArgs e) =>
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-    private void Close_Click(object sender, RoutedEventArgs e) => Close();
 }

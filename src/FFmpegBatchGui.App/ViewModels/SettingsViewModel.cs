@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FFmpegBatchGui.App.Infrastructure;
@@ -13,14 +12,16 @@ namespace FFmpegBatchGui.App.ViewModels;
 public sealed class SettingItemViewModel : ObservableObject
 {
     private readonly Func<EncodeSettings> _target;
+    private readonly Func<IEnumerable<EncodeSettings>>? _writeTo;
     public SettingDefinition Def { get; }
     public event Action? Changed;
 
-    public SettingItemViewModel(SettingDefinition def, Func<EncodeSettings> target)
+    public SettingItemViewModel(SettingDefinition def, Func<EncodeSettings> target, Func<IEnumerable<EncodeSettings>>? writeTo = null)
     {
         Def = def;
         _target = target;
-        BrowseCommand = new RelayCommand(Browse);
+        _writeTo = writeTo;
+        BrowseCommand = new AsyncRelayCommand(Browse);
         ClearCommand = new RelayCommand(() => Write(""));
     }
 
@@ -28,17 +29,18 @@ public sealed class SettingItemViewModel : ObservableObject
     public IRelayCommand BrowseCommand { get; }
     public IRelayCommand ClearCommand { get; }
 
-    private void Browse()
+    private async Task Browse()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = Def.FileFilter, CheckFileExists = true, Title = Def.Label };
+        string? start = null;
         var current = TextValue;
         try
         {
             if (current.Length > 0 && System.IO.Path.GetDirectoryName(current) is { Length: > 0 } dir && System.IO.Directory.Exists(dir))
-                dialog.InitialDirectory = dir;
+                start = dir;
         }
         catch (ArgumentException) { /* elle yazılmış bozuk yol */ }
-        if (dialog.ShowDialog() == true) Write(dialog.FileName);
+        var files = await Ui.OpenFilesAsync(Def.Label, Def.FileFilter, multiple: false, startFolder: start);
+        if (files.Count > 0) Write(files[0]);
     }
 
     public string Label => Def.Label;
@@ -64,7 +66,8 @@ public sealed class SettingItemViewModel : ObservableObject
 
     private void Write(object? value)
     {
-        Def.Set(_target(), value);
+        // Ana ekrandaki panelde tek değişiklik bütün hedef dosyalara yazılır; gösterilen değer yine _target()'tan okunur.
+        foreach (var s in _writeTo?.Invoke() ?? [_target()]) Def.Set(s, value);
         OnPropertyChanged(string.Empty);
         Changed?.Invoke();
     }
@@ -123,6 +126,8 @@ public sealed class SettingSectionViewModel(SectionInfo info) : ObservableObject
     public string Title => Info.Title;
     public string Subtitle => Info.Subtitle;
     public string Anchor => Info.Key;
+    /// <summary>Çip listesinde ekran okuyucunun okuyacağı ad.</summary>
+    public override string ToString() => Title;
     public ObservableCollection<SettingItemViewModel> All { get; } = [];
     public ObservableCollection<SettingItemViewModel> Visible { get; } = [];
 
@@ -144,17 +149,18 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     private readonly Action _onChanged;
     private readonly IReadOnlyList<JobViewModel> _jobs;
     private readonly Preset? _preset;
-    private readonly MediaInfo? _media;
+    private readonly Func<MediaInfo?> _media;
     private readonly List<SettingItemViewModel> _items = [];
 
     public SettingsViewModel(AppServices services, INavigator nav, string title, string subtitle,
                              Func<EncodeSettings> target, MediaInfo? media, Action onChanged,
-                             IReadOnlyList<JobViewModel>? jobs = null, Preset? preset = null)
+                             IReadOnlyList<JobViewModel>? jobs = null, Preset? preset = null,
+                             Func<IEnumerable<EncodeSettings>>? writeTo = null, Func<MediaInfo?>? liveMedia = null)
     {
         _services = services;
         _nav = nav;
         _target = target;
-        _media = media;
+        _media = liveMedia ?? (() => media);
         _onChanged = onChanged;
         _jobs = jobs ?? [];
         _preset = preset;
@@ -168,7 +174,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
             var section = new SettingSectionViewModel(info);
             foreach (var def in defs.Where(d => d.Section == info.Key))
             {
-                var item = new SettingItemViewModel(def, target);
+                var item = new SettingItemViewModel(def, target, writeTo);
                 item.Changed += OnItemChanged;
                 section.All.Add(item);
                 _items.Add(item);
@@ -222,6 +228,8 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     public string TracksText { get; private set; } = "";
     public bool HasTracks => TracksText.Length > 0;
     [ObservableProperty] private bool _noResults;
+    /// <summary>Ana ekrandaki panel bölümleri sekme gibi gösterir: bir seferde yalnızca seçili bölümün satırları görünür.</summary>
+    [ObservableProperty] private SettingSectionViewModel? _selectedSection;
     [ObservableProperty] private string _newPresetName = "";
     public ObservableCollection<string> Warnings { get; } = [];
 
@@ -247,7 +255,15 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     private void OnItemChanged()
     {
         _onChanged();
-        // Bir ayar diğerlerinin görünürlüğünü değiştirebilir (ör. codec → ProRes profili)
+        Refresh();
+    }
+
+    /// <summary>
+    /// Satırları ve özeti hedeften yeniden okur. Bir ayar diğerlerinin görünürlüğünü değiştirebilir
+    /// (ör. codec → ProRes profili); ana ekrandaki panelde ayrıca hedefin kendisi değişir (başka dosya seçilir).
+    /// </summary>
+    public void Refresh()
+    {
         foreach (var i in _items) i.Refresh();
         ApplyFilter();
         RefreshSummary();
@@ -278,11 +294,13 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
         }
         NoResults = q.Length > 0 && total == 0;
         OnPropertyChanged(nameof(NoResultsText));
+        if (SelectedSection is not { IsVisible: true }) SelectedSection = Sections.FirstOrDefault(s => s.IsVisible);
     }
 
     private void RefreshSummary()
     {
-        var r = SettingsNormalizer.Normalize(_target(), _media);
+        var media = _media();
+        var r = SettingsNormalizer.Normalize(_target(), media);
         Warnings.Clear();
         foreach (var w in r.Warnings) Warnings.Add(w);
 
@@ -299,17 +317,17 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
             : s.Container == Container.Gif ? Loc.T("256 renk")
             : $"{s.Video.Codec}{(s.Video.TenBit ? " 10-bit" : "")}";
         ResultText = $"{codec} · {s.Container.ToString().ToUpperInvariant()}";
-        SourceText = _media is null ? "—" : $"{_media.ShortDescription} · {Format.Bytes(_media.SizeBytes)}";
-        EstimateText = _media is null ? "—" : "≈ " + Format.Bytes(TargetSizeCalculator.EstimateBytes(s, _media));
+        SourceText = media is null ? "—" : $"{media.ShortDescription} · {Format.Bytes(media.SizeBytes)}";
+        EstimateText = media is null ? "—" : "≈ " + Format.Bytes(TargetSizeCalculator.EstimateBytes(s, media));
 
-        if (_media is not null)
+        if (media is not null)
         {
             var enc = s.Video.Codec == VideoCodec.None ? null : _services.Encoders.Resolve(s.Video.Codec, s.Video.Backend);
             var args = ArgumentBuilder.Build(new BuildRequest
             {
-                Media = _media,
+                Media = media,
                 Settings = s,
-                Encoder = _media.HasVideo ? enc : null,
+                Encoder = media.HasVideo ? enc : null,
                 OutputPath = Loc.T("çıktı") + EncodeSettings.ExtensionFor(s.Container),
                 Pass = s.Video.TwoPass && s.Video.UsesBitrate && enc?.Name is "libx264" or "libx265" or "libvpx-vp9" ? 2 : 0,
                 PassLogFile = "pass"
@@ -322,10 +340,9 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     [RelayCommand] private void Back() => _nav.GoBack();
 
     [RelayCommand]
-    private void CopyCommand()
+    private async Task CopyCommand()
     {
-        try { Clipboard.SetText(CommandPreview); _nav.ShowBanner(Loc.T("Komut panoya kopyalandı."), BannerKind.Success); }
-        catch (System.Runtime.InteropServices.COMException) { }
+        if (await Ui.CopyAsync(CommandPreview)) _nav.ShowBanner(Loc.T("Komut panoya kopyalandı."), BannerKind.Success);
     }
 
     [RelayCommand]

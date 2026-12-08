@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using System.Windows;
+using Avalonia.Platform;
 using FFmpegBatchGui.App.ViewModels;
 using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
@@ -10,8 +10,8 @@ namespace FFmpegBatchGui.App.Infrastructure;
 /// Bildirim alanındaki (sistem tepsisi) simge. Üstüne gelince ilerlemeyi gösterir, tıklanınca pencereyi açar,
 /// sağ tıkta kısa bir menü sunar ve kuyruk bitince Windows bildirimi gösterir.
 /// <para>
-/// WPF'te tepsi simgesi yoktur; WinForms'un <see cref="Forms.NotifyIcon"/>'u kullanılır (ek paket gerekmez,
-/// Windows 10/11'de balon ipucu bildirim olarak gösterilir). Ne gösterileceğine <see cref="MainViewModel"/>
+/// Avalonia'nın tepsi simgesi bildirim gösteremez; WinForms'un <see cref="Forms.NotifyIcon"/>'u kullanılır (ek paket
+/// gerekmez, Avalonia'nın ileti döngüsünde çalışır; Windows 10/11'de balon ipucu bildirim olarak gösterilir). Ne gösterileceğine <see cref="MainViewModel"/>
 /// karar verir; bu sınıf yalnızca onu Windows'a taşır.
 /// </para>
 /// </summary>
@@ -117,9 +117,7 @@ public sealed class TrayIcon : IDisposable
     {
         try
         {
-            var resource = Application.GetResourceStream(new Uri("pack://application:,,,/FFmpegBatchGui;component/Assets/app.ico"));
-            if (resource is null) return null;
-            using var stream = resource.Stream;
+            using var stream = AssetLoader.Open(new Uri("avares://FFmpegBatchGui/Assets/app.ico"));
             return new Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize);
         }
         catch (Exception ex) when (ex is System.IO.IOException or ArgumentException or Win32Exception)

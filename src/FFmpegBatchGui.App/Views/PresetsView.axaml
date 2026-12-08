@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:FFmpegBatchGui.App.Infrastructure"
+             xmlns:vm="using:FFmpegBatchGui.App.ViewModels"
+             xmlns:core="using:FFmpegBatchGui.Core.Models"
+             x:Class="FFmpegBatchGui.App.Views.PresetsView"
+             x:DataType="vm:PresetsViewModel">
+    <Grid ColumnDefinitions="330,*">
+
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="12,22,12,12">
+                <DockPanel DockPanel.Dock="Top" Margin="8,0,0,12">
+                    <Button DockPanel.Dock="Right" MinHeight="34" Padding="12,0" Command="{Binding ImportCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="&#xE8B5;" FontSize="13" /><TextBlock l:Tr.Text="İçe aktar" /></StackPanel>
+                    </Button>
+                    <TextBlock Classes="section" l:Tr.Text="Ön ayarlar" VerticalAlignment="Center" />
+                </DockPanel>
+                <ListBox Classes="rows soft" ItemsSource="{Binding Presets}" SelectedItem="{Binding Selected}" l:Tr.Name="Ön ayar listesi">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="core:Preset">
+                            <StackPanel Spacing="1">
+                                <TextBlock Classes="trim" Text="{Binding Name}" FontWeight="SemiBold" />
+                                <TextBlock Classes="caption trim" FontSize="12">
+                                    <Run Text="{Binding Group}" Foreground="{DynamicResource AccentBrush}" /><Run Text=" · " /><Run Text="{Binding Description}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="28,26,28,40" MaxWidth="900" HorizontalAlignment="Left">
+                <TextBlock Classes="caption" Text="{Binding Selected.Group}" />
+                <TextBlock Classes="title" Text="{Binding Selected.Name}" TextWrapping="Wrap" />
+                <TextBlock Classes="body" Text="{Binding SummaryText}" Margin="0,6,0,0" />
+
+                <WrapPanel Margin="0,18,0,0">
+                    <Button Classes="primary" l:Tr.Content="Ayarları düzenle" Command="{Binding EditCommand}" Margin="0,0,8,8" />
+                    <Button l:Tr.Content="Çoğalt" Command="{Binding DuplicateCommand}" Margin="0,0,8,8" />
+                    <Button l:Tr.Content="Varsayılan yap" Command="{Binding MakeDefaultCommand}" Margin="0,0,8,8" />
+                    <Button l:Tr.Content="Dışa aktar (.json)" Command="{Binding ExportCommand}" Margin="0,0,8,8" />
+                    <Button l:Tr.Content="Sil" Command="{Binding DeleteCommand}" Margin="0,0,8,8" IsVisible="{Binding IsEditable}" />
+                </WrapPanel>
+
+                <Border Classes="note" Margin="0,6,0,0" IsVisible="{Binding IsDefault}">
+                    <TextBlock l:Tr.Text="Yeni eklenen dosyalar bu ön ayarla gelir." TextWrapping="Wrap" />
+                </Border>
+                <Border Classes="sunken" Margin="0,6,0,0" IsVisible="{Binding !IsEditable}">
+                    <TextBlock Classes="body" l:Tr.Text="Yerleşik ön ayar. “Ayarları düzenle” bunun bir kopyasını oluşturur; orijinal değişmez." />
+                </Border>
+
+                <!-- Alanlar odaktan çıkınca kaydedilir (arka kod: SaveMeta) -->
+                <Border Classes="card" Margin="0,18,0,0" IsEnabled="{Binding IsEditable}">
+                    <StackPanel>
+                        <TextBlock Classes="section" l:Tr.Text="Ad ve açıklama" Margin="0,0,0,14" />
+                        <TextBlock Classes="label" l:Tr.Text="Ad" Margin="0,0,0,6" />
+                        <TextBox Text="{Binding Selected.Name, UpdateSourceTrigger=LostFocus}" LostFocus="OnMetaChanged" l:Tr.Name="Ad" />
+                        <TextBlock Classes="label" l:Tr.Text="Grup" Margin="0,14,0,6" />
+                        <TextBox Text="{Binding Selected.Group, UpdateSourceTrigger=LostFocus}" LostFocus="OnMetaChanged" l:Tr.Name="Grup" />
+                        <TextBlock Classes="label" l:Tr.Text="Dosya adı etiketi ({önayar})" Margin="0,14,0,6" />
+                        <TextBox Classes="mono" Text="{Binding Selected.Tag, UpdateSourceTrigger=LostFocus}" LostFocus="OnMetaChanged" l:Tr.Name="Etiket" />
+                        <TextBlock Classes="label" l:Tr.Text="Açıklama" Margin="0,14,0,6" />
+                        <TextBox Text="{Binding Selected.Description, UpdateSourceTrigger=LostFocus}" LostFocus="OnMetaChanged" l:Tr.Name="Açıklama" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

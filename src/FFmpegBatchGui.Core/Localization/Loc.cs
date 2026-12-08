@@ -23,7 +23,10 @@ public static partial class Loc
     private static readonly CultureInfo EnglishResources = CultureInfo.GetCultureInfo("en");
     private static readonly ConcurrentDictionary<string, string> English = new(StringComparer.Ordinal);
     private static readonly AsyncLocal<StrongBox?> Scoped = new();
-    private static readonly CultureInfo SystemCulture = CultureInfo.CurrentUICulture;     // uygulama kendi dilini seçmeden önceki
+    // Uygulama kendi dilini seçmeden önceki Windows ayarı. Görüntü dili İngilizce, bölge biçimi Türkçe olan bilgisayar
+    // Türkiye'de yaygındır: ikisinden biri Türkçeyse kullanıcı Türkçe okur.
+    private static readonly bool SystemIsTurkish =
+        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "tr" || CultureInfo.CurrentCulture.TwoLetterISOLanguageName == "tr";
     private static volatile bool _turkish = true;
 
     private sealed record StrongBox(bool Turkish);
@@ -40,12 +43,12 @@ public static partial class Loc
     /// <summary>Uygulamanın dilini seçer. Açılışta, ekranlar ve listeler kurulmadan önce çağrılır.</summary>
     public static void Use(AppLanguage language) => _turkish = Resolve(language) == AppLanguage.Turkish;
 
-    /// <summary>"Windows ile aynı" seçimini çözer: Windows Türkçe ise Türkçe, başka her dilde İngilizce.</summary>
+    /// <summary>"Windows ile aynı" seçimini çözer: Windows'un görüntü dili ya da bölge biçimi Türkçe ise Türkçe, değilse İngilizce.</summary>
     public static AppLanguage Resolve(AppLanguage language, CultureInfo? system = null) => language switch
     {
         AppLanguage.Turkish => AppLanguage.Turkish,
         AppLanguage.English => AppLanguage.English,
-        _ => (system ?? SystemCulture).TwoLetterISOLanguageName == "tr" ? AppLanguage.Turkish : AppLanguage.English
+        _ => (system is null ? SystemIsTurkish : system.TwoLetterISOLanguageName == "tr") ? AppLanguage.Turkish : AppLanguage.English
     };
 
     /// <summary>

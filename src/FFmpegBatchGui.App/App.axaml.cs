@@ -1,12 +1,13 @@
-﻿using System.Globalization;
 using System.IO;
-using System.Windows;
-using System.Windows.Threading;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.App.Services;
 using FFmpegBatchGui.App.ViewModels;
 using FFmpegBatchGui.App.Views;
-using FFmpegBatchGui.Core.Presets;
 using FFmpegBatchGui.Core.Processes;
 
 namespace FFmpegBatchGui.App;
@@ -19,70 +20,50 @@ public partial class App : Application
     /// </summary>
     public const string InstanceName = "FFmpegBatchGui.SingleInstance";
 
+    /// <summary>Tek kopya kilidi; <see cref="Program.Main"/> alır. Testlerde yoktur.</summary>
+    internal static SingleInstance? Instance { get; set; }
+
+    /// <summary>Komut satırından gelen dosya ve klasörler.</summary>
+    internal static IReadOnlyList<string> StartupFiles { get; set; } = [];
+
+    /// <summary>
+    /// Açılış işleri yapılsın mı: ayarları okumak, ana pencereyi ve tepsi simgesini açmak, kuyruğu geri yüklemek.
+    /// Yalnızca arayüz testleri kapatır; kapatılmazsa testler gerçek ayar klasörünü okur.
+    /// </summary>
+    public static bool RunStartup { get; set; } = true;
+
     private AppServices? _services;
     private MainViewModel? _main;
-    private TrayIcon? _tray;
-    private SingleInstance? _instance;
+    private MainWindow? _window;
+    private Infrastructure.TrayIcon? _tray;
     private readonly List<string> _incoming = [];
     private DispatcherTimer? _incomingTimer;
     private bool _queueRestored;
 
-    /// <summary>
-    /// Açılış işleri yapılsın mı: dili ve ayarları okumak, tek kopya kilidini almak, ana pencereyi ve tepsi simgesini
-    /// açmak. Yalnızca arayüz testleri kapatır (<c>new App { RunStartup = false }</c>). WPF, Application nesnesi
-    /// kurulur kurulmaz OnStartup çağrısını dağıtıcının kuyruğuna koyar; Run çağrılmasa bile dağıtıcı çalışınca işler.
-    /// Kapatılmazsa testler gerçek ayar klasörünü okur, ekrana ana pencereyi açar ve arayüz dilini Windows'un diline
-    /// göre seçer.
-    /// </summary>
-    public bool RunStartup { get; init; } = true;
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
-    protected override async void OnStartup(StartupEventArgs e)
+    public override async void OnFrameworkInitializationCompleted()
     {
-        base.OnStartup(e);
-        if (!RunStartup) return;
-        DispatcherUnhandledException += OnUnhandled;
-
-        // Dil her şeyden önce seçilir: ekranlar, listeler, varsayılan adlar ve sağ tık menüsünün yazısı bu dille kurulur.
-        // Sayı ve tarih biçimi de dile uyar (Türkçe 1,5 GB; İngilizce 1.5 GB).
-        Loc.Use(JsonStore.ReadLanguage());
-        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = Loc.Culture;
-        CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = Loc.Culture;
-
-        // Kurulum paketinin çağırdığı, pencere açmayan komut (sağ tık menüsünü yaz ya da sil)
-        if (ExplorerMenu.TryRunCommand(e.Args) is { } exitCode)
-        {
-            Shutdown(exitCode);
-            return;
-        }
-
-        // Komut satırından, "Birlikte aç" ile ya da sağ tık menüsünden gelen dosya ve klasörler
-        var startupFiles = e.Args.Where(a => File.Exists(a) || Directory.Exists(a)).Select(Path.GetFullPath).ToList();
-
-        // Uygulama zaten açıksa dosyalar ona yollanır ve bu kopya kapanır. Ulaşılamıyorsa (öteki kopya o an
-        // kapanıyor olabilir) bu kopya olağan biçimde açılır.
-        _instance = new SingleInstance(InstanceName);
-        if (!_instance.IsOwner)
-        {
-            WindowHelper.AllowForeground();
-            if (await _instance.SendAsync(startupFiles, TimeSpan.FromSeconds(10)))
-            {
-                Shutdown();
-                return;
-            }
-        }
+        base.OnFrameworkInitializationCompleted();
+        if (!RunStartup || ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop) return;
+        desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
+        desktop.Exit += (_, _) => OnExit();
+        // Windows kapanırken onay penceresi kapanışı kilitlemesin; çıkışta işler durdurulur ve kuyruk kaydedilir.
+        desktop.ShutdownRequested += (_, _) => { if (_window is not null) _window.SkipCloseConfirmation = true; };
+        Dispatcher.UIThread.UnhandledException += OnUnhandled;
 
         _services = new AppServices();
         // Pencere açılmadan önce: kayıtlı görünüm açıksa ilk kare de açık çizilsin.
         AppTheme.Apply(_services.Settings.Theme);
         _main = new MainViewModel(_services);
-        var window = new MainWindow { DataContext = _main };
-        MainWindow = window;
-        window.Show();
+        _window = new MainWindow { DataContext = _main };
+        desktop.MainWindow = _window;
 
         // Tepsi simgesi kurulamasa da (ör. kabuk çalışmıyor) uygulama açılır; pencere o zaman hiç gizlenmez.
         try
         {
-            _tray = new TrayIcon(_main, window.RestoreFromTray, window.ExitFromTray, () => window.IsVisible && window.IsActive);
+            var window = _window;
+            _tray = new Infrastructure.TrayIcon(_main, window.RestoreFromTray, window.ExitFromTray, () => window.IsVisible && window.IsActive);
             window.TrayAvailable = () => _tray.IsVisible;
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or ArgumentException)
@@ -96,12 +77,15 @@ public partial class App : Application
 
         // Öteki kopyalar hemen dinlenir (bekletilirlerse vazgeçip ayrı pencere açarlar); getirdikleri dosyalar,
         // kayıtlı kuyruk geri gelene kadar bekletilir ve onun arkasına eklenir.
-        _instance.Received += OnFilesFromAnotherCopy;
-        _instance.Listen();
+        if (Instance is { } instance)
+        {
+            instance.Received += OnFilesFromAnotherCopy;
+            instance.Listen();
+        }
 
         await _main.Queue.RestoreQueueAsync();
         _queueRestored = true;
-        if (startupFiles.Count > 0) await _main.Queue.AddPathsAsync(startupFiles);
+        if (StartupFiles.Count > 0) await _main.Queue.AddPathsAsync(StartupFiles);
         _services.Watch.Apply(_services.Settings.WatchFolders);
 
         if (!_services.Locator.IsAvailable)
@@ -115,9 +99,9 @@ public partial class App : Application
     /// Başka bir kopya açılmak istedi: pencere öne gelir, getirdiği dosyalar kuyruğa eklenir. Gezgin'de 20 dosya
     /// seçilince 20 ayrı ileti gelir; kısa bir süre biriktirilip tek seferde eklenir.
     /// </summary>
-    private void OnFilesFromAnotherCopy(IReadOnlyList<string> paths) => Dispatcher.BeginInvoke(() =>
+    private void OnFilesFromAnotherCopy(IReadOnlyList<string> paths) => Dispatcher.UIThread.Post(() =>
     {
-        (MainWindow as MainWindow)?.RestoreFromTray();
+        _window?.RestoreFromTray();
         if (paths.Count == 0 || _main is null) return;
 
         _incoming.AddRange(paths);
@@ -138,29 +122,20 @@ public partial class App : Application
         _incomingTimer.Start();
     });
 
-    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
-    {
-        // Windows kapanırken onay penceresi kapanışı kilitlemesin; OnExit işleri durdurur ve kuyruğu kaydeder.
-        if (MainWindow is MainWindow window) window.SkipCloseConfirmation = true;
-        base.OnSessionEnding(e);
-    }
-
-    protected override void OnExit(ExitEventArgs e)
+    private void OnExit()
     {
         try
         {
-            _instance?.Dispose();
-            AppTheme.StopWatching();
+            Instance?.Dispose();
             _tray?.Dispose();
             _services?.Engine.CancelAll();
             _main?.Queue.SaveQueue();
             _services?.Dispose();
         }
         catch (IOException) { }
-        base.OnExit(e);
     }
 
-    private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
+    private void OnUnhandled(object? sender, DispatcherUnhandledExceptionEventArgs e)
     {
         var log = Path.Combine(_services?.Store.Folder ?? Path.GetTempPath(), "hata.log");
         try { File.AppendAllText(log, $"[{DateTime.Now:u}] {e.Exception}\n\n"); } catch (IOException) { }

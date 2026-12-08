@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:FFmpegBatchGui.App.Infrastructure"
+             xmlns:vm="using:FFmpegBatchGui.App.ViewModels"
+             x:Class="FFmpegBatchGui.App.Views.PreviewView"
+             x:DataType="vm:PreviewViewModel">
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- Başlık -->
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="28,20">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Spacing="18">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
+                                l:Tr.ToolTip="Kareyi pencereye sığdırmak yerine piksel piksel gösterir; kodlama kusurları ancak böyle seçilir">
+                        <TextBlock l:Tr.Text="Gerçek boyut (1:1)" VerticalAlignment="Center" />
+                        <ToggleSwitch x:Name="ActualSize" l:Tr.Name="Gerçek boyut" />
+                    </StackPanel>
+                    <Button Command="{Binding RenderCommand}" l:Tr.ToolTip="Önizlemeyi şimdiki ayarlarla yeniden oluşturur">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="&#xE72C;" /><TextBlock l:Tr.Text="Yenile" /></StackPanel>
+                    </Button>
+                </StackPanel>
+                <StackPanel>
+                    <Button Classes="ghost link" HorizontalAlignment="Left" Padding="6,0" Margin="-6,0,0,2" Command="{Binding BackCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="&#xE72B;" FontSize="12" /><TextBlock l:Tr.Text="Geri dön" /></StackPanel>
+                    </Button>
+                    <TextBlock Classes="title trim" Text="{Binding Title}" />
+                    <TextBlock Classes="body" Text="{Binding Subtitle}" Margin="0,4,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Karşılaştırma: solda kaynak, sağda çıktı; çizgi fareyle sürüklenir -->
+        <Border Grid.Row="1" Margin="28,20,28,0" CornerRadius="16" Background="{DynamicResource SunkenBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" ClipToBounds="True">
+            <Panel>
+                <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding HasFrames}">
+                    <Panel x:Name="Stage" HorizontalAlignment="Center" VerticalAlignment="Center" Background="Transparent" Cursor="SizeWestEast"
+                           l:Tr.Name="Kaynak ve çıktı karşılaştırması">
+                        <Image x:Name="BeforeImage" Source="{Binding Before}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Image x:Name="AfterImage" Source="{Binding After}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <!-- Bölme çizgisi: açık renkli karede de seçilsin diye iki yanında koyu kenar, ortasında tutamak -->
+                        <Panel x:Name="Divider" Width="30" HorizontalAlignment="Left" IsHitTestVisible="False">
+                            <Border Width="4" HorizontalAlignment="Center" Background="White" BorderBrush="#80000000" BorderThickness="1,0" />
+                            <Border Width="30" Height="30" CornerRadius="15" VerticalAlignment="Center" Background="White"
+                                    BorderBrush="#80000000" BorderThickness="1" BoxShadow="0 2 8 0 #60000000">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="4">
+                                    <Path Data="M 5,0 L 0,5 L 5,10 Z" Fill="#FF1A1A1D" />
+                                    <Path Data="M 0,0 L 5,5 L 0,10 Z" Fill="#FF1A1A1D" />
+                                </StackPanel>
+                            </Border>
+                        </Panel>
+                    </Panel>
+                </ScrollViewer>
+
+                <!-- Hangi yarının ne olduğu -->
+                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14" Padding="10,5" CornerRadius="8" Background="#B3000000"
+                        IsHitTestVisible="False" IsVisible="{Binding HasFrames}">
+                    <TextBlock l:Tr.Text="Kaynak" FontSize="13" Foreground="White" />
+                </Border>
+                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="14" Padding="10,5" CornerRadius="8" Background="#B3000000"
+                        IsHitTestVisible="False" IsVisible="{Binding HasFrames}">
+                    <TextBlock l:Tr.Text="Çıktı" FontSize="13" Foreground="White" />
+                </Border>
+
+                <!-- Çalışırken ya da olmadığında ortadaki açıklama. Kutu her temada koyudur (karenin üstünde durur). -->
+                <Border HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520" Padding="22,16" CornerRadius="12" Background="#E61A1A1D"
+                        IsVisible="{Binding HasStatus}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="body" Text="{Binding Status}" TextAlignment="Center" Foreground="#FFE4E4E8" />
+                        <ProgressBar Height="4" MinHeight="4" IsIndeterminate="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                    </StackPanel>
+                </Border>
+            </Panel>
+        </Border>
+
+        <!-- Hangi an ve örneğin ölçüleri -->
+        <StackPanel Grid.Row="2" Margin="28,14,28,22">
+            <DockPanel IsEnabled="{Binding CanSeek}">
+                <TextBlock DockPanel.Dock="Left" Classes="label" l:Tr.Text="Videonun neresi" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <TextBlock DockPanel.Dock="Right" Classes="mono" Text="{Binding PositionText}" VerticalAlignment="Center" Margin="16,0,0,0" MinWidth="110" TextAlignment="Right" />
+                <Slider Minimum="{Binding Minimum, Mode=OneTime}" Maximum="{Binding Maximum, Mode=OneTime}" Value="{Binding Position}" VerticalAlignment="Center"
+                        SmallChange="1" LargeChange="10" l:Tr.Name="Videonun neresi"
+                        l:Tr.ToolTip="Önizlenecek an; bırakınca o andan iki saniyelik bir örnek kodlanır" />
+            </DockPanel>
+            <TextBlock Classes="caption" Text="{Binding Info}" Margin="0,8,0,0" />
+            <TextBlock Classes="caption" Margin="0,4,0,0"
+                       l:Tr.Text="Kaynak karesi çıktının kadrajına getirilir (kırpma, ölçek, döndürme); gürültü azaltma, filigran, altyazı ve kodlamanın etkisi yalnızca sağ yarıda görünür. Çizgiyi sürükleyerek karşılaştırın." />
+        </StackPanel>
+    </Grid>
+</UserControl>

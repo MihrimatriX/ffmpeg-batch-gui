@@ -40,6 +40,11 @@ public sealed partial class FilterOption(string key, string label) : ObservableO
     public string Key { get; } = key;
     public string Label { get; } = label;
     [ObservableProperty] private int _count;
+    public override string ToString() => Label;
 }
 
-public sealed record NavItem(string Key, string Label, string Glyph, bool Indented = false);
+// Liste öğeleri ekran okuyucuda ToString() ile okunur: tür adı değil, yazısı okunsun.
+public sealed record NavItem(string Key, string Label, string Glyph)
+{
+    public override string ToString() => Label;
+}

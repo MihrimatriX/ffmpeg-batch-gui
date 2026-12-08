@@ -7,11 +7,16 @@ using FFmpegBatchGui.App.Services;
 using FFmpegBatchGui.Core.Models;
 using FFmpegBatchGui.Core.Output;
 using FFmpegBatchGui.Core.Transcoding;
-using Microsoft.Win32;
 
 namespace FFmpegBatchGui.App.ViewModels;
 
-public sealed record PathPreview(string Source, string Output);
+public sealed record PathPreview(string Source, string Output)
+{
+    public string SourceName => Path.GetFileName(Source);
+    // Çıktı bir yol değil de açıklamaysa ("atlanacak…") olduğu gibi gösterilir.
+    public string OutputName => Path.IsPathFullyQualified(Output) ? Path.GetFileName(Output) : Output;
+    public string OutputFolder => Path.IsPathFullyQualified(Output) ? Path.GetDirectoryName(Output) ?? "" : "";
+}
 
 public sealed partial class WatchRuleViewModel : ObservableObject
 {
@@ -105,8 +110,9 @@ public sealed partial class ExportViewModel : ObservableObject
     public bool Notify { get => O.Notify; set { O.Notify = value; Changed(); } }
     public bool OpenFolder { get => O.OpenOutputFolder; set { O.OpenOutputFolder = value; Changed(); } }
     public bool WriteReport { get => O.WriteReport; set { O.WriteReport = value; Changed(); } }
-    public int GpuParallel { get => O.GpuParallel; set { O.GpuParallel = Math.Clamp(value, 1, 8); Changed(); } }
-    public int CpuParallel { get => O.CpuParallel; set { O.CpuParallel = Math.Clamp(value, 1, 8); Changed(); } }
+    // Sınır çalışan kuyruğa da hemen uygulanır.
+    public int GpuParallel { get => O.GpuParallel; set { _services.Engine.GpuGate.Limit = O.GpuParallel = Math.Clamp(value, 1, 8); Changed(); } }
+    public int CpuParallel { get => O.CpuParallel; set { _services.Engine.CpuGate.Limit = O.CpuParallel = Math.Clamp(value, 1, 8); Changed(); } }
 
     public ObservableCollection<PathPreview> Preview { get; } = [];
     public ObservableCollection<WatchRuleViewModel> WatchRules { get; } = [];
@@ -167,17 +173,15 @@ public sealed partial class ExportViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void BrowseRoot()
+    private async Task BrowseRoot()
     {
-        var dlg = new OpenFolderDialog { Title = Loc.T("Hedef klasörü seçin") };
-        if (dlg.ShowDialog() == true) OutputRoot = dlg.FolderName;
+        if (await Ui.OpenFolderAsync(Loc.T("Hedef klasörü seçin")) is { } folder) OutputRoot = folder;
     }
 
     [RelayCommand]
-    private void BrowseArchive()
+    private async Task BrowseArchive()
     {
-        var dlg = new OpenFolderDialog { Title = Loc.T("Arşiv klasörünü seçin") };
-        if (dlg.ShowDialog() == true) ArchiveFolder = dlg.FolderName;
+        if (await Ui.OpenFolderAsync(Loc.T("Arşiv klasörünü seçin")) is { } folder) ArchiveFolder = folder;
     }
 
     [RelayCommand] private void InsertToken(string token) => NameTemplate = (NameTemplate.TrimEnd('_') + "_" + token).TrimStart('_');
@@ -185,11 +189,10 @@ public sealed partial class ExportViewModel : ObservableObject
     [RelayCommand] private void Cpu(string d) => CpuParallel += d == "+" ? 1 : -1;
 
     [RelayCommand]
-    private void AddWatchFolder()
+    private async Task AddWatchFolder()
     {
-        var dlg = new OpenFolderDialog { Title = Loc.T("İzlenecek klasörü seçin") };
-        if (dlg.ShowDialog() != true) return;
-        var rule = new WatchFolderRule { Folder = dlg.FolderName, PresetId = _services.Settings.DefaultPresetId };
+        if (await Ui.OpenFolderAsync(Loc.T("İzlenecek klasörü seçin")) is not { } folder) return;
+        var rule = new WatchFolderRule { Folder = folder, PresetId = _services.Settings.DefaultPresetId };
         _services.Settings.WatchFolders.Add(rule);
         WatchRules.Add(new WatchRuleViewModel(rule, _services.Presets.All));
         ApplyWatch();

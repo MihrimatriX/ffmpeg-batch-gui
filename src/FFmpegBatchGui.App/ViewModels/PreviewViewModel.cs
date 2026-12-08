@@ -1,7 +1,6 @@
 using System.IO;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Threading;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FFmpegBatchGui.App.Infrastructure;
@@ -53,8 +52,8 @@ public sealed partial class PreviewViewModel : ObservableObject
 
     /// <summary>Kaynaktaki an (sn).</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(PositionText))] private double _position;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasFrames))] private ImageSource? _before;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasFrames))] private ImageSource? _after;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasFrames))] private Bitmap? _before;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasFrames))] private Bitmap? _after;
     [ObservableProperty] private bool _isBusy;
     /// <summary>Çalışırken ne yapıldığı, bitince boş; olmadıysa nedeni.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasStatus))] private string _status = "";
@@ -170,12 +169,12 @@ public sealed partial class PreviewViewModel : ObservableObject
         }
     }
 
-    private static string Describe(BuildRequest request, PreviewFrames frames, BitmapSource after)
+    private static string Describe(BuildRequest request, PreviewFrames frames, Bitmap after)
     {
         var video = request.Settings.Video;
         var parts = new List<string>
         {
-            $"{after.PixelWidth}×{after.PixelHeight}",
+            $"{after.PixelSize.Width}×{after.PixelSize.Height}",
             Loc.T("bu sahnede görüntü ≈ {0} kbps", Format.Number(frames.Kbps, "#,0")),
             request.Encoder?.DisplayName ?? ""
         };
@@ -199,16 +198,10 @@ public sealed partial class PreviewViewModel : ObservableObject
     }
 
     /// <summary>Resmi belleğe alır: dosya hemen silinebilsin ve aynı adla yeniden yazılan resim eski haliyle gelmesin.</summary>
-    private static BitmapSource Load(string path)
+    private static Bitmap Load(string path)
     {
-        var image = new BitmapImage();
-        image.BeginInit();
-        image.CacheOption = BitmapCacheOption.OnLoad;
-        image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
-        image.UriSource = new Uri(path);
-        image.EndInit();
-        image.Freeze();
-        return image;
+        using var stream = new MemoryStream(File.ReadAllBytes(path));
+        return new Bitmap(stream);
     }
 
     private static string Clock(double seconds)

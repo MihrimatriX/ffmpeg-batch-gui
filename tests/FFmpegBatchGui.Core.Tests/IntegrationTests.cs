@@ -98,7 +98,7 @@ public sealed class IntegrationTests : IAsyncLifetime
         foreach (var j in jobs)
             Assert.True(j.Status == JobStatus.Completed, $"{j.Preset.Name}: {j.Status} {j.Error}\n{j.LogText}");
         Assert.Equal(ids.Length + 1, summary.Completed);
-        Assert.Contains("-pass 2", vp9Job.Command);
+        Assert.Contains("-pass:v 2", vp9Job.Command);
         Assert.True(new FileInfo(vp9Job.OutputPath!).Length < 1.05 * 1024 * 1024);
 
         var h264 = jobs[0].OutputPath!;

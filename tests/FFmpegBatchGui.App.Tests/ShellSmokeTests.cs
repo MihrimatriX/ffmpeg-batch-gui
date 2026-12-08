@@ -1,14 +1,18 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
-using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
 using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.App.Services;
 using FFmpegBatchGui.App.ViewModels;
@@ -18,15 +22,17 @@ using FFmpegBatchGui.Core.Models;
 using FFmpegBatchGui.Core.Presets;
 using FFmpegBatchGui.Core.Probing;
 using FFmpegBatchGui.Core.Processes;
+using Container = FFmpegBatchGui.Core.Models.Container;
+using TrayIcon = FFmpegBatchGui.App.Infrastructure.TrayIcon;
 
 namespace FFmpegBatchGui.App.Tests;
 
 /// <summary>
-/// Arayüz duman testleri. XAML'deki eksik kaynak, yanlış bağlama yolu ya da adı değişmiş komut derlemede
-/// yakalanmaz; ancak ekran açılınca ortaya çıkar. Burada ana pencere gerçekten açılır, her sayfa örnek veriyle
-/// gezilir ve tek bir bağlama hatası ya da istisna testi düşürür.
+/// Arayüz duman testleri. Derlenmiş bağlamalar yanlış adı derlemede yakalar; ama eksik kaynak, şablonda fırlayan
+/// istisna, boş kalan komut ya da çevrilmemiş yazı ancak ekran açılınca ortaya çıkar. Burada ana pencere (ekransız)
+/// gerçekten açılır, her sayfa örnek veriyle gezilir ve tek bir bağlama hatası ya da istisna testi düşürür.
 /// </summary>
-public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
+public sealed class ShellSmokeTests(AvaloniaHost host) : IClassFixture<AvaloniaHost>
 {
     private const string VideoJson = """
     {
@@ -94,73 +100,57 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
         return rows;
     }
 
-    private static T? Find<T>(DependencyObject root) where T : DependencyObject => FindAll<T>(root).FirstOrDefault();
+    private static T? Find<T>(Visual root) where T : class => FindAll<T>(root).FirstOrDefault();
 
-    private static IEnumerable<T> FindAll<T>(DependencyObject root) where T : DependencyObject
-    {
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var i = 0; i < count; i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            if (child is T match) yield return match;
-            foreach (var deeper in FindAll<T>(child)) yield return deeper;
-        }
-    }
+    private static IEnumerable<T> FindAll<T>(Visual root) where T : class => root.GetVisualDescendants().OfType<T>();
 
     private static MainWindow Show(MainViewModel main)
     {
-        // Ekranın dışında, odağı çalmadan açılır; yine de gerçek bir pencere olduğundan şablonlar ve bağlamalar çalışır.
-        var window = new MainWindow
-        {
-            DataContext = main, Width = 1440, Height = 900,
-            WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0,
-            ShowInTaskbar = false, ShowActivated = false
-        };
+        // Ekransız pencere: çizilir ve yerleşir ama ekranda görünmez, odak da çalmaz.
+        var window = new MainWindow { DataContext = main, Width = 1440, Height = 900 };
         window.Show();
-        WpfHost.Pump();
+        AvaloniaHost.Pump();
         return window;
+    }
+
+    private static ListBox JobList(Window window) => FindAll<ListBox>(Find<QueueView>(window)!).Single(l => l.ContextMenu is not null);
+
+    /// <summary>Yan paneldeki "Teknik ayrıntılar"ı açar: kodlayıcı, FFmpeg komutu ve günlük ancak o zaman çizilir.</summary>
+    private static void OpenTechnicalDetails(Window window)
+    {
+        FindAll<Expander>(Find<QueueView>(window)!).Single(e => Equals(e.Header, Loc.T("Teknik ayrıntılar"))).IsExpanded = true;
+        AvaloniaHost.Pump();
     }
 
     private void AssertNoErrors(string where)
     {
         var (binding, unhandled) = host.TakeErrors();
         Assert.True(unhandled.Count == 0, $"{where}: arayüzde istisna oluştu:\n" + string.Join("\n\n", unhandled.Select(e => e.ToString())));
-
-        // 4 = "Cannot find source for binding" (şablonlar kurulurken geçici olarak görülür),
-        // DisconnectedItem = sanallaştırmanın geri dönüştürdüğü satır. İkisi de gerçek hata değildir.
-        var real = binding.Where(b => !b.StartsWith("4:", StringComparison.Ordinal)
-                                      && !b.Contains("DisconnectedItem", StringComparison.Ordinal)
-                                      && !b.Contains("MS.Internal.NamedObject", StringComparison.Ordinal)).ToList();
-        Assert.True(real.Count == 0, $"{where}: bağlama hataları:\n" + string.Join("\n", real));
+        Assert.True(binding.Count == 0, $"{where}: bağlama hataları:\n" + string.Join("\n", binding));
     }
 
     /// <summary>
     /// Arka plandaki iş (ffprobe, ffmpeg, zamanlayıcı) bitene kadar arayüz iş parçacığını çalışır tutar:
     /// "await" sonrası devam eden kod bu iş parçacığına döner, test onu bekletirse hiç bitmez.
     /// </summary>
-    private static void PumpUntil(Func<bool> done, int seconds, string what)
-    {
-        var clock = Stopwatch.StartNew();
-        while (!done())
-        {
-            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(seconds), $"{what}: {seconds} sn içinde bitmedi.");
-            WpfHost.Pump();
-            Thread.Sleep(15);
-        }
-        WpfHost.Pump();
-    }
+    private static void PumpUntil(Func<bool> done, int seconds, string what) =>
+        Assert.True(AvaloniaHost.PumpUntil(done, TimeSpan.FromSeconds(seconds)), $"{what}: {seconds} sn içinde bitmedi.");
 
     /// <summary>İki resmin piksel değerlerinin ortalama farkı: 0 = aynı resim, 255 = tam zıttı.</summary>
-    private static double Difference(BitmapSource a, BitmapSource b)
+    private static double Difference(Bitmap a, Bitmap b)
     {
-        static byte[] Pixels(BitmapSource source)
+        static byte[] Pixels(Bitmap bitmap)
         {
-            var bgra = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
-            var data = new byte[bgra.PixelWidth * bgra.PixelHeight * 4];
-            bgra.CopyPixels(data, bgra.PixelWidth * 4, 0);
+            // Çözülmüş resimler piksel başına 4 bayttır; iki resim aynı biçimde çözüldüğünden kanal sırası önemsizdir.
+            var size = bitmap.PixelSize;
+            var data = new byte[size.Width * size.Height * 4];
+            var pin = GCHandle.Alloc(data, GCHandleType.Pinned);
+            try { bitmap.CopyPixels(new PixelRect(size), pin.AddrOfPinnedObject(), data.Length, size.Width * 4); }
+            finally { pin.Free(); }
             return data;
         }
 
+        Assert.Equal(a.Format, b.Format);
         var (x, y) = (Pixels(a), Pixels(b));
         Assert.Equal(x.Length, y.Length);
         long sum = 0;
@@ -171,12 +161,12 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     [Fact]
     public void Tests_do_not_start_the_real_application()
     {
-        // Açılış çalışsaydı ekranda testin açmadığı bir ana pencere durur, dil de Windows'a göre seçilmiş olurdu.
+        // Açılış çalışsaydı testin açmadığı bir ana pencere durur, dil de Windows'a göre seçilmiş olurdu.
         // Her test kendi penceresini kapattığından, testler arasında açık pencere kalmamalıdır.
         host.Run(() =>
         {
-            WpfHost.Pump();
-            Assert.Empty(Application.Current.Windows.Cast<Window>().Select(w => w.GetType().Name + ": " + w.Title));
+            AvaloniaHost.Pump();
+            Assert.Empty(host.OpenWindows.Select(w => w.GetType().Name + ": " + w.Title));
         });
         Assert.True(Loc.IsTurkish);
     }
@@ -185,6 +175,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     public void Every_page_opens_with_data_and_reports_no_binding_errors()
     {
         var visited = new List<string>();
+        var unnamed = new List<string>();
         host.Run(() =>
         {
             using var services = NewServices("sayfalar");
@@ -200,20 +191,19 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 foreach (var row in rows)
                 {
                     main.Queue.SelectedJob = row;
-                    WpfHost.Pump();
+                    AvaloniaHost.Pump();
                 }
-                main.Queue.ToggleCommandCommand.Execute(null);
-                WpfHost.Pump();
+                OpenTechnicalDetails(window);
                 visited.Add("queue");
 
                 // Tüm ayarlar (dosyaya özel)
                 main.Queue.SelectedJob = rows[0];
                 main.Queue.OpenSettingsCommand.Execute(null);
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.NotNull(Find<SettingsView>(window));
                 visited.Add("settings");
                 main.GoBack();
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
 
                 var expected = new Dictionary<string, Type>
                 {
@@ -223,15 +213,22 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 foreach (var (key, view) in expected)
                 {
                     main.SelectedNav = main.NavItems.First(n => n.Key == key);
-                    WpfHost.Pump();
+                    AvaloniaHost.Pump();
                     Assert.True(FindAll<UserControl>(window).Any(view.IsInstanceOfType), $"“{key}” sayfası açılmadı.");
                     visited.Add(key);
+                    // Ekran okuyucu her liste öğesini yazısıyla okumalı: içerik ToString() vermezse tür adını okur
+                    // ("FFmpegBatchGui.App.ViewModels.JobViewModel", "NavItem { Key = … }").
+                    unnamed.AddRange(FindAll<ListBoxItem>(window)
+                        .Where(i => i.IsEffectivelyVisible)
+                        .Select(i => (Type: i.Content?.GetType().Name, Name: ControlAutomationPeer.CreatePeerForElement(i).GetName()))
+                        .Where(p => string.IsNullOrEmpty(p.Name) || p.Name.Contains("FFmpegBatchGui.") || p.Name.Contains(" { "))
+                        .Select(p => $"{key}: {p.Type} → “{p.Name}”"));
                 }
 
                 void Go(string key)
                 {
                     main.SelectedNav = main.NavItems.First(n => n.Key == key);
-                    WpfHost.Pump();
+                    AvaloniaHost.Pump();
                 }
 
                 // Geçmiş: kayıtlar listelenir, her biri seçilince ayrıntı paneli dolar
@@ -240,7 +237,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 foreach (var item in main.History.Items)
                 {
                     main.History.Selected = item;
-                    WpfHost.Pump();
+                    AvaloniaHost.Pump();
                 }
 
                 // Başka sayfaya gidip dönünce seçimler yerinde durmalı (eskiden sayfa değişimi seçimi siliyordu)
@@ -248,7 +245,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 main.History.Selected = historyPick;
                 Go("queue");
                 main.Queue.SelectedJob = rows[1];
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Go("settings");
                 Go("queue");
                 Assert.Same(rows[1], main.Queue.SelectedJob);
@@ -259,20 +256,21 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Go("presets");
                 Assert.NotNull(main.Presets.Selected);
                 main.Presets.EditCommand.Execute(null);
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.NotNull(Find<SettingsView>(window));
                 visited.Add("preset-edit");
                 main.GoBack();
 
                 // Bildirim bandı
                 main.ShowBanner("Deneme bildirimi", BannerKind.Warning, "Geri al", () => { });
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
             }
             finally { window.Close(); }
         });
 
         AssertNoErrors("Sayfalar");
         Assert.Equal(8, visited.Count);
+        Assert.True(unnamed.Count == 0, "Ekran okuyucu adı olmayan liste öğeleri:\n" + string.Join("\n", unnamed.Distinct()));
     }
 
     [Fact]
@@ -289,35 +287,34 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             try
             {
                 main.Queue.SelectedJob = rows[0];
-                WpfHost.Pump();
-                var list = FindAll<ListBox>(Find<QueueView>(window)!).Single(l => l.ContextMenu is not null);
+                AvaloniaHost.Pump();
+                var list = JobList(window);
                 var menu = list.ContextMenu!;
 
-                // Bağlama yolundaki ad, görünüm modelinde gerçekten var mı? (Menü açılmadan da denetlenebilir.)
-                void Check(DependencyObject target, DependencyProperty property, string label)
+                // Menüyü gerçekten aç: şablon ya da bağlama hatası varsa toplanır
+                menu.Open(list);
+                AvaloniaHost.Pump();
+
+                // Bağlama çözülemezse komut boş kalır: öğe tıklanır ama hiçbir şey olmaz.
+                void Check(object? command, string label)
                 {
                     total++;
-                    var path = BindingOperations.GetBinding(target, property)?.Path?.Path;
-                    if (path is null || typeof(QueueViewModel).GetProperty(path) is null) missing.Add($"{label} → {path ?? "bağlama yok"}");
+                    if (command is null) missing.Add(label);
                 }
                 foreach (var item in menu.Items.OfType<MenuItem>())
-                    Check(item, MenuItem.CommandProperty, item.Header?.ToString() ?? "?");
-                foreach (InputBinding binding in list.InputBindings)
-                    Check(binding, InputBinding.CommandProperty, binding.Gesture is KeyGesture k ? $"kısayol {k.Modifiers}+{k.Key}" : "kısayol");
+                    Check(item.Command, item.Header?.ToString() ?? "?");
+                foreach (var binding in list.KeyBindings)
+                    Check(binding.Command, $"kısayol {binding.Gesture}");
 
-                // Menüyü gerçekten aç: şablon ya da bağlama hatası varsa toplanır
-                menu.PlacementTarget = list;
-                menu.IsOpen = true;
-                WpfHost.Pump();
-                menu.IsOpen = false;
-                WpfHost.Pump();
+                menu.Close();
+                AvaloniaHost.Pump();
             }
             finally { window.Close(); }
         });
 
         AssertNoErrors("Sağ tık menüsü");
         Assert.True(total >= 18, $"Menü ve kısayollar beklenenden az: {total} öğe.");
-        Assert.True(missing.Count == 0, "Var olmayan komuta bağlı öğeler: " + string.Join(", ", missing));
+        Assert.True(missing.Count == 0, "Komutu boş kalan öğeler: " + string.Join(", ", missing));
     }
 
     [Fact]
@@ -331,35 +328,36 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             var window = Show(main);
             try
             {
-                var list = FindAll<ListBox>(Find<QueueView>(window)!).Single(l => l.ContextMenu is not null);
-                list.SelectedItems.Clear();
-                list.SelectedItems.Add(rows[3]);
-                list.SelectedItems.Add(rows[4]);
-                WpfHost.Pump();
+                var list = JobList(window);
+                var selected = list.SelectedItems!;
+                selected.Clear();
+                selected.Add(rows[3]);
+                selected.Add(rows[4]);
+                AvaloniaHost.Pump();
 
                 main.Queue.MoveCommand.Execute("top");
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
 
                 Assert.Equal(["bitti.mp4", "okunamadi.mkv", "hazir.mp4", "suruyor.mp4", "sorunlu.mp4"], main.Queue.Jobs.Select(j => j.FileName));
                 // Kuyruk motoru sıradaki işi bu değere göre seçer
                 Assert.Equal([0d, 1d, 2d, 3d, 4d], main.Queue.Jobs.Select(j => j.Job.QueuePosition));
-                Assert.Equal([rows[3], rows[4]], list.SelectedItems.Cast<JobViewModel>().OrderBy(j => main.Queue.Jobs.IndexOf(j)));
+                Assert.Equal([rows[3], rows[4]], list.SelectedItems!.Cast<JobViewModel>().OrderBy(j => main.Queue.Jobs.IndexOf(j)));
 
                 main.Queue.MoveCommand.Execute("down");
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Equal(["hazir.mp4", "bitti.mp4", "okunamadi.mkv", "suruyor.mp4", "sorunlu.mp4"], main.Queue.Jobs.Select(j => j.FileName));
-                Assert.Equal(2, list.SelectedItems.Count);
+                Assert.Equal(2, list.SelectedItems!.Count);
 
                 // Süzgeç açıkken de seçim korunur (taşıma, görünümde "çıkar + ekle" olarak işlenir)
                 main.Queue.SelectedFilter = main.Queue.Filters.First(f => f.Key == "err");
-                WpfHost.Pump();
-                list.SelectedItems.Clear();
-                list.SelectedItems.Add(rows[4]);
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
+                list.SelectedItems!.Clear();
+                list.SelectedItems!.Add(rows[4]);
+                AvaloniaHost.Pump();
                 main.Queue.MoveCommand.Execute("bottom");
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Equal("okunamadi.mkv", main.Queue.Jobs[^1].FileName);
-                Assert.Equal([rows[4]], list.SelectedItems.Cast<JobViewModel>());
+                Assert.Equal([rows[4]], list.SelectedItems!.Cast<JobViewModel>());
             }
             finally { window.Close(); }
         });
@@ -378,32 +376,33 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             try
             {
                 var view = Find<QueueView>(window)!;
-                var list = FindAll<ListBox>(view).Single(l => l.ContextMenu is not null);
-                ListBoxItem Container(JobViewModel row) => (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(row);
+                var list = JobList(window);
+                ListBoxItem Container(JobViewModel row) => Assert.IsType<ListBoxItem>(list.ContainerFromItem(row));
                 Point Inside(JobViewModel row, double fraction) =>
-                    Container(row).TransformToAncestor(list).Transform(new Point(40, Container(row).ActualHeight * fraction));
+                    Container(row).TranslatePoint(new Point(40, Container(row).Bounds.Height * fraction), list)!.Value;
+                (ListBoxItem, bool)? Target(JobViewModel row, bool after) => (Container(row), after);
 
                 // İmleç satırın üst yarısındaysa önüne, alt yarısındaysa arkasına; son satırın altındaki boşluk "en sona"
-                Assert.Equal((Container(rows[2]), false), view.DropTargetAt(Inside(rows[2], 0.25)));
-                Assert.Equal((Container(rows[2]), true), view.DropTargetAt(Inside(rows[2], 0.75)));
-                Assert.Equal((Container(rows[0]), false), view.DropTargetAt(Inside(rows[0], 0.1)));
+                Assert.Equal(Target(rows[2], false), view.DropTargetAt(Inside(rows[2], 0.25)));
+                Assert.Equal(Target(rows[2], true), view.DropTargetAt(Inside(rows[2], 0.75)));
+                Assert.Equal(Target(rows[0], false), view.DropTargetAt(Inside(rows[0], 0.1)));
                 // Listenin alt kenarı değil, son satırın altı: pencere küçükse son satır liste kenarından taşar.
                 var below = Inside(rows[4], 1);
-                Assert.Equal((Container(rows[4]), true), view.DropTargetAt(new Point(below.X, below.Y + 6)));
+                Assert.Equal(Target(rows[4], true), view.DropTargetAt(new Point(below.X, below.Y + 6)));
 
                 // Tek satır en başa
                 Assert.True(main.Queue.MoveRows([rows[4]], rows[0], after: false));
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Equal(["okunamadi.mkv", "hazir.mp4", "suruyor.mp4", "sorunlu.mp4", "bitti.mp4"], main.Queue.Jobs.Select(j => j.FileName));
                 Assert.Equal([0d, 1d, 2d, 3d, 4d], main.Queue.Jobs.Select(j => j.Job.QueuePosition));   // kuyruk motorunun okuduğu sıra
-                Assert.Equal([rows[4]], list.SelectedItems.Cast<JobViewModel>());
+                Assert.Equal([rows[4]], list.SelectedItems!.Cast<JobViewModel>());
                 Assert.Same(rows[4], main.Queue.SelectedJob);
 
                 // Aralarında başka satır olan iki satır birlikte, kendi sıralarını koruyarak
                 Assert.True(main.Queue.MoveRows([rows[2], rows[0]], rows[3], after: true));
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Equal(["okunamadi.mkv", "suruyor.mp4", "bitti.mp4", "hazir.mp4", "sorunlu.mp4"], main.Queue.Jobs.Select(j => j.FileName));
-                Assert.Equal([rows[0], rows[2]], list.SelectedItems.Cast<JobViewModel>().OrderBy(j => main.Queue.Jobs.IndexOf(j)));
+                Assert.Equal([rows[0], rows[2]], list.SelectedItems!.Cast<JobViewModel>().OrderBy(j => main.Queue.Jobs.IndexOf(j)));
 
                 // Zaten durduğu yere bırakmak hiçbir şeyi değiştirmez (kuyruk boşuna kaydedilmez)
                 Assert.False(main.Queue.MoveRows([rows[1]], rows[1], after: false));
@@ -412,11 +411,11 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
 
                 // Süzgeç açıkken yer, görünen listeye göre değil asıl kuyruğa göre hesaplanır
                 main.Queue.SelectedFilter = main.Queue.Filters.First(f => f.Key == "err");
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.True(main.Queue.MoveRows([rows[2]], rows[4], after: false));
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Equal(["sorunlu.mp4", "okunamadi.mkv", "suruyor.mp4", "bitti.mp4", "hazir.mp4"], main.Queue.Jobs.Select(j => j.FileName));
-                Assert.Equal([rows[2]], list.SelectedItems.Cast<JobViewModel>());
+                Assert.Equal([rows[2]], list.SelectedItems!.Cast<JobViewModel>());
             }
             finally { window.Close(); }
         });
@@ -448,6 +447,97 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     }
 
     [Fact]
+    public void With_nothing_selected_format_choices_apply_to_every_file_but_removal_needs_a_selection()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("hepsi");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            var editable = rows.Where(r => r.CanEdit).ToList();
+            Assert.True(editable.Count >= 2);
+            var unused = main.Queue.Presets.Where(p => rows.All(r => !ReferenceEquals(r.Job.Preset, p))).Take(2).ToList();
+
+            // Seçim yok: yan paneldeki ön ayar listedeki düzenlenebilir bütün dosyalara uygulanır
+            main.Queue.ClearSelectionCommand.Execute(null);
+            Assert.True(main.Queue.IsAllFiles);
+            main.Queue.SelectedPreset = unused[0];
+            Assert.All(editable, r => Assert.Same(unused[0], r.Job.Preset));
+
+            // Geri alınamayan iş seçim ister: seçim yokken Sil hiçbir dosyayı kaldırmaz
+            main.Queue.RemoveSelectedCommand.Execute(null);
+            Assert.Equal(rows.Count, main.Queue.Jobs.Count);
+
+            // Tek dosya seçiliyken yalnızca o değişir
+            main.Queue.SelectedJob = editable[0];
+            Assert.False(main.Queue.IsAllFiles);
+            main.Queue.SelectedPreset = unused[1];
+            Assert.Same(unused[1], editable[0].Job.Preset);
+            Assert.All(editable.Skip(1), r => Assert.Same(unused[0], r.Job.Preset));
+
+            // Seçim kalkınca dosyalar artık farklı ön ayarlarda: liste boş kalır, kalite kartları gizlenir
+            main.Queue.ClearSelectionCommand.Execute(null);
+            Assert.Null(main.Queue.SelectedPreset);
+            Assert.True(main.Queue.IsMixedPresets);
+            Assert.False(main.Queue.ShowQuality);
+        });
+        AssertNoErrors("Tüm dosyalar");
+    }
+
+    [Fact]
+    public void Detailed_settings_on_the_main_screen_write_one_change_to_every_target_file()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("ayrintili");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            var editable = rows.Where(r => r.CanEdit).ToList();
+            Assert.True(editable.Count >= 2);
+            var window = Show(main);
+            try
+            {
+                SettingItemViewModel Row(string label) => main.Queue.Editor.Sections.SelectMany(s => s.All).First(i => i.Label == label);
+                void Pick(string label, object? value) => Row(label).SelectedOption = Row(label).Options.First(o => Equals(o.Value, value));
+
+                // Dosyalar birbirinden farklı: toplu değişiklik yalnızca değiştirilen ayarı yazmalı, gerisini ezmemeli
+                main.Queue.ClearSelectionCommand.Execute(null);
+                editable[0].Job.Settings.Audio.BitrateKbps = 192;
+                editable[1].Job.Settings.Audio.BitrateKbps = 96;
+
+                // Seçim yok: çözünürlük düzenlenebilir bütün dosyalara yazılır
+                Pick("Çözünürlük", 720);
+                Assert.All(editable, r => Assert.Equal(720, r.Job.Settings.Picture.MaxHeight));
+                Assert.All(editable, r => Assert.True(r.Job.IsCustomized));
+                Assert.Equal(192, editable[0].Job.Settings.Audio.BitrateKbps);
+                Assert.Equal(96, editable[1].Job.Settings.Audio.BitrateKbps);
+
+                // Tek dosya seçiliyken yalnızca o değişir; panel seçili dosyanın değerini gösterir
+                main.Queue.SelectedJob = editable[1];
+                Pick("Çözünürlük", 480);
+                Assert.Equal(480, editable[1].Job.Settings.Picture.MaxHeight);
+                Assert.Equal(720, editable[0].Job.Settings.Picture.MaxHeight);
+                main.Queue.SelectedJob = editable[0];
+                Assert.Equal(720, Row("Çözünürlük").SelectedOption!.Value);
+
+                // Ekrandaki panel, seçili bölümün satırlarını çizer
+                AvaloniaHost.Pump();
+                var list = FindAll<ItemsControl>(Find<QueueView>(window)!).Single(i => AutomationProperties.GetName(i) == "Ayrıntılı ayarlar");
+                Assert.True(list.ItemCount > 0);
+                Assert.Equal(main.Queue.Editor.SelectedSection!.Visible.Count, list.ItemCount);
+
+                // Satırdaki × düğmesi seçime bakmadan yalnızca o dosyayı kaldırır
+                main.Queue.ClearSelectionCommand.Execute(null);
+                main.Queue.RemoveJobCommand.Execute(editable[1]);
+                Assert.DoesNotContain(editable[1], main.Queue.Jobs);
+                Assert.Equal(rows.Count - 1, main.Queue.Jobs.Count);
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Ayrıntılı ayarlar");
+    }
+
+    [Fact]
     public void Media_details_list_every_track_of_the_selected_file()
     {
         host.Run(() =>
@@ -459,15 +549,15 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             try
             {
                 main.Queue.SelectedJob = rows[0];
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 var expander = FindAll<Expander>(window).Single(e => Equals(e.Header, "Medya ayrıntıları"));
-                Assert.Equal(Visibility.Visible, expander.Visibility);
+                Assert.True(expander.IsVisible);
                 Assert.False(expander.IsExpanded);          // kapalı başlar: yan panel kalabalıklaşmasın
 
                 main.Queue.ShowDetails = true;
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.True(expander.IsExpanded);
-                var list = FindAll<ItemsControl>(expander).Single(i => System.Windows.Automation.AutomationProperties.GetName(i) == "Medya ayrıntıları listesi");
+                var list = FindAll<ItemsControl>(expander).Single(i => AutomationProperties.GetName(i) == "Medya ayrıntıları listesi");
                 Assert.Equal(["Dosya", "Video", "Ses", "Altyazı"], list.Items.Cast<MediaDetailRow>().Select(r => r.Label));
                 // Satırlar gerçekten çizildi: etiket solda, ayrıntı sağda
                 var texts = FindAll<TextBlock>(list).Select(t => t.Text).ToList();
@@ -479,7 +569,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
 
                 // Açık kalır: başka dosyaya geçince o dosyanın ayrıntıları görünür
                 main.Queue.SelectedJob = rows[3];
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.True(expander.IsExpanded);
                 Assert.Same(rows[3].Details, list.ItemsSource);
                 // İlerleme ve durum değişiklikleri listeyi baştan kurdurmaz
@@ -490,14 +580,14 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
 
                 // Analiz edilemeyen dosyada gösterilecek ayrıntı yoktur
                 main.Queue.SelectedJob = rows[4];
-                WpfHost.Pump();
-                Assert.Equal(Visibility.Collapsed, expander.Visibility);
+                AvaloniaHost.Pump();
+                Assert.False(expander.IsVisible);
                 Assert.Empty(rows[4].Details);
 
                 // Analiz sonradan biterse ayrıntılar gelir
                 rows[4].Job.Media = FFprobeParser.Parse(rows[4].Job.SourcePath, VideoJson);
-                WpfHost.Pump();
-                Assert.Equal(Visibility.Visible, expander.Visibility);
+                AvaloniaHost.Pump();
+                Assert.True(expander.IsVisible);
                 Assert.Equal(4, list.Items.Count);
             }
             finally { window.Close(); }
@@ -519,7 +609,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             {
                 main.Queue.SelectedJob = rows[0];
                 main.Queue.OpenSettingsCommand.Execute(null);
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 var page = Assert.IsType<SettingsViewModel>(Find<SettingsView>(window)!.DataContext);
 
                 SettingItemViewModel? Row(string label) => page.Sections.SelectMany(s => s.Visible).FirstOrDefault(i => i.Label == label);
@@ -527,7 +617,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 {
                     var row = Row(label) ?? throw new InvalidOperationException($"“{label}” satırı görünmüyor.");
                     row.SelectedOption = row.Options.First(o => Equals(o.Value, value));
-                    WpfHost.Pump();
+                    AvaloniaHost.Pump();
                 }
 
                 // Kaynaktaki parçalar özet kartında yazar: "Dile göre" seçiminde ne yazılacağını gösterir.
@@ -537,14 +627,14 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.NotNull(Row("Logo dosyası"));
                 Assert.Null(Row("Konum"));
                 Row("Logo dosyası")!.TextValue = "C:\\Logolar\\kanal.png";
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.NotNull(Row("Konum"));
                 Assert.NotNull(Row("Görünürlük"));
                 Assert.Contains("movie=", page.CommandPreview);
                 Row("Boyut")!.SliderValue = 25;
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Row("Logo dosyası")!.ClearCommand.Execute(null);
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Null(Row("Konum"));
                 Assert.DoesNotContain("movie=", page.CommandPreview);
 
@@ -552,7 +642,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.Null(Row("Ses dilleri"));
                 Pick("Ses parçaları", AudioTrackSelection.ByLanguage);
                 Row("Ses dilleri")!.TextValue = "tr";
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Contains(page.Warnings, w => w.Contains("“tr” dilinde ses yok")); // örnek dosyanın sesi dilsiz
 
                 // Hız, kırpma, ses düzeyi
@@ -560,7 +650,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Pick("Orana göre kırp", "9:16");
                 Pick("Ses düzeyi", 6.0);
                 Row("Soldan kırp")!.NumberText = "40";
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Contains("setpts=PTS/2", page.CommandPreview);
                 Assert.Contains("volume=6dB", page.CommandPreview);
                 Assert.Contains("crop=", page.CommandPreview);
@@ -572,7 +662,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.Null(Row("Kalite seviyesi"));
                 Assert.Null(Row("İki geçişli kodlama"));
                 Row("Hedef VMAF")!.SliderValue = 95;
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Equal(95, Row("Hedef VMAF")!.SliderValue);
                 Assert.Contains(page.Warnings, w => w.Contains("ölçülerek bulunur") || w.Contains("libvmaf"));
                 Assert.DoesNotContain("-pass", page.CommandPreview);
@@ -601,7 +691,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
 
                 // Arama uzman satırlarını da bulur
                 page.SearchText = "filigran";
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.NotNull(Row("Logo dosyası"));
                 Assert.Null(Row("Çözünürlük"));
             }
@@ -621,12 +711,12 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             var window = Show(main);
             try
             {
-                var list = FindAll<ListBox>(Find<QueueView>(window)!).Single(l => l.ContextMenu is not null);
+                var list = JobList(window);
                 void Pick(params JobViewModel[] picked)
                 {
-                    list.SelectedItems.Clear();
-                    foreach (var row in picked) list.SelectedItems.Add(row);
-                    WpfHost.Pump();
+                    list.SelectedItems!.Clear();
+                    foreach (var row in picked) list.SelectedItems!.Add(row);
+                    AvaloniaHost.Pump();
                 }
 
                 // Tek satır seçiliyken düğme görünmez; komut neden çalışmadığını söyler
@@ -653,7 +743,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Pick(rows[3], rows[0]);
                 main.Queue.MergeSelectedCommand.Execute(null);
                 Assert.Contains("tek işte birleştirildi", main.BannerText);
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
 
                 Assert.Equal(4, main.Queue.Jobs.Count);
                 var merged = main.Queue.Jobs[0];
@@ -674,32 +764,32 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.Same(merged, main.Queue.SelectedJob);
                 Assert.True(main.Queue.IsMergedSelected);
                 Assert.False(main.Queue.CanMerge);
-                Assert.Equal([merged], list.SelectedItems.Cast<JobViewModel>());
+                Assert.Equal([merged], list.SelectedItems!.Cast<JobViewModel>());
 
                 // Tüm ayarlar ekranı parçaları ve birleştirme biçimini yazar
                 main.Queue.OpenSettingsCommand.Execute(null);
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 var page = Assert.IsType<SettingsViewModel>(Find<SettingsView>(window)!.DataContext);
                 Assert.Contains("Birleştirme: 2 dosya, aynı biçimde", page.TracksText);
                 Assert.Contains("2. bitti.mp4", page.TracksText);
                 main.GoBack();
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
 
                 // Dışa aktarma önizlemesi birleşik adı gösterir
                 main.SelectedNav = main.NavItems.First(n => n.Key == "export");
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Contains("hazir_birlesik", main.Export.Preview[0].Output);
                 main.SelectedNav = main.NavItems.First(n => n.Key == "queue");
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
 
                 // Ayır: dosyalar eski yerlerine, işin ayarlarıyla ayrı satırlar olarak döner
                 main.Queue.SplitSelectedCommand.Execute(null);
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Equal(["hazir.mp4", "bitti.mp4", "suruyor.mp4", "sorunlu.mp4", "okunamadi.mkv"], main.Queue.Jobs.Select(j => j.FileName));
                 Assert.All(main.Queue.Jobs.Take(2), j => Assert.Equal(JobStatus.Ready, j.Job.Status));
                 Assert.All(main.Queue.Jobs.Take(2), j => Assert.Equal(720, j.Job.Settings.Picture.MaxHeight));
                 Assert.False(main.Queue.IsMergedSelected);
-                Assert.Equal(2, list.SelectedItems.Count);
+                Assert.Equal(2, list.SelectedItems!.Count);
 
                 // Birleştirilmemiş satırda "Ayır" bir şey bozmaz
                 main.Queue.SplitSelectedCommand.Execute(null);
@@ -724,14 +814,14 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 // Analiz edilemeyen dosya: sayfa açılmaz, nedeni bantta yazar
                 main.Queue.SelectedJob = rows[4];
                 main.Queue.OpenPreviewCommand.Execute(null);
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Same(main.Queue, main.CurrentPage);
                 Assert.Contains("analiz edilmiş olması gerekir", main.BannerText);
 
                 main.Queue.SelectedJob = rows[0];
                 main.Queue.OpenPreviewCommand.Execute(null);
                 var page = Assert.IsType<PreviewViewModel>(main.CurrentPage);
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 var view = Find<PreviewView>(window);
                 Assert.NotNull(view);
                 Assert.Same(page, view.DataContext);
@@ -750,20 +840,20 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 PumpUntil(() => !page.IsBusy, 60, "Olmayan dosyanın önizlemesi");
                 Assert.False(page.HasFrames);
                 Assert.True(page.HasStatus);
-                Assert.Equal(Visibility.Collapsed, ((ScrollViewer)view.FindName("Scroller")).Visibility);
-                Assert.Contains(FindAll<TextBlock>(view), text => text.Text == page.Status && text.IsVisible);
+                Assert.False(view.FindControl<ScrollViewer>("Scroller")!.IsVisible);
+                Assert.Contains(FindAll<TextBlock>(view), text => text.Text == page.Status && text.IsEffectivelyVisible);
 
                 // Düğmeler: gerçek boyut ve yenile kare yokken de bir şey bozmaz
-                var toggle = (CheckBox)view.FindName("ActualSize");
+                var toggle = view.FindControl<ToggleSwitch>("ActualSize")!;
                 toggle.IsChecked = true;
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 toggle.IsChecked = false;
                 view.Split = 0.3;
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.True(page.RenderCommand.CanExecute(null));
 
                 page.BackCommand.Execute(null);
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Same(main.Queue, main.CurrentPage);
                 Assert.False(main.CanGoBack);
                 Assert.NotNull(Find<QueueView>(window));
@@ -781,7 +871,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
 
                 // Menüden başka sayfaya geçince de önizleme kapanır, geri düğmesi kalmaz
                 main.SelectedNav = main.NavItems.First(n => n.Key == "history");
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Same(main.History, main.CurrentPage);
                 Assert.False(main.CanGoBack);
             }
@@ -822,71 +912,72 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.True(page.IsBusy);                     // ilk önizleme kendiliğinden başlar
                 Assert.Equal("Örnek kodlanıyor…", page.Status);
                 Assert.Equal(3, page.Position, 1);            // 6 sn'lik klibin ortası
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 var view = Find<PreviewView>(window)!;
-                var scroller = (ScrollViewer)view.FindName("Scroller");
-                Assert.Equal(Visibility.Collapsed, scroller.Visibility);      // kare gelene kadar yalnızca "kodlanıyor" yazısı
+                var scroller = view.FindControl<ScrollViewer>("Scroller")!;
+                Assert.False(scroller.IsVisible);             // kare gelene kadar yalnızca "kodlanıyor" yazısı
 
                 PumpUntil(() => !page.IsBusy, 180, "İlk önizleme");
                 Assert.True(page.HasFrames, "Önizleme oluşmadı: " + page.Status);
                 Assert.Equal("", page.Status);
-                var before = Assert.IsAssignableFrom<BitmapSource>(page.Before);
-                var after = Assert.IsAssignableFrom<BitmapSource>(page.After);
-                Assert.Equal((640, 360), (after.PixelWidth, after.PixelHeight));
-                Assert.Equal((640, 360), (before.PixelWidth, before.PixelHeight));
+                var before = Assert.IsAssignableFrom<Bitmap>(page.Before);
+                var after = Assert.IsAssignableFrom<Bitmap>(page.After);
+                Assert.Equal(new PixelSize(640, 360), after.PixelSize);
+                Assert.Equal(new PixelSize(640, 360), before.PixelSize);
                 Assert.StartsWith("640×360 · bu sahnede görüntü ≈ ", page.Info);
                 Assert.EndsWith(" kbps · x264 · işlemci · CRF 20", page.Info);
 
                 // Ekranda: iki resim üst üste, aynı boyutta; çıktı yalnızca çizginin sağında görünür
-                var stage = (Grid)view.FindName("Stage");
-                var beforeImage = (Image)view.FindName("BeforeImage");
-                var afterImage = (Image)view.FindName("AfterImage");
-                var divider = (FrameworkElement)view.FindName("Divider");
-                Assert.Equal(Visibility.Visible, scroller.Visibility);
+                var stage = view.FindControl<Panel>("Stage")!;
+                var beforeImage = view.FindControl<Image>("BeforeImage")!;
+                var afterImage = view.FindControl<Image>("AfterImage")!;
+                var divider = view.FindControl<Panel>("Divider")!;
+                Assert.True(scroller.IsVisible);
                 Assert.Same(before, beforeImage.Source);
                 Assert.Same(after, afterImage.Source);
-                Assert.True(stage.ActualWidth > 100 && stage.ActualHeight > 50, $"Karşılaştırma alanı boş: {stage.ActualWidth}×{stage.ActualHeight}");
-                Assert.InRange(stage.ActualWidth / stage.ActualHeight, 640.0 / 360 - 0.02, 640.0 / 360 + 0.02);     // sığdırırken oran korunur
+                var (width, height) = (stage.Bounds.Width, stage.Bounds.Height);
+                Assert.True(width > 100 && height > 50, $"Karşılaştırma alanı boş: {width}×{height}");
+                Assert.InRange(width / height, 640.0 / 360 - 0.02, 640.0 / 360 + 0.02);     // sığdırırken oran korunur
                 // İki resim de alanı doldurur (yuvarlama payı: bir piksel), yani çizginin iki yanı aynı ölçektedir
                 foreach (var image in new[] { beforeImage, afterImage })
                 {
-                    Assert.InRange(image.ActualWidth, stage.ActualWidth - 1.5, stage.ActualWidth + 0.01);
-                    Assert.InRange(image.ActualHeight, stage.ActualHeight - 1.5, stage.ActualHeight + 0.01);
+                    Assert.InRange(image.Bounds.Width, width - 1.5, width + 0.01);
+                    Assert.InRange(image.Bounds.Height, height - 1.5, height + 0.01);
                 }
                 Assert.Null(beforeImage.Clip);
 
                 Rect Shown() => Assert.IsType<RectangleGeometry>(afterImage.Clip).Rect;
                 Assert.Equal(0.5, view.Split);
-                Assert.Equal(Math.Round(stage.ActualWidth / 2), Shown().X);
-                Assert.Equal(stage.ActualWidth, Shown().Right, 3);
-                Assert.Equal(stage.ActualHeight, Shown().Height, 3);
+                Assert.Equal(Math.Round(width / 2), Shown().X);
+                Assert.Equal(width, Shown().Right, 3);
+                Assert.Equal(height, Shown().Height, 3);
                 view.Split = 0.25;
-                Assert.Equal(Math.Round(stage.ActualWidth * 0.25), Shown().X);
+                Assert.Equal(Math.Round(width * 0.25), Shown().X);
                 Assert.Equal(Shown().X - divider.Width / 2, divider.Margin.Left);
                 view.Split = 7;                                   // sınırın dışına sürüklenirse kenarda kalır
                 Assert.Equal(1, view.Split);
                 Assert.Equal(0, Shown().Width);
                 view.Split = -3;
                 Assert.Equal(0, Shown().X);
-                Assert.Equal(stage.ActualWidth, Shown().Width, 3);
+                Assert.Equal(width, Shown().Width, 3);
                 view.Split = 0.5;
 
                 // Gerçek boyut: bir resim pikseli bir ekran pikseli (ekran ölçeği ne olursa olsun), çizgi yerinde kalır
-                var toggle = (CheckBox)view.FindName("ActualSize");
-                var dpi = VisualTreeHelper.GetDpi(view);
+                var toggle = view.FindControl<ToggleSwitch>("ActualSize")!;
+                var scale = TopLevel.GetTopLevel(view)!.RenderScaling;
                 toggle.IsChecked = true;
-                WpfHost.Pump();
-                Assert.InRange(afterImage.ActualWidth * dpi.DpiScaleX, 639, 641);
-                Assert.InRange(afterImage.ActualHeight * dpi.DpiScaleY, 359, 361);
-                Assert.InRange(beforeImage.ActualWidth * dpi.DpiScaleX, 639, 641);
+                AvaloniaHost.Pump();
+                Assert.InRange(afterImage.Bounds.Width * scale, 639, 641);
+                Assert.InRange(afterImage.Bounds.Height * scale, 359, 361);
+                Assert.InRange(beforeImage.Bounds.Width * scale, 639, 641);
                 Assert.Equal(ScrollBarVisibility.Auto, scroller.HorizontalScrollBarVisibility);
                 Assert.Equal(ScrollBarVisibility.Auto, scroller.VerticalScrollBarVisibility);
-                Assert.Equal(Math.Round(stage.ActualWidth / 2), Shown().X);
+                Assert.Equal(Math.Round(stage.Bounds.Width / 2), Shown().X);
                 toggle.IsChecked = false;
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.True(double.IsNaN(afterImage.Width) && afterImage.Stretch == Stretch.Uniform);
                 Assert.Equal(ScrollBarVisibility.Disabled, scroller.HorizontalScrollBarVisibility);
-                Assert.InRange(stage.ActualWidth / stage.ActualHeight, 640.0 / 360 - 0.02, 640.0 / 360 + 0.02);
+                Assert.InRange(stage.Bounds.Width / stage.Bounds.Height, 640.0 / 360 - 0.02, 640.0 / 360 + 0.02);
 
                 // Kaydırıcı başka bir ana çekilince, el durduktan sonra o an için yeni kareler gelir
                 var slider = Find<Slider>(view)!;
@@ -898,14 +989,14 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.False(page.IsBusy);                        // hemen değil: sürüklerken her adımda kodlama başlamaz
                 PumpUntil(() => !ReferenceEquals(page.Before, before) && !page.IsBusy, 180, "İkinci önizleme");
                 Assert.True(page.HasFrames, "İkinci önizleme oluşmadı: " + page.Status);
-                var second = Assert.IsAssignableFrom<BitmapSource>(page.Before);
+                var second = Assert.IsAssignableFrom<Bitmap>(page.Before);
                 Assert.Same(second, beforeImage.Source);
 
                 // İki yarı aynı anı gösterir: kaynak karesi kodlanmış kareye, 1,5 sn önceki kaynak karesinden çok daha yakındır
                 var same = Difference(before, after);
                 var other = Difference(before, second);
                 Assert.True(same < other / 2, $"Kaynak ile çıktı aynı kare değil gibi: fark {same:0.00}, başka anla fark {other:0.00}.");
-                Assert.True(Difference(second, (BitmapSource)page.After!) < other / 2, "İkinci önizlemede kaynak ile çıktı aynı kare değil.");
+                Assert.True(Difference(second, (Bitmap)page.After!) < other / 2, "İkinci önizlemede kaynak ile çıktı aynı kare değil.");
 
                 // Süren kodlama sayfadan çıkınca bırakılır; sonradan biten iş ekrana bir şey yazmaz
                 var running = page.RenderAsync();
@@ -1009,56 +1100,56 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 // Ayar kapalıyken küçültmek pencereyi gizlemez
                 window.TrayAvailable = () => tray.IsVisible;
                 window.WindowState = WindowState.Minimized;
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.True(window.IsVisible);
                 Assert.False(window.IsInTray);
                 window.WindowState = WindowState.Normal;
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
 
                 // Ayar açık: küçültünce gizlenir, ilk seferde nerede olduğunu söyler; simgeye tıklamak geri getirir
                 main.AppSettings.MinimizeToTray = true;
                 window.WindowState = WindowState.Minimized;
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.False(window.IsVisible);
                 Assert.True(window.IsInTray);
                 Assert.Equal("FFmpeg Batch GUI tepside", Assert.Single(toasts).Title);
                 Assert.True(toasts[0].EvenWhenActive);
                 window.RestoreFromTray();
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.True(window.IsVisible);
                 Assert.False(window.IsInTray);
                 Assert.Equal(WindowState.Normal, window.WindowState);
 
                 // İkinci gizlemede aynı ipucu yinelenmez
                 window.WindowState = WindowState.Minimized;
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.False(window.IsVisible);
                 Assert.Single(toasts);
                 window.RestoreFromTray();
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
 
                 // Simge kapatılırsa (ayar) pencere artık gizlenmez: geri getirecek bir şey kalmazdı
                 main.AppSettings.ShowTrayIcon = false;
                 Assert.False(tray.IsVisible);
                 window.WindowState = WindowState.Minimized;
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.True(window.IsVisible);
                 window.WindowState = WindowState.Normal;
                 main.AppSettings.ShowTrayIcon = true;
                 Assert.True(tray.IsVisible);
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
 
                 // Dönüştürme sürerken kapatmak: ayar açıksa pencere kapanmaz, tepsiye gider (onay penceresi açılmaz)
                 main.AppSettings.CloseToTray = true;
                 main.Queue.IsRunning = true;
                 Assert.True(main.CloseToTray && window.TrayAvailable());   // değilse Close() onay penceresi açar ve test takılır
                 window.Close();
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.False(window.IsVisible);
                 Assert.True(window.IsInTray);
-                Assert.NotNull(PresentationSource.FromVisual(window));     // pencere yok edilmedi
+                Assert.Contains(window, host.OpenWindows);                  // pencere yok edilmedi
                 window.RestoreFromTray();
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.True(window.IsVisible);
 
                 // İpucu çalışırken ilerlemeyi yazar; çok uzun metin Windows sınırına kırpılır
@@ -1097,28 +1188,24 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             var rows = Fill(main.Queue, services);
             foreach (var row in rows.Where(r => r.Job.IsFinished)) services.History.Add(row.Job);
             var window = Show(main);
+            var app = Application.Current!;
             try
             {
-                static Color ColorOf(Brush? brush) => Assert.IsType<SolidColorBrush>(brush).Color;
-                // Uygulamanın kendi paleti: Fluent teması kendi sözlüğünü ayrıca ekler, o sayılmaz
-                string[] Palettes() => [.. Application.Current.Resources.MergedDictionaries
-                    .Select(d => d.Source?.OriginalString ?? "").Where(s => s.Contains("Themes/Colors."))];
+                static Color ColorOf(IBrush? brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
                 void Go(string key)
                 {
                     main.SelectedNav = main.NavItems.First(n => n.Key == key);
-                    WpfHost.Pump();
+                    AvaloniaHost.Pump();
                 }
 
-                var root = Assert.IsType<Grid>(window.FindName("Root"));
                 var settings = main.AppSettings;
                 var (darkText, lightText) = (Color.FromRgb(0xF2, 0xF2, 0xF4), Color.FromRgb(0x1A, 0x1A, 0x1E));
 
                 // Açılış: koyu
                 Assert.True(AppTheme.IsDark);
                 Assert.Equal(ThemeChoice.Dark, settings.SelectedTheme?.Value);
-                Assert.EndsWith("Colors.Dark.xaml", Assert.Single(Palettes()));
                 Assert.Equal(darkText, ColorOf(window.Foreground));
-                var darkShell = ColorOf(root.Background);
+                var darkShell = ColorOf(window.Background);
 
                 // Ayarlar sayfasındaki seçiciden "Açık"
                 Go("settings");
@@ -1126,18 +1213,17 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 var picker = FindAll<ListBox>(window).Single(l => ReferenceEquals(l.ItemsSource, settings.ThemeOptions));
                 Assert.Equal(0, picker.SelectedIndex);
                 picker.SelectedIndex = 1;
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
 
                 // Aynı pencere, yeniden açılmadan, açık renklere geçti; seçim kaydedildi
                 Assert.False(AppTheme.IsDark);
-                Assert.Equal(ThemeMode.Light, Application.Current.ThemeMode);
-                Assert.EndsWith("Colors.Light.xaml", Assert.Single(Palettes()));
+                Assert.Equal(ThemeVariant.Light, app.ActualThemeVariant);
                 Assert.Equal(lightText, ColorOf(window.Foreground));
-                Assert.NotEqual(darkShell, ColorOf(root.Background));
-                Assert.Equal(Color.FromRgb(0xF3, 0xF3, 0xF6), ColorOf(root.Background) with { A = 0xFF });   // Mica varsa yarı saydamdır
+                Assert.NotEqual(darkShell, ColorOf(window.Background));
+                Assert.Equal(Color.FromRgb(0xF3, 0xF3, 0xF6), ColorOf(window.Background));
                 Assert.Equal(ThemeChoice.Light, services.Settings.Theme);
                 Assert.Equal(ThemeChoice.Light, services.Store.Load("settings.json", () => new AppSettings()).Theme);
-                // Sayfadaki bir başlık da (şablonun içinden okunan renk) değişti
+                // Sayfadaki bir başlık da (stilden okunan renk) değişti
                 var title = FindAll<TextBlock>(Find<AppSettingsView>(window)!).First(text => text.Text == "Ayarlar");
                 Assert.Equal(lightText, ColorOf(title.Foreground));
 
@@ -1146,45 +1232,42 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 foreach (var row in rows)
                 {
                     main.Queue.SelectedJob = row;
-                    WpfHost.Pump();
+                    AvaloniaHost.Pump();
                 }
                 main.Queue.SelectedJob = rows[0];
                 main.Queue.OpenSettingsCommand.Execute(null);
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.NotNull(Find<SettingsView>(window));
                 main.GoBack();
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
 
                 main.Queue.OpenPreviewCommand.Execute(null);
                 var page = Assert.IsType<PreviewViewModel>(main.CurrentPage);
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 PumpUntil(() => !page.IsBusy, 60, "Açık temada önizleme");
                 // Açıklama kutusu her temada koyudur; yazısı da paletten değil, hep açık renktir
-                var status = FindAll<TextBlock>(Find<PreviewView>(window)!).First(text => text.Text == page.Status && text.IsVisible);
+                var status = FindAll<TextBlock>(Find<PreviewView>(window)!).First(text => text.Text == page.Status && text.IsEffectivelyVisible);
                 Assert.Equal(Color.FromRgb(0xE4, 0xE4, 0xE8), ColorOf(status.Foreground));
                 main.GoBack();
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
 
                 foreach (var key in new[] { "export", "presets", "history", "settings" }) Go(key);
                 main.ShowBanner("Deneme bildirimi", BannerKind.Warning, "Geri al", () => { });
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
 
-                // "Windows ile aynı": Windows'un ayarı neyse o
+                // "Windows ile aynı": tema seçimi Avalonia'ya bırakılır, o da Windows'un ayarını izler
                 picker.SelectedIndex = 2;
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.Equal(ThemeChoice.System, services.Settings.Theme);
-                Assert.Equal(AppTheme.SystemPrefersDark(), AppTheme.IsDark);
-                Assert.Equal(AppTheme.IsDark ? ThemeMode.Dark : ThemeMode.Light, Application.Current.ThemeMode);
-                Assert.EndsWith(AppTheme.IsDark ? "Colors.Dark.xaml" : "Colors.Light.xaml", Assert.Single(Palettes()));
+                Assert.Equal(ThemeVariant.Default, app.RequestedThemeVariant);
 
                 // Yeniden koyu: her şey ilk haline döner
                 picker.SelectedIndex = 0;
-                WpfHost.Pump();
+                AvaloniaHost.Pump();
                 Assert.True(AppTheme.IsDark);
-                Assert.Equal(ThemeMode.Dark, Application.Current.ThemeMode);
-                Assert.EndsWith("Colors.Dark.xaml", Assert.Single(Palettes()));
+                Assert.Equal(ThemeVariant.Dark, app.ActualThemeVariant);
                 Assert.Equal(darkText, ColorOf(window.Foreground));
-                Assert.Equal(darkShell, ColorOf(root.Background));
+                Assert.Equal(darkShell, ColorOf(window.Background));
                 Assert.Equal(darkText, ColorOf(title.Foreground));
             }
             finally
@@ -1213,18 +1296,18 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 try
                 {
                     main.SelectedNav = main.NavItems.First(n => n.Key == "settings");
-                    WpfHost.Pump();
+                    AvaloniaHost.Pump();
                     var view = Find<AppSettingsView>(window)!;
-                    var toggle = FindAll<CheckBox>(view).Single(c => System.Windows.Automation.AutomationProperties.GetName(c) == "Sağ tık menüsüne ekle");
+                    var toggle = FindAll<ToggleSwitch>(view).Single(c => AutomationProperties.GetName(c) == "Sağ tık menüsüne ekle");
 
                     Assert.False(toggle.IsChecked);
                     toggle.IsChecked = true;
-                    WpfHost.Pump();
+                    AvaloniaHost.Pump();
                     Assert.Equal(ExplorerMenuState.On, explorer.State);
                     Assert.Equal("", main.AppSettings.ExplorerMenuNote);
 
                     toggle.IsChecked = false;
-                    WpfHost.Pump();
+                    AvaloniaHost.Pump();
                     Assert.Equal(ExplorerMenuState.Off, explorer.State);
 
                     // Menü başka bir kopyaya bağlıyken anahtar kapalı görünür ve nedeni yazar; açınca bu kopyaya bağlanır
@@ -1232,14 +1315,14 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     Assert.False(main.AppSettings.ExplorerMenuOn);
                     Assert.Contains(@"D:\Baska\FFmpegBatchGui.exe", main.AppSettings.ExplorerMenuNote);
                     main.AppSettings.ExplorerMenuOn = true;
-                    WpfHost.Pump();
+                    AvaloniaHost.Pump();
                     Assert.Equal(ExplorerMenuState.On, explorer.State);
                     Assert.True(toggle.IsChecked);
                     Assert.Equal("", main.AppSettings.ExplorerMenuNote);
 
                     // Sürüm satırı derlemenin sürüm numarasını taşır (elle yazılmış sabit bir metin değil)
                     Assert.Matches(@"^FFmpeg Batch GUI \d+\.\d+\.\d+", main.AppSettings.AppVersion);
-                    Assert.Contains(FindAll<TextBlock>(view), text => text.Inlines.OfType<System.Windows.Documents.Run>().Any(run => run.Text == main.AppSettings.AppVersion));
+                    Assert.Contains(FindAll<TextBlock>(view), text => text.Inlines?.OfType<Run>().Any(run => run.Text == main.AppSettings.AppVersion) == true);
                 }
                 finally { window.Close(); }
             });
@@ -1255,24 +1338,30 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     /// Pencerede o an duran yazılar: görünen metinler, üstüne gelince çıkan ipuçları, ekran okuyucu adları, sağ tık
     /// menüleri ve açılır listelerin (açılmadan önce ekranda olmayan) seçenekleri.
     /// </summary>
-    private static IEnumerable<string> VisibleTexts(DependencyObject root)
+    private static IEnumerable<string?> VisibleTexts(Visual root)
     {
-        static IEnumerable<string> MenuTexts(ItemsControl menu)
+        static IEnumerable<string?> MenuTexts(IEnumerable<object?> items)
         {
-            foreach (var item in menu.Items.OfType<MenuItem>())
+            foreach (var item in items.OfType<MenuItem>())
             {
                 if (item.Header is string header) yield return header;
-                if (item.ToolTip is string tip) yield return tip;
-                foreach (var deeper in MenuTexts(item)) yield return deeper;
+                if (ToolTip.GetTip(item) is string tip) yield return tip;
+                foreach (var deeper in MenuTexts(item.Items)) yield return deeper;
             }
         }
 
-        foreach (var node in FindAll<DependencyObject>(root).Prepend(root))
+        foreach (var node in root.GetVisualDescendants().Prepend(root))
         {
             switch (node)
             {
-                case TextBlock block: yield return block.Text; break;
-                case TextBox box: yield return box.Text; break;
+                case TextBlock block:
+                    yield return block.Text;
+                    foreach (var run in block.Inlines?.OfType<Run>() ?? []) yield return run.Text;
+                    break;
+                case TextBox box:
+                    yield return box.Text;
+                    yield return box.PlaceholderText;
+                    break;
                 case HeaderedContentControl { Header: string header }: yield return header; break;
                 case HeaderedItemsControl { Header: string header }: yield return header; break;
             }
@@ -1282,19 +1371,15 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 foreach (var item in combo.Items)
                 {
                     if (item is string text) { yield return text; continue; }
-                    foreach (var property in item.GetType().GetProperties().Where(p => p.PropertyType == typeof(string) && p.GetIndexParameters().Length == 0))
+                    foreach (var property in item!.GetType().GetProperties().Where(p => p.PropertyType == typeof(string) && p.GetIndexParameters().Length == 0))
                         if (property.GetValue(item) is string value) yield return value;
                 }
             }
-            if (node is not FrameworkElement element) continue;
-            switch (element.ToolTip)
-            {
-                case string tip: yield return tip; break;
-                case ToolTip { Content: string tip }: yield return tip; break;
-            }
-            yield return AutomationProperties.GetName(element);
-            if (element.ContextMenu is { } menu)
-                foreach (var text in MenuTexts(menu)) yield return text;
+            if (node is not Control control) continue;
+            if (ToolTip.GetTip(control) is string tooltip) yield return tooltip;
+            yield return AutomationProperties.GetName(control);
+            if (control.ContextMenu is { } menu)
+                foreach (var text in MenuTexts(menu.Items)) yield return text;
         }
     }
 
@@ -1307,9 +1392,9 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
         var translated = new Dictionary<string, string>(StringComparer.Ordinal);
         host.Run(() =>
         {
-            WpfHost.Pump();
+            AvaloniaHost.Pump();
             var before = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
-            // Uygulamanın açılışta yaptığı: dil, ilk pencere kurulmadan önce bir kez seçilir (App.OnStartup)
+            // Uygulamanın açılışta yaptığı: dil, ilk pencere kurulmadan önce bir kez seçilir (Program.Main)
             Loc.Use(AppLanguage.English);
             try
             {
@@ -1327,8 +1412,8 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 {
                     void Collect()
                     {
-                        WpfHost.Pump();
-                        foreach (var text in VisibleTexts(window)) shown.Add(text);
+                        AvaloniaHost.Pump();
+                        foreach (var text in VisibleTexts(window).OfType<string>().Where(t => t.Length > 0)) shown.Add(text);
                     }
                     void Go(string key)
                     {
@@ -1343,7 +1428,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                         main.Queue.SelectedJob = row;
                         Collect();
                     }
-                    main.Queue.ToggleCommandCommand.Execute(null);
+                    OpenTechnicalDetails(window);
                     Collect();
 
                     // Dosyaya özel ayarlar: basit ve uzman kip
@@ -1354,7 +1439,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     settings.ExpertMode = !settings.ExpertMode;
                     Collect();
                     main.GoBack();
-                    WpfHost.Pump();
+                    AvaloniaHost.Pump();
 
                     // Önizleme: kaynak dosya diskte olmadığından kare gelmez, nedeni yazar
                     main.Queue.SelectedJob = rows[0];
@@ -1363,7 +1448,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     PumpUntil(() => !preview.IsBusy, 60, "İngilizce önizleme");
                     Collect();
                     preview.BackCommand.Execute(null);
-                    WpfHost.Pump();
+                    AvaloniaHost.Pump();
 
                     Go("export");
                     Go("presets");
@@ -1402,13 +1487,13 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
         AssertNoErrors("İngilizce arayüz");
         Assert.True(Loc.IsTurkish);
 
-        Assert.Equal(["Queue", "Export", "Presets", "History", "Settings"], nav);
+        Assert.Equal(["Queue", "Save location", "Presets", "History", "Settings"], nav);
         Assert.True(shown.Count > 200, $"Yalnızca {shown.Count} yazı toplandı; tarama bozulmuş olabilir.");
         // Her yoldan gelen yazıdan birer örnek: XAML'deki metin, düğme içeriği, ipucu, ekran okuyucu adı, başlık,
         // sağ tık menüsü, görünüm modeli ve çekirdekteki tablo
         foreach (var expected in new[]
                  {
-                     "Appearance", "Language", "Same as Windows", "Dark", "Light", "Add files", "Start all", "Convert now", "Back",
+                     "Appearance", "Language", "Same as Windows", "Dark", "Light", "Add files", "Start converting", "Save to", "Convert now", "Back",
                      "Add to the right-click menu", "Media details", "Remove from the queue", "Clear history", "Ready", "Expert", "Show window"
                  })
             Assert.True(shown.Contains(expected), $"“{expected}” yazısı İngilizce arayüzde hiçbir sayfada görünmedi.");

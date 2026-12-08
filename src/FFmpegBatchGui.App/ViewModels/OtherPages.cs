@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FFmpegBatchGui.App.Infrastructure;
@@ -10,7 +9,6 @@ using FFmpegBatchGui.App.Services;
 using FFmpegBatchGui.Core.Models;
 using FFmpegBatchGui.Core.Processes;
 using FFmpegBatchGui.Core.Queue;
-using Microsoft.Win32;
 
 namespace FFmpegBatchGui.App.ViewModels;
 
@@ -132,21 +130,21 @@ public sealed partial class PresetsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Export()
+    private async Task Export()
     {
         if (Selected is null) return;
-        var dlg = new SaveFileDialog { FileName = Selected.Name + ".ffpreset.json", Filter = Loc.T("Ön ayar|*.json") };
-        if (dlg.ShowDialog() != true) return;
-        File.WriteAllText(dlg.FileName, JsonSerializer.Serialize(Selected, Json.Options));
+        var file = await Ui.SaveFileAsync(null, Selected.Name + ".ffpreset.json", Loc.T("Ön ayar|*.json"));
+        if (file is null) return;
+        File.WriteAllText(file, JsonSerializer.Serialize(Selected, Json.Options));
     }
 
     [RelayCommand]
-    private void Import()
+    private async Task Import()
     {
-        var dlg = new OpenFileDialog { Filter = Loc.T("Ön ayar|*.json"), Multiselect = true };
-        if (dlg.ShowDialog() != true) return;
+        var files = await Ui.OpenFilesAsync(null, Loc.T("Ön ayar|*.json"));
+        if (files.Count == 0) return;
         string? last = null;
-        foreach (var f in dlg.FileNames)
+        foreach (var f in files)
         {
             try
             {
@@ -170,6 +168,7 @@ public sealed class HistoryItemViewModel(HistoryEntry entry)
     public string PresetName => Entry.PresetName;
     public string Command => string.IsNullOrEmpty(Entry.Command) ? Loc.T("Bu dosya için FFmpeg çalıştırılmadı.") : Entry.Command;
     public string LogText => Entry.Log;
+    public override string ToString() => FileName;
 
     public string StatusKind => Entry.Status switch
     {
@@ -223,11 +222,7 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
         _nav = nav;
         _requeue = requeue;
         // Kayıtlar motorun iş parçacığından eklenir
-        services.History.Changed += () =>
-        {
-            if (Application.Current?.Dispatcher is { } d) d.BeginInvoke(Refresh);
-            else Refresh();
-        };
+        services.History.Changed += () => Ui.Post(Refresh);
         Refresh();
     }
 
@@ -267,15 +262,11 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
     }
 
     [RelayCommand]
-    private void CopyLog()
+    private async Task CopyLog()
     {
         if (Selected is null) return;
-        try
-        {
-            Clipboard.SetText(Selected.Command + Environment.NewLine + Environment.NewLine + Selected.LogText);
+        if (await Ui.CopyAsync(Selected.Command + Environment.NewLine + Environment.NewLine + Selected.LogText))
             _nav.ShowBanner(Loc.T("Komut ve günlük panoya kopyalandı."), BannerKind.Success);
-        }
-        catch (System.Runtime.InteropServices.COMException) { }
     }
 
     [RelayCommand]
@@ -333,7 +324,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         _nav = nav;
         _ffmpegChanged = ffmpegChanged;
         _trayChanged = trayChanged ?? (() => { });
-        services.EncodersChanged += () => Application.Current?.Dispatcher.BeginInvoke(Refresh);
+        services.EncodersChanged += () => Ui.Post(Refresh);
         _ = LoadVersionAsync();
     }
 
@@ -532,9 +523,8 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task BrowseFFmpeg()
     {
-        var dlg = new OpenFolderDialog { Title = Loc.T("ffmpeg.exe ve ffprobe.exe'nin bulunduğu klasörü seçin (genellikle …\\bin)") };
-        if (dlg.ShowDialog() != true) return;
-        var dir = dlg.FolderName;
+        var dir = await Ui.OpenFolderAsync(Loc.T("ffmpeg.exe ve ffprobe.exe'nin bulunduğu klasörü seçin (genellikle …\\bin)"));
+        if (dir is null) return;
         var ff = Path.Combine(dir, "ffmpeg.exe");
         var fp = Path.Combine(dir, "ffprobe.exe");
         if (!File.Exists(ff) && File.Exists(Path.Combine(dir, "bin", "ffmpeg.exe")))

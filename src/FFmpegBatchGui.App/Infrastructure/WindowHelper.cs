@@ -1,135 +1,57 @@
 using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Interop;
-using System.Windows.Media;
+using Avalonia.Controls;
 
 namespace FFmpegBatchGui.App.Infrastructure;
 
-/// <summary>
-/// Uygulamaya gömülü başlık çubuğu için yerel Windows işleri:
-/// koyu pencere çerçevesi, Windows 11 Mica arka planı, Snap Layouts (ekranı kapla düğmesi) ve
-/// büyütülmüş pencerede ekran dışına taşmanın önlenmesi.
-/// </summary>
+/// <summary>Avalonia'nın sunmadığı birkaç yerel Windows işi: görev çubuğunda ilerleme, yanıp sönme, öne geçme izni, uyku.</summary>
 public static class WindowHelper
 {
-    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-    private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
-    private const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
-    private const int DWMSBT_MAINWINDOW = 2; // Mica
+    private static nint Handle(Window window) => window.TryGetPlatformHandle()?.Handle ?? 0;
 
-    private const int WM_NCHITTEST = 0x0084;
-    private const int WM_NCMOUSELEAVE = 0x02A2;
-    private const int WM_NCLBUTTONDOWN = 0x00A1;
-    private const int WM_NCLBUTTONUP = 0x00A2;
-    private const int WM_NCMOUSEMOVE = 0x00A0;
-    private const int HTMAXBUTTON = 9;
+    // ------------------------------------------------------------ görev çubuğu düğmesindeki ilerleme
 
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int value, int size);
+    [ComImport, Guid("ea1afb91-9e28-4b86-90e9-9e9f8a5eefaf"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ITaskbarList3
+    {
+        void HrInit();
+        void AddTab(nint hwnd);
+        void DeleteTab(nint hwnd);
+        void ActivateTab(nint hwnd);
+        void SetActiveAlt(nint hwnd);
+        void MarkFullscreenWindow(nint hwnd, [MarshalAs(UnmanagedType.Bool)] bool fullscreen);
+        void SetProgressValue(nint hwnd, ulong completed, ulong total);
+        void SetProgressState(nint hwnd, int flags);
+    }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MARGINS { public int Left, Right, Top, Bottom; }
+    [ComImport, Guid("56FDF344-FD6D-11d0-958A-006097C9A090")]
+    private class TaskbarList;
 
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmExtendFrameIntoClientArea(nint hwnd, ref MARGINS margins);
+    private static ITaskbarList3? _taskbar;
 
     /// <summary>
-    /// Pencere çerçevesi (ve onunla birlikte Mica arka planı) koyu mu açık mı çizilsin.
-    /// Tema değişince açık pencerelere yeniden uygulanır.
+    /// Görev çubuğu düğmesinde genel ilerleme: dönüştürme yokken boş, çalışırken yeşil, duraklatılınca sarı.
+    /// Gezgin çalışmıyorsa (ör. sunucu çekirdeği) sessizce hiçbir şey yapmaz.
     /// </summary>
-    public static void SetDarkFrame(Window window, bool dark)
+    public static void SetTaskbarProgress(Window window, bool running, bool paused, double progress)
     {
-        var hwnd = new WindowInteropHelper(window).Handle;
+        var hwnd = Handle(window);
         if (hwnd == 0) return;
-        var value = dark ? 1 : 0;
-        DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref value, sizeof(int));
-    }
-
-    /// <summary>Mica uygulanabildiyse true döner; o zaman kabuk arka planı yarı saydam yapılır.</summary>
-    public static bool ApplyBackdrop(Window window)
-    {
-        var hwnd = new WindowInteropHelper(window).Handle;
-        if (hwnd == 0) return false;
-
-        SetDarkFrame(window, AppTheme.IsDark);
-        var round = 2; // DWMWCP_ROUND
-        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
-
-        // Mica: Windows 11 22H2 (22621) ve sonrası
-        if (Environment.OSVersion.Version.Build < 22621) return false;
-
-        var margins = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-        DwmExtendFrameIntoClientArea(hwnd, ref margins);
-        var backdrop = DWMSBT_MAINWINDOW;
-        if (DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int)) != 0) return false;
-
-        if (HwndSource.FromHwnd(hwnd) is { CompositionTarget: { } target })
-            target.BackgroundColor = Colors.Transparent;
-        window.Background = Brushes.Transparent;
-        return true;
-    }
-
-    /// <summary>
-    /// Windows 11'de ekranı kapla düğmesinin üzerine gelince Snap Layouts menüsü açılsın diye
-    /// o alan için HTMAXBUTTON döndürülür. Bu durumda WPF fare olaylarını almaz; tıklama ve
-    /// üzerine gelme durumu burada elle işlenir.
-    /// </summary>
-    public static void EnableSnapLayouts(Window window, Button maximizeButton)
-    {
-        var hwnd = new WindowInteropHelper(window).Handle;
-        var source = HwndSource.FromHwnd(hwnd);
-        if (source is null) return;
-
-        bool IsOverMax(nint lParam)
+        try
         {
-            if (!maximizeButton.IsVisible) return false;
-            var x = (short)(lParam.ToInt64() & 0xFFFF);
-            var y = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
-            try
+            if (_taskbar is null)
             {
-                var p = maximizeButton.PointFromScreen(new Point(x, y));
-                return p.X >= 0 && p.Y >= 0 && p.X <= maximizeButton.ActualWidth && p.Y <= maximizeButton.ActualHeight;
+                _taskbar = (ITaskbarList3)new TaskbarList();
+                _taskbar.HrInit();
             }
-            catch (InvalidOperationException) { return false; }
+            const int none = 0, normal = 2, pausedState = 8;
+            _taskbar.SetProgressState(hwnd, !running ? none : paused ? pausedState : normal);
+            if (running) _taskbar.SetProgressValue(hwnd, (ulong)(Math.Clamp(progress, 0, 1) * 1000), 1000);
         }
-
-        source.AddHook((nint h, int msg, nint wParam, nint lParam, ref bool handled) =>
-        {
-            switch (msg)
-            {
-                case WM_NCHITTEST when IsOverMax(lParam):
-                    maximizeButton.Tag = "hover";
-                    handled = true;
-                    return HTMAXBUTTON;
-                case WM_NCHITTEST:
-                    maximizeButton.Tag = null;
-                    break;
-                case WM_NCMOUSELEAVE:
-                    maximizeButton.Tag = null;
-                    break;
-                case WM_NCMOUSEMOVE when wParam == HTMAXBUTTON:
-                    handled = true;
-                    break;
-                case WM_NCLBUTTONDOWN when wParam == HTMAXBUTTON:
-                    handled = true;
-                    break;
-                case WM_NCLBUTTONUP when wParam == HTMAXBUTTON:
-                    window.WindowState = window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-                    handled = true;
-                    break;
-            }
-            return 0;
-        });
+        catch (COMException) { }
+        catch (InvalidCastException) { }
     }
 
-    /// <summary>WindowChrome ile büyütülen pencere kenarlık kalınlığı kadar ekran dışına taşar; içeriği o kadar içeri al.</summary>
-    public static Thickness MaximizedPadding()
-    {
-        var t = SystemParameters.WindowResizeBorderThickness;
-        var f = SystemParameters.WindowNonClientFrameThickness;
-        return new Thickness(t.Left + f.Left - 1, t.Top + 3, t.Right + f.Right - 1, t.Bottom + f.Bottom - 1);
-    }
+    // ------------------------------------------------------------ yanıp sönme, öne geçme, uyku
 
     [StructLayout(LayoutKind.Sequential)]
     private struct FLASHWINFO { public uint cbSize; public nint hwnd; public uint dwFlags; public uint uCount; public uint dwTimeout; }
@@ -144,7 +66,7 @@ public static class WindowHelper
         var info = new FLASHWINFO
         {
             cbSize = (uint)Marshal.SizeOf<FLASHWINFO>(),
-            hwnd = new WindowInteropHelper(window).Handle,
+            hwnd = Handle(window),
             dwFlags = 3 | 12, // FLASHW_ALL | FLASHW_TIMERNOFG
             uCount = 5
         };

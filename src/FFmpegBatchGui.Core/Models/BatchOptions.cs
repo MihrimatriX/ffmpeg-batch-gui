@@ -23,7 +23,18 @@ public sealed class BatchOptions
     public ConflictPolicy Conflict { get; set; } = ConflictPolicy.AddNumber;
 
     public int GpuParallel { get; set; } = 2;
-    public int CpuParallel { get; set; } = 1;
+    public int CpuParallel { get; set; } = DefaultCpuParallel(Environment.ProcessorCount);
+
+    /// <summary>
+    /// İlk açılışta (kayıtlı ayar yokken) işlemcide aynı anda kaç dosya dönüştürüleceği. Kullanıcı sonradan
+    /// “Kayıt yeri” sayfasındaki − / + ile 1–8 arasında değiştirir; bu yalnızca başlangıç değeridir.
+    /// </summary>
+    /// <param name="logicalCores">Mantıksal çekirdek sayısı (Environment.ProcessorCount).</param>
+    public static int DefaultCpuParallel(int logicalCores)
+    {
+        // TODO(human): çekirdek sayısına göre 1–8 arası bir başlangıç değeri döndürün.
+        return 1;
+    }
     public QueueOrder Order { get; set; } = QueueOrder.AsAdded;
     public ErrorPolicy OnError { get; set; } = ErrorPolicy.SkipAndContinue;
     public bool CheckDiskSpace { get; set; } = true;

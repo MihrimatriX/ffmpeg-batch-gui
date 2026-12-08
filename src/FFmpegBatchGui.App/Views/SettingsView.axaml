@@ -1,0 +1,161 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:FFmpegBatchGui.App.Infrastructure"
+             xmlns:vm="using:FFmpegBatchGui.App.ViewModels"
+             xmlns:v="using:FFmpegBatchGui.App.Views"
+             x:Class="FFmpegBatchGui.App.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- Başlık -->
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="28,20">
+            <DockPanel>
+                <!-- Arama başlık çubuğundaki kutudan (Ctrl+K): o kutu bu sayfadayken ayarlarda arar -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="{DynamicResource SunkenBrush}" CornerRadius="11" Padding="3" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <RadioButton Classes="seg" GroupName="mode" l:Tr.Content="Basit" IsChecked="{Binding !ExpertMode, Mode=OneWay}" />
+                            <RadioButton Classes="seg" GroupName="mode" l:Tr.Content="Uzman" IsChecked="{Binding ExpertMode}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <StackPanel>
+                    <Button Classes="ghost link" HorizontalAlignment="Left" Padding="6,0" Margin="-6,0,0,2" Command="{Binding BackCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="icon" Text="&#xE72B;" FontSize="12" /><TextBlock l:Tr.Text="Geri dön" /></StackPanel>
+                    </Button>
+                    <TextBlock Classes="title trim" Text="{Binding Title}" />
+                    <TextBlock Classes="body" Text="{Binding Subtitle}" Margin="0,4,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="200,*,340">
+
+            <!-- Bölüm menüsü -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="12,20,4,20">
+                    <ItemsControl ItemsSource="{Binding Sections}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SettingSectionViewModel">
+                                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="40" Margin="0,0,0,2" Padding="12,0"
+                                        Click="OnSectionClick" IsVisible="{Binding IsVisible}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Classes="caption" FontSize="12" Text="{Binding CountText}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Title}" Foreground="{DynamicResource SoftTextBrush}" FontSize="14.5" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Classes="sunken" Background="{DynamicResource CardBrush}" Margin="4,16,4,0">
+                        <TextBlock Classes="caption" FontSize="13" Foreground="{DynamicResource Text2Brush}" Text="{Binding ModeHint}" />
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Ayarlar -->
+            <ScrollViewer x:Name="Scroller" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="SettingsContent" Margin="12,20,24,40">
+                    <Border Classes="card" Margin="0,0,0,16" IsVisible="{Binding NoResults}">
+                        <TextBlock Classes="body" Text="{Binding NoResultsText}" />
+                    </Border>
+                    <ItemsControl x:Name="SectionList" ItemsSource="{Binding Sections}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SettingSectionViewModel">
+                                <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="16"
+                                        Margin="0,0,0,20" ClipToBounds="True" IsVisible="{Binding IsVisible}">
+                                    <StackPanel>
+                                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="22,18">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Classes="section" Text="{Binding Title}" />
+                                                <TextBlock Classes="caption" FontSize="14" Text="{Binding Subtitle}" />
+                                            </StackPanel>
+                                        </Border>
+                                        <ItemsControl ItemsSource="{Binding Visible}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:SettingItemViewModel">
+                                                    <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,0,1" Padding="22,16">
+                                                        <Grid ColumnDefinitions="*,1.2*,Auto">
+                                                            <StackPanel Margin="0,0,20,0" VerticalAlignment="Center" Spacing="2">
+                                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
+                                                                    <Border CornerRadius="6" Background="{DynamicResource ExpertSoftBrush}" Padding="7,1" VerticalAlignment="Center"
+                                                                            IsVisible="{Binding IsExpert}">
+                                                                        <TextBlock l:Tr.Text="UZMAN" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ExpertTextBrush}" />
+                                                                    </Border>
+                                                                </StackPanel>
+                                                                <TextBlock Classes="caption" FontSize="13.5" Text="{Binding Help}" />
+                                                            </StackPanel>
+                                                            <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource Editor}" VerticalAlignment="Center" />
+                                                            <Border Grid.Column="2" Margin="20,0,0,0" Padding="10,5" CornerRadius="8" Width="190" VerticalAlignment="Center"
+                                                                    Background="{DynamicResource FlagBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                                                    IsVisible="{Binding ShowFlag}">
+                                                                <TextBlock Classes="mono trim" FontSize="12" Text="{Binding Flag}" ToolTip.Tip="{Binding Flag}" />
+                                                            </Border>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Özet ve komut -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="0,20,24,40" Spacing="16">
+                    <Border Classes="card" Padding="20">
+                        <StackPanel>
+                            <TextBlock Classes="section" FontSize="16" l:Tr.Text="Sonuç" />
+                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" Margin="0,12,0,0">
+                                <TextBlock l:Tr.Text="Şimdi" Foreground="{DynamicResource Text3Brush}" Margin="0,0,16,8" />
+                                <TextBlock Grid.Column="1" Text="{Binding SourceText}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Row="1" l:Tr.Text="Sonra" Foreground="{DynamicResource Text3Brush}" Margin="0,0,16,8" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ResultText}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Row="2" l:Tr.Text="Tahmini boyut" Foreground="{DynamicResource Text3Brush}" Margin="0,0,16,0" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding EstimateText}" FontWeight="SemiBold" />
+                            </Grid>
+                            <TextBlock Classes="caption" FontSize="13" Margin="0,10,0,0" Text="{Binding TracksText}" IsVisible="{Binding HasTracks}" />
+
+                            <ItemsControl ItemsSource="{Binding Warnings}" Margin="0,12,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <Border Classes="warning" Padding="12,8" Margin="0,0,0,6">
+                                            <TextBlock Text="{Binding}" FontSize="13" TextWrapping="Wrap" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- Dar sütun: uzun yazılar kesilmesin diye düğme dar dolgulu, ad kutusu düğmenin üstünde -->
+                            <Button Margin="0,10,0,0" Padding="8,0" FontSize="13.5" HorizontalAlignment="Stretch" l:Tr.Content="Kuyruktaki diğer dosyalara da uygula"
+                                    Command="{Binding ApplyToAllCommand}" IsVisible="{Binding IsJobMode}" />
+                            <StackPanel Margin="0,10,0,0" Spacing="8" IsVisible="{Binding !IsPresetMode}">
+                                <TextBox Text="{Binding NewPresetName}" l:Tr.Placeholder="Yeni ön ayarın adı" l:Tr.Name="Yeni ön ayarın adı" />
+                                <Button HorizontalAlignment="Stretch" l:Tr.Content="Ön ayar olarak kaydet" Command="{Binding SaveAsPresetCommand}" />
+                            </StackPanel>
+                            <Button Classes="primary" Margin="0,10,0,0" HorizontalAlignment="Stretch" l:Tr.Content="Tamam" Command="{Binding BackCommand}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="card" Padding="20">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" MinHeight="32" Padding="12,0" l:Tr.Content="Kopyala" Command="{Binding CopyCommandCommand}" />
+                                <TextBlock Classes="section" FontSize="16" l:Tr.Text="FFmpeg komutu" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBox Classes="code" Margin="0,12,0,0" Text="{Binding CommandPreview, Mode=OneWay}" />
+                            <TextBlock Classes="caption" Margin="0,10,0,0"
+                                       l:Tr.Text="Arayüzde olmayan seçenekleri “Özel argümanlar” bölümüne yazabilirsiniz (Uzman modu)." />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

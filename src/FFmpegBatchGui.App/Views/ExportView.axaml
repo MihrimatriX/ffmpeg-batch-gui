@@ -1,0 +1,285 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:FFmpegBatchGui.App.Infrastructure"
+             xmlns:vm="using:FFmpegBatchGui.App.ViewModels"
+             xmlns:core="using:FFmpegBatchGui.Core.Models"
+             x:Class="FFmpegBatchGui.App.Views.ExportView"
+             x:DataType="vm:ExportViewModel">
+
+    <UserControl.Styles>
+        <!-- Satır başlığı: solda sabit genişlikte etiket, sağda seçim -->
+        <Style Selector="TextBlock.rowLabel">
+            <Setter Property="FontSize" Value="14.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Width" Value="150" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.optLabel">
+            <Setter Property="FontSize" Value="14.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="*,400">
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="28,26,20,40" Spacing="18">
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="title" l:Tr.Text="Kayıt yeri ve toplu işlem" />
+                    <TextBlock Classes="body"
+                               l:Tr.Text="Kuyruktaki tüm dosyalar için geçerli. Tek bir dosyanın ayarı, o dosyanın “Tüm ayarlar” ekranından değiştirilir. Değişiklikler kendiliğinden kaydedilir." />
+                </StackPanel>
+
+                <!-- Nereye -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="section" l:Tr.Text="Nereye kaydedilsin?" />
+                        <TextBlock Classes="caption" FontSize="14" l:Tr.Text="Çıktıların klasör düzeni" Margin="0,2,0,14" />
+                        <ListBox Classes="cards" ItemsSource="{Binding DestinationOptions}" SelectedItem="{Binding SelectedDestination}" l:Tr.Name="Hedef klasör düzeni">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:OptionItem">
+                                    <StackPanel Width="210" Spacing="4">
+                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="15" />
+                                        <TextBlock Classes="caption" FontSize="13.5" Text="{Binding Hint}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <StackPanel IsVisible="{Binding NeedsRoot}" Margin="0,8,0,0" Spacing="6">
+                            <TextBlock Classes="label" l:Tr.Text="Hedef klasör" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" l:Tr.Content="Gözat…" Margin="8,0,0,0" Command="{Binding BrowseRootCommand}" />
+                                <TextBox Classes="mono" Text="{Binding OutputRoot, UpdateSourceTrigger=LostFocus}" l:Tr.Name="Hedef klasör" />
+                            </DockPanel>
+                        </StackPanel>
+                        <StackPanel IsVisible="{Binding !NeedsRoot}" Margin="0,8,0,0" Spacing="6">
+                            <TextBlock Classes="label" l:Tr.Text="Alt klasör adı" />
+                            <TextBox Width="320" HorizontalAlignment="Left" Text="{Binding BesideFolder, UpdateSourceTrigger=LostFocus}" l:Tr.Name="Alt klasör adı" />
+                        </StackPanel>
+
+                        <Border Classes="sunken" Margin="0,14,0,0">
+                            <DockPanel>
+                                <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding PresetSubfolder}" l:Tr.Name="Ön ayar adıyla alt klasör aç" />
+                                <StackPanel>
+                                    <TextBlock Classes="optLabel" l:Tr.Text="Ön ayar adıyla alt klasör aç" />
+                                    <TextBlock Classes="caption" l:Tr.Text="Örn. Export\YouTube 4K · AV1\…" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Adlar -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="section" l:Tr.Text="Dosya adları" />
+                        <TextBlock Classes="caption" FontSize="14" l:Tr.Text="Etikete tıklayarak şablona ekleyin" Margin="0,2,0,14" />
+                        <TextBox Classes="mono" Text="{Binding NameTemplate, Delay=300}" l:Tr.Name="Ad şablonu" />
+                        <ItemsControl ItemsSource="{Binding Tokens}" Margin="0,10,0,0">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Button MinHeight="32" Padding="12,0" Margin="0,0,8,8" Content="{Binding}" FontFamily="{StaticResource MonoFont}" FontSize="12.5"
+                                            Command="{Binding $parent[ItemsControl].((vm:ExportViewModel)DataContext).InsertTokenCommand}" CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <UniformGrid Columns="2" Margin="0,6,0,0">
+                            <Border Classes="sunken" Margin="0,0,5,0">
+                                <DockPanel>
+                                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Transliterate}" l:Tr.Name="Türkçe karakterleri çevir" />
+                                    <StackPanel><TextBlock Classes="optLabel" l:Tr.Text="Türkçe karakterleri çevir" /><TextBlock Classes="caption" l:Tr.Text="ı→i, ş→s; web’e yüklemek için" /></StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Classes="sunken" Margin="5,0,0,0">
+                                <DockPanel>
+                                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Underscore}" l:Tr.Name="Boşlukları alt çizgi yap" />
+                                    <StackPanel><TextBlock Classes="optLabel" l:Tr.Text="Boşlukları _ yap" /><TextBlock Classes="caption" l:Tr.Text="Komut satırı ve sunucular için" /></StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </UniformGrid>
+                        <DockPanel Margin="0,14,0,0">
+                            <TextBlock Classes="rowLabel" l:Tr.Text="Aynı ad varsa" />
+                            <ListBox Classes="segmented" ItemsSource="{Binding ConflictOptions}" SelectedItem="{Binding SelectedConflict}" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Toplu işlem -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="section" l:Tr.Text="Toplu işlem" />
+                        <TextBlock Classes="caption" FontSize="14" l:Tr.Text="Aynı anda kaç dosya, hangi sırayla" Margin="0,2,0,14" />
+                        <UniformGrid Columns="2">
+                            <Border Classes="sunken" Margin="0,0,5,0">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
+                                        <Button Classes="step" Content="−" Command="{Binding GpuCommand}" CommandParameter="-" l:Tr.Name="Azalt" />
+                                        <TextBlock Text="{Binding GpuParallel}" Width="22" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Button Classes="step" Content="+" Command="{Binding GpuCommand}" CommandParameter="+" l:Tr.Name="Artır" />
+                                    </StackPanel>
+                                    <StackPanel><TextBlock Classes="optLabel" l:Tr.Text="Ekran kartında aynı anda" /><TextBlock Classes="caption" l:Tr.Text="NVENC oturum sınırına göre" /></StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Classes="sunken" Margin="5,0,0,0">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
+                                        <Button Classes="step" Content="−" Command="{Binding CpuCommand}" CommandParameter="-" l:Tr.Name="Azalt" />
+                                        <TextBlock Text="{Binding CpuParallel}" Width="22" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Button Classes="step" Content="+" Command="{Binding CpuCommand}" CommandParameter="+" l:Tr.Name="Artır" />
+                                    </StackPanel>
+                                    <StackPanel><TextBlock Classes="optLabel" l:Tr.Text="İşlemcide aynı anda" /><TextBlock Classes="caption" l:Tr.Text="x265 / SVT-AV1 zaten çok çekirdekli" /></StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </UniformGrid>
+                        <DockPanel Margin="0,14,0,0">
+                            <TextBlock Classes="rowLabel" l:Tr.Text="Sıra" />
+                            <ListBox Classes="segmented" ItemsSource="{Binding OrderOptions}" SelectedItem="{Binding SelectedOrder}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,10,0,0">
+                            <TextBlock Classes="rowLabel" l:Tr.Text="Hata olursa" />
+                            <ListBox Classes="segmented" ItemsSource="{Binding ErrorOptions}" SelectedItem="{Binding SelectedError}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,10,0,0">
+                            <TextBlock Classes="rowLabel" l:Tr.Text="Öncelik" />
+                            <ListBox Classes="segmented" ItemsSource="{Binding PriorityOptions}" SelectedItem="{Binding SelectedPriority}" />
+                        </DockPanel>
+                        <UniformGrid Columns="2" Margin="0,14,0,0">
+                            <Border Classes="sunken" Margin="0,0,5,0">
+                                <DockPanel>
+                                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding CheckDisk}" l:Tr.Name="Disk alanını kontrol et" />
+                                    <StackPanel><TextBlock Classes="optLabel" l:Tr.Text="Disk alanını kontrol et" /><TextBlock Classes="caption" l:Tr.Text="Yer yetmeyecekse başlamadan uyarır" /></StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Classes="sunken" Margin="5,0,0,0">
+                                <DockPanel>
+                                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Verify}" l:Tr.Name="Bitince doğrula" />
+                                    <StackPanel><TextBlock Classes="optLabel" l:Tr.Text="Bitince doğrula" /><TextBlock Classes="caption" l:Tr.Text="ffprobe ile süre ve akış kontrolü" /></StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Kaynak ve bitince -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="section" l:Tr.Text="Kaynak dosyalar ve bitince" />
+                        <TextBlock Classes="caption" FontSize="14" l:Tr.Text="Orijinallere ne olacak, iş bitince ne yapılacak" Margin="0,2,0,14" />
+                        <DockPanel>
+                            <TextBlock Classes="rowLabel" l:Tr.Text="Orijinaller" />
+                            <ListBox Classes="segmented" ItemsSource="{Binding SourceOptions}" SelectedItem="{Binding SelectedSource}" />
+                        </DockPanel>
+                        <TextBlock Classes="caption" Margin="150,6,0,0"
+                                   l:Tr.Text="Taşıma ve silme yalnızca çıktı başarıyla oluştuktan (ve açıksa doğrulandıktan) sonra yapılır." />
+                        <DockPanel Margin="150,10,0,0" IsVisible="{Binding NeedsArchive}">
+                            <Button DockPanel.Dock="Right" l:Tr.Content="Gözat…" Margin="8,0,0,0" Command="{Binding BrowseArchiveCommand}" />
+                            <TextBox Classes="mono" Text="{Binding ArchiveFolder, UpdateSourceTrigger=LostFocus}" l:Tr.ToolTip="Boş bırakılırsa kaynak klasördeki “Arşiv” klasörü" />
+                        </DockPanel>
+                        <UniformGrid Columns="2" Margin="0,14,0,0">
+                            <Border Classes="sunken" Margin="0,0,5,10">
+                                <DockPanel><ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Notify}" l:Tr.Name="Bildirim" /><TextBlock Classes="optLabel" l:Tr.Text="Bitince ses ve bildirim" VerticalAlignment="Center" /></DockPanel>
+                            </Border>
+                            <Border Classes="sunken" Margin="5,0,0,10">
+                                <DockPanel><ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding OpenFolder}" l:Tr.Name="Çıktı klasörünü aç" /><TextBlock Classes="optLabel" l:Tr.Text="Çıktı klasörünü aç" VerticalAlignment="Center" /></DockPanel>
+                            </Border>
+                            <Border Classes="sunken" Margin="0,0,5,0">
+                                <DockPanel><ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding WriteReport}" l:Tr.Name="Rapor kaydet" /><TextBlock Classes="optLabel" l:Tr.Text="Rapor kaydet (.csv)" VerticalAlignment="Center" /></DockPanel>
+                            </Border>
+                            <Border Classes="sunken" Margin="5,0,0,0">
+                                <DockPanel><ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding PreserveDates}" l:Tr.Name="Dosya tarihlerini koru" /><TextBlock Classes="optLabel" l:Tr.Text="Dosya tarihlerini koru" VerticalAlignment="Center" /></DockPanel>
+                            </Border>
+                        </UniformGrid>
+                        <DockPanel Margin="0,14,0,0">
+                            <TextBlock Classes="rowLabel" l:Tr.Text="Bilgisayar" />
+                            <ListBox Classes="segmented" ItemsSource="{Binding PowerOptions}" SelectedItem="{Binding SelectedPower}" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- İzlenen klasörler -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" Spacing="8">
+                                <Button l:Tr.Content="+ Klasör ekle" Command="{Binding AddWatchFolderCommand}" />
+                                <Button l:Tr.Content="Uygula" Command="{Binding ApplyWatchCommand}" />
+                            </StackPanel>
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="section" l:Tr.Text="İzlenen klasörler" />
+                                <TextBlock Classes="caption" FontSize="14" l:Tr.Text="Klasöre düşen her yeni video kendiliğinden kuyruğa eklenip dönüştürülür" />
+                            </StackPanel>
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding WatchRules}" Margin="0,14,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:WatchRuleViewModel">
+                                    <Border Classes="sunken" Margin="0,0,0,8">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Classes="ghost" Width="34" Padding="0" Margin="8,0,0,0" l:Tr.ToolTip="Kaldır" l:Tr.Name="Klasörü kaldır"
+                                                    Command="{Binding $parent[ItemsControl].((vm:ExportViewModel)DataContext).RemoveWatchFolderCommand}" CommandParameter="{Binding}">
+                                                <TextBlock Classes="icon" Text="&#xE74D;" FontSize="14" />
+                                            </Button>
+                                            <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Enabled}" Margin="12,0,0,0" l:Tr.Name="Etkin" />
+                                            <ComboBox DockPanel.Dock="Right" Width="230" ItemsSource="{Binding Presets}" SelectedItem="{Binding Preset}" Margin="12,0,0,0" l:Tr.Name="Ön ayar">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="core:Preset"><TextBlock Text="{Binding Name}" /></DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                                <TextBlock Classes="mono trim" FontSize="13" Foreground="{DynamicResource TextBrush}" Text="{Binding Folder}" ToolTip.Tip="{Binding Folder}" />
+                                                <TextBlock Classes="caption"><Run l:Tr.Text="Çıktı: " /><Run Text="{Binding OutputText}" /></TextBlock>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="caption" Margin="0,6,0,0" l:Tr.Text="Dosya hâlâ kopyalanıyorsa beklenir: boyutu 5 saniye değişmeyince işleme alınır." />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Önizleme -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,26,28,40" Spacing="16">
+                <Border Classes="card" Padding="20">
+                    <StackPanel>
+                        <TextBlock Classes="section" FontSize="16" l:Tr.Text="Çıktılar nereye gidecek" />
+                        <TextBlock Classes="caption" l:Tr.Text="Kuyruktaki ilk 3 dosya" Margin="0,2,0,12" />
+                        <ItemsControl ItemsSource="{Binding Preview}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PathPreview">
+                                    <!-- Önce adlar (asıl merak edilen), klasör altta küçük yazıyla; tam yollar ipucunda -->
+                                    <Border Classes="sunken" Background="{DynamicResource SunkenBrush}" Margin="0,0,0,8" Padding="14,12">
+                                        <StackPanel Spacing="5">
+                                            <TextBlock Classes="caption trim" Text="{Binding SourceName}" ToolTip.Tip="{Binding Source}" />
+                                            <DockPanel>
+                                                <TextBlock Text="→" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" />
+                                                <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding OutputName}" ToolTip.Tip="{Binding Output}" />
+                                            </DockPanel>
+                                            <TextBlock Classes="caption" FontSize="12" Text="{Binding OutputFolder}"
+                                                       IsVisible="{Binding OutputFolder, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+                <Border Classes="card" Padding="20">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="section" FontSize="16" l:Tr.Text="Özet" Margin="0,0,0,2" />
+                        <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding SummaryFiles}" /><TextBlock l:Tr.Text="Dosya sayısı" Foreground="{DynamicResource Text3Brush}" /></DockPanel>
+                        <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding SummarySpace}" /><TextBlock l:Tr.Text="Gereken alan (tahmini)" Foreground="{DynamicResource Text3Brush}" /></DockPanel>
+                        <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding SummaryDrive}" /><TextBlock l:Tr.Text="Hedef" Foreground="{DynamicResource Text3Brush}" /></DockPanel>
+                        <Border Classes="warning" Padding="12,8" Margin="0,4,0,0" IsVisible="{Binding !SpaceOk}">
+                            <TextBlock l:Tr.Text="Hedef sürücüde yer yetmeyebilir." FontSize="13" />
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

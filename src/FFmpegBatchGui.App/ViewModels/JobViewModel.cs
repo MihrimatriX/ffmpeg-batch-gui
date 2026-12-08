@@ -44,6 +44,8 @@ public sealed class JobViewModel : ObservableObject
                 OnPropertyChanged(nameof(Progress));
                 OnPropertyChanged(nameof(PercentText));
                 OnPropertyChanged(nameof(DetailText));
+                OnPropertyChanged(nameof(RateText));
+                OnPropertyChanged(nameof(HasRate));
                 break;
             case nameof(ConversionJob.ThumbnailPath):
                 OnPropertyChanged(nameof(ThumbnailPath));
@@ -103,6 +105,7 @@ public sealed class JobViewModel : ObservableObject
     }
 
     public string FileName => Job.FileName;
+    public override string ToString() => FileName;
     public string SourcePath => Job.SourcePath;
     public string? ThumbnailPath => Job.ThumbnailPath;
     public string LogText => Job.LogText;
@@ -225,10 +228,25 @@ public sealed class JobViewModel : ObservableObject
     public double Progress => Job.Progress;
     public string PercentText => Job.Status is JobStatus.Ready or JobStatus.Queued or JobStatus.Analyzing ? "—" : $"{Job.Progress * 100:0}%";
 
+    /// <summary>Dönüştürme başladı mı: satırda ilerleme çubuğu yalnızca o zaman görünür, öncesinde plan yazar.</summary>
+    public bool HasStarted => Job.Status is JobStatus.Running or JobStatus.Paused or JobStatus.Completed or JobStatus.Failed or JobStatus.Canceled;
+
+    /// <summary>Başlamamış satırda ne olacağı: tahmini çıktı boyutu. Kodlayıcı yan paneldeki teknik ayrıntılarda.</summary>
+    public string PlanText => Job.Status switch
+    {
+        JobStatus.Analyzing => Loc.T("Dosya okunuyor…"),
+        JobStatus.Skipped => Job.Error ?? Loc.T("atlandı"),
+        _ when Job.Media is null => "—",
+        _ => EstimatedBytes > 0 ? Loc.T("yaklaşık {0} olacak", Format.Bytes(EstimatedBytes)) : EncoderText
+    };
+
+    /// <summary>Satırdaki "Sonra" bilgisinin biçimden sonraki kısmı: başlamadıysa tahmini boyut; başladıysa ilerleme satırı söyler.</summary>
+    public string AfterText => HasStarted ? "" : " · " + PlanText;
+
     public string DetailText => Job.Status switch
     {
         JobStatus.Running when Job.Phase is { } p => p,
-        JobStatus.Running => (Job.Remaining is { } r ? Loc.T("{0} kaldı", Format.Duration(r)) : Loc.T("başlıyor")) + (Job.Speed > 0 ? Loc.T(" · {0}× hız", Format.Number(Job.Speed)) : ""),
+        JobStatus.Running => Job.Remaining is { } r ? Loc.T("{0} kaldı", Format.Duration(r)) : Loc.T("başlıyor"),
         JobStatus.Paused => Loc.T("duraklatıldı"),
         JobStatus.Completed => CompletedDetail(),
         JobStatus.Failed => Loc.T("durdu"),
@@ -238,6 +256,17 @@ public sealed class JobViewModel : ObservableObject
         JobStatus.Canceled => Loc.T("iptal edildi"),
         _ => Loc.T("başlatılmayı bekliyor")
     };
+
+    /// <summary>Dönüştürülürken çubuğun altında: hız, kare hızı ve kullanılan kodlayıcı. Başka durumlarda boş.</summary>
+    public string RateText => Job.Status is JobStatus.Running or JobStatus.Paused
+        ? string.Join(" · ", new[]
+          {
+              Job.Speed > 0 ? Loc.T("{0}× hız", Format.Number(Job.Speed)) : null,
+              Job.Fps > 0 ? $"{Job.Fps:0} fps" : null,
+              Job.EncoderUsed ?? EncoderText
+          }.Where(s => !string.IsNullOrEmpty(s)))
+        : "";
+    public bool HasRate => RateText.Length > 0;
 
     private string CompletedDetail()
     {
