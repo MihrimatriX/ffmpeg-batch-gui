@@ -25,21 +25,22 @@ public sealed class MediaProbe(FFmpegLocator locator)
         return FFprobeParser.Parse(path, stdout);
     }
 
-    /// <summary>Videonun %15'inden 160 px genişlikte bir kare alır.</summary>
+    /// <summary>Videonun %15'inden 480 px genişlikte bir kare alır (liste satırında küçük, yan panelde büyük gösterilir).</summary>
     public async Task<string?> CreateThumbnailAsync(MediaInfo media, string cacheDir, CancellationToken ct)
     {
         var ffmpeg = locator.FFmpeg;
         if (ffmpeg is null || media.Video.Count == 0) return null;
         Directory.CreateDirectory(cacheDir);
         var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(media.Path + media.SizeBytes)))[..16];
-        var output = Path.Combine(cacheDir, hash + ".jpg");
+        // Ad genişliği de taşır: eski, 160 px'lik önbellek dosyaları büyük gösterimde bulanık kalırdı.
+        var output = Path.Combine(cacheDir, hash + "-480.jpg");
         if (File.Exists(output)) return output;
 
         // Kapak resmi tek karedir; ileri sarılırsa hiç kare çıkmaz.
         var at = media.PrimaryVideo is not null && media.Duration.TotalSeconds > 4 ? media.Duration.TotalSeconds * 0.15 : 0;
         var (code, _, _) = await ProcessRunner.CaptureAsync(ffmpeg,
             ["-hide_banner", "-loglevel", "error", "-ss", at.ToString("0.##", CultureInfo.InvariantCulture), "-i", media.Path,
-             "-frames:v", "1", "-vf", "scale=160:-2", "-q:v", "4", "-y", output], ct, TimeSpan.FromSeconds(30)).ConfigureAwait(false);
+             "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "4", "-y", output], ct, TimeSpan.FromSeconds(30)).ConfigureAwait(false);
         return code == 0 && File.Exists(output) ? output : null;
     }
 

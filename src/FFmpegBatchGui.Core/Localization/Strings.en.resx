@@ -342,10 +342,6 @@
     <value>Skipped</value>
     <comment>Atlandı</comment>
   </data>
-  <data name="s5CFCBA5D562AFE77" xml:space="preserve">
-    <value>Search settings</value>
-    <comment>Ayar ara</comment>
-  </data>
   <data name="s81B3FB206784027D" xml:space="preserve">
     <value>Search settings: keyint, loudnorm, HDR…</value>
     <comment>Ayar ara: keyint, loudnorm, HDR…</comment>
@@ -2154,10 +2150,6 @@ Yine de çıkılsın mı?</comment>
     <value>NVENC · graphics card</value>
     <comment>NVENC · ekran kartı</comment>
   </data>
-  <data name="sDBE444BDF8D95DF8" xml:space="preserve">
-    <value>Converts to</value>
-    <comment>Ne olacak</comment>
-  </data>
   <data name="sAE363D6B69425043" xml:space="preserve">
     <value>Where to save?</value>
     <comment>Nereye kaydedilsin?</comment>
@@ -2633,10 +2625,6 @@ Yine de çıkılsın mı?</comment>
   <data name="sCC79A286971038D7" xml:space="preserve">
     <value>Batch</value>
     <comment>Toplu işlem</comment>
-  </data>
-  <data name="s531AE59B889EFD1A" xml:space="preserve">
-    <value>All settings (codec, color, audio, subtitles…)</value>
-    <comment>Tüm ayarlar (codec, renk, ses, altyazı…)</comment>
   </data>
   <data name="sA40ADDE32EFB55E8" xml:space="preserve">
     <value>Saved from the All settings page.</value>
@@ -3509,10 +3497,6 @@ Yine de çıkılsın mı?</comment>
   <data name="s10CC43323876C835" xml:space="preserve">
     <value>Priority</value>
     <comment>Öncelik</comment>
-  </data>
-  <data name="sEED022CF088AFBB1" xml:space="preserve">
-    <value>Preview (source / output)</value>
-    <comment>Önizle (kaynak / çıktı)</comment>
   </data>
   <data name="sCE599816ACB545E3" xml:space="preserve">
     <value>The file must be analyzed before it can be previewed.</value>

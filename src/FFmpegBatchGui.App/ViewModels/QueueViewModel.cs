@@ -44,6 +44,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         ];
         _selectedFilter = Filters[0];
         Presets = new ObservableCollection<Preset>(services.Presets.All);
+        PresetsView = Grouping.ByGroup(Presets);
         Jobs.CollectionChanged += (_, _) =>
         {
             // Motor sıradaki işi seçerken listedeki yeri okur
@@ -70,6 +71,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     public ICollectionView View { get; }
     public IReadOnlyList<FilterOption> Filters { get; }
     public ObservableCollection<Preset> Presets { get; }
+    /// <summary>Ön ayarlar, gruplarına ayrılmış halde (açılır listenin kaynağı).</summary>
+    public ICollectionView PresetsView { get; }
     public bool IsEmpty => Jobs.Count == 0;
     public bool FFmpegMissing => !_services.Locator.IsAvailable;
     public string HardwareSummary => _services.HardwareSummary;
@@ -904,8 +907,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
 
     public void ReloadPresets()
     {
-        Presets.Clear();
-        foreach (var p in _services.Presets.All) Presets.Add(p);
+        Grouping.Sync(Presets, _services.Presets.All, PresetsView);
         OnPropertyChanged(nameof(SelectedPreset));
     }
 

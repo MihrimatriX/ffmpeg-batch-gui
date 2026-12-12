@@ -305,7 +305,7 @@ public partial class LocalizationTests
     {
         // Text="Kuyruk" yazılmış bir öğe derlenir ve Türkçe arayüzde doğru görünür; eksik ancak İngilizce açılınca
         // fark edilir. İki dilde aynı kalan adlar (marka, program, kısayol) ve simge yazı tipi kodları serbesttir.
-        string[] sameInBothLanguages = ["FFmpeg", "ffmpeg", "ffprobe", "FFmpeg Batch GUI", "gyan.dev (full)", "BtbN (GitHub)", " · side project GAMES", "Ctrl+O"];
+        string[] sameInBothLanguages = ["FFmpeg", "ffmpeg", "ffprobe", "FFmpeg Batch GUI", "gyan.dev (full)", "BtbN (GitHub)", " · side project GAMES", "Ctrl+O", "Ctrl+K"];
         var literals = new List<string>();
         var screens = 0;
         foreach (var file in SourceFiles("*.xaml"))

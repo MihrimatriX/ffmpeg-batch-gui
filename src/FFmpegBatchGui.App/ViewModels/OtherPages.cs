@@ -26,10 +26,13 @@ public sealed partial class PresetsViewModel : ObservableObject
         _services = services;
         _nav = nav;
         _presetsChanged = presetsChanged;
+        PresetsView = Grouping.ByGroup(Presets);
         Reload();
     }
 
     public ObservableCollection<Preset> Presets { get; } = [];
+    /// <summary>Ön ayarlar, gruplarına ayrılmış halde (listenin kaynağı).</summary>
+    public System.ComponentModel.ICollectionView PresetsView { get; }
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsEditable), nameof(IsDefault), nameof(SummaryText))]
     private Preset? _selected;
@@ -76,9 +79,9 @@ public sealed partial class PresetsViewModel : ObservableObject
 
     private void Reload(string? selectId = null)
     {
-        Presets.Clear();
-        foreach (var p in _services.Presets.All) Presets.Add(p);
-        Selected = Presets.FirstOrDefault(p => p.Id == (selectId ?? Selected?.Id)) ?? Presets.FirstOrDefault();
+        var keep = selectId ?? Selected?.Id;
+        Grouping.Sync(Presets, _services.Presets.All, PresetsView);
+        Selected = Presets.FirstOrDefault(p => p.Id == keep) ?? Presets.FirstOrDefault();
         _presetsChanged();
     }
 

@@ -276,6 +276,63 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     }
 
     [Fact]
+    public void Preset_box_still_shows_the_preset_after_visiting_another_page()
+    {
+        // Sayfa değişirken ön ayar listesi boşaltılıp yeniden dolduruluyordu; açılır liste o an seçimini bırakıyor,
+        // aynı ön ayar geri gelince de yeniden seçmiyordu: kutu boş görünüyordu (seçim modelde yerindeyken).
+        host.Run(() =>
+        {
+            using var services = NewServices("onayar-kutusu");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            var window = Show(main);
+            try
+            {
+                main.Queue.SelectedJob = rows[0];
+                WpfHost.Pump();
+                var box = FindAll<ComboBox>(Find<QueueView>(window)!).Single(c => ReferenceEquals(c.ItemsSource, main.Queue.PresetsView));
+                Assert.Same(rows[0].Job.Preset, box.SelectionBoxItem);
+
+                void Check(string after)
+                {
+                    WpfHost.Pump();
+                    Assert.True(box.SelectedIndex >= 0, $"{after}: ön ayar kutusunda seçili öğe kalmadı.");
+                    Assert.Same(rows[0].Job.Preset, box.SelectionBoxItem);
+                    Assert.Same(rows[0].Job.Preset, main.Queue.SelectedPreset);
+                }
+
+                // "Tüm ayarlar"a girip çıkmak (dönüşte ön ayarlar yeniden okunur)
+                main.Queue.OpenSettingsCommand.Execute(null);
+                WpfHost.Pump();
+                main.GoBack();
+                Check("Tüm ayarlar'dan dönünce");
+
+                // Başka sayfalara gidip dönmek
+                foreach (var key in new[] { "presets", "export", "history", "settings" })
+                {
+                    main.SelectedNav = main.NavItems.First(n => n.Key == key);
+                    WpfHost.Pump();
+                    main.SelectedNav = main.NavItems.First(n => n.Key == "queue");
+                    Check($"“{key}” sayfasından dönünce");
+                }
+
+                // Yeni bir ön ayar eklenince liste büyür, seçim yerinde kalır
+                main.SelectedNav = main.NavItems.First(n => n.Key == "presets");
+                WpfHost.Pump();
+                var before = main.Queue.Presets.Count;
+                main.Presets.DuplicateCommand.Execute(null);
+                main.SelectedNav = main.NavItems.First(n => n.Key == "queue");
+                Check("Ön ayar çoğaltılınca");
+                Assert.Equal(before + 1, main.Queue.Presets.Count);
+                Assert.Equal(before + 1, box.Items.Count);
+            }
+            finally { window.Close(); }
+        });
+
+        AssertNoErrors("Ön ayar kutusu");
+    }
+
+    [Fact]
     public void Queue_menu_and_shortcuts_point_at_commands_that_exist()
     {
         var missing = new List<string>();

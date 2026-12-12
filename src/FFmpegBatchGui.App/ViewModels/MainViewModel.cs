@@ -32,7 +32,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         NavItems =
         [
             new("queue", Loc.T("Kuyruk"), ""),
-            new("export", Loc.T("Dışa aktarma"), "", Indented: true),
+            new("export", Loc.T("Dışa aktarma"), ""),
             new("presets", Loc.T("Ön ayarlar"), ""),
             new("history", Loc.T("Geçmiş"), ""),
             new("settings", Loc.T("Ayarlar"), "")
@@ -52,7 +52,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
             if (e.PropertyName is nameof(QueueViewModel.SummaryText) or nameof(QueueViewModel.RunningPill) or nameof(QueueViewModel.IsPaused))
                 OnPropertyChanged(nameof(TrayText));
         };
-        Queue.Jobs.CollectionChanged += (_, _) => OnPropertyChanged(nameof(QueueCount));
+        Queue.Jobs.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(QueueCount)); OnPropertyChanged(nameof(HasQueue)); };
         Queue.QueueCompleted += OnQueueCompleted;
         services.Watch.FileReady += OnWatchedFile;
         _bannerTimer.Tick += (_, _) => { _bannerTimer.Stop(); BannerText = null; };
@@ -73,6 +73,8 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
     [ObservableProperty] private string? _bannerActionLabel;
 
     public int QueueCount => Queue.Jobs.Count;
+    /// <summary>Gezinme şeridindeki sayı rozeti yalnızca kuyrukta dosya varken görünür.</summary>
+    public bool HasQueue => Queue.Jobs.Count > 0;
     public string RunningPill => Queue.RunningPill;
     public bool HasRunningPill => !string.IsNullOrEmpty(Queue.RunningPill);
     public double OverallProgress => Queue.OverallProgress;
