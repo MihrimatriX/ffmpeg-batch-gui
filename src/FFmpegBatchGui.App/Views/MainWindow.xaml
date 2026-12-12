@@ -136,7 +136,9 @@
 
             <Border Grid.Column="1" Background="{DynamicResource ContentBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0" ClipToBounds="True">
                 <Grid>
-                    <ContentControl Content="{Binding CurrentPage, Converter={StaticResource PageView}}" Focusable="False" />
+                    <!-- Sayfa değişince kısa bir belirme (arka kodda): geçiş sıçrama gibi görünmez -->
+                    <ContentControl x:Name="PageHost" Content="{Binding CurrentPage, Converter={StaticResource PageView}, NotifyOnTargetUpdated=True}"
+                                    Binding.TargetUpdated="OnPageChanged" Focusable="False" />
 
                     <!-- Bildirim: altta ortada durur, sayfanın düğmelerini örtmez -->
                     <Border x:Name="Banner" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="24,0,24,28" Padding="14,8,8,8" CornerRadius="8" MaxWidth="820"

@@ -4,7 +4,7 @@
              xmlns:l="clr-namespace:FFmpegBatchGui.App.Infrastructure"
              xmlns:vm="clr-namespace:FFmpegBatchGui.App.ViewModels"
              xmlns:core="clr-namespace:FFmpegBatchGui.Core.Models;assembly=FFmpegBatchGui.Core"
-             AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver" Background="Transparent">
+             AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver" DragLeave="OnDragLeave" Background="Transparent">
 
     <UserControl.InputBindings>
         <KeyBinding Key="O" Modifiers="Control" Command="{Binding AddFilesCommand}" />
@@ -593,6 +593,15 @@
                     </Border>
                 </Grid>
             </Grid>
+        </Border>
+
+        <!-- Dışarıdan dosya sürüklenirken: buraya bırakılabileceğini gösteren örtü (görünürlüğü arka koddan) -->
+        <Border x:Name="DropOverlay" Grid.ColumnSpan="2" Margin="12" CornerRadius="12" Background="{DynamicResource AccentSoftBrush}"
+                BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" Opacity="0.95" IsHitTestVisible="False" Visibility="Collapsed">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="&#xE898;" Style="{StaticResource Icon}" FontSize="36" Foreground="{DynamicResource AccentSoftTextBrush}" HorizontalAlignment="Center" />
+                <TextBlock l:Tr.Text="Dosya veya klasörleri buraya bırakın" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource AccentSoftTextBrush}" Margin="0,14,0,0" />
+            </StackPanel>
         </Border>
     </Grid>
 </UserControl>
