@@ -138,7 +138,40 @@ public sealed class JobViewModel : ObservableObject
     public string DurationText => Job.Media is { } m
         ? Format.Duration(m.Duration) + (Job.IsMerged ? Loc.T(" · {0} parça", Job.Parts.Count) : "")
         : Job.Status == JobStatus.Failed ? Loc.T("okunamadı") : Loc.T("analiz ediliyor");
-    public string SourceSizeText => Format.Bytes(Job.Media?.SizeBytes ?? new FileInfoSafe(Job.SourcePath).Length);
+    /// <summary>Kaynağın boyutu (bayt); analiz bitmediyse doğrudan diskten okunur. Sıralama da bunu kullanır.</summary>
+    public long SourceBytes => Job.Media?.SizeBytes ?? new FileInfoSafe(Job.SourcePath).Length;
+    public string SourceSizeText => Format.Bytes(SourceBytes);
+
+    // ---- çıktının yeri
+    /// <summary>
+    /// Çıktının tam yolu: iş başladıysa gerçek yol, başlamadıysa şimdiki dışa aktarma ayarlarıyla yazılacağı yer.
+    /// Kullanıcı "Başlat"a basmadan dosyanın nereye, hangi adla gideceğini görür.
+    /// </summary>
+    public string? OutputLocation
+    {
+        get
+        {
+            if (!string.IsNullOrEmpty(Job.OutputPath)) return Job.OutputPath;
+            if (Job.Media is not { } media) return null;
+            try
+            {
+                return Core.Output.OutputPathResolver.Resolve(new Core.Output.OutputRequest
+                {
+                    SourcePath = Job.SourcePath,
+                    SourceRoot = Job.SourceRoot,
+                    Preset = Job.Preset,
+                    Settings = Current.Settings,
+                    Media = media,
+                    OtherParts = Job.IsMerged ? Job.Parts.Skip(1).ToList() : []
+                }, _services.Settings.Batch);
+            }
+            catch (Exception ex) when (ex is ArgumentException or System.IO.IOException or NotSupportedException) { return null; }
+        }
+    }
+    public string OutputFileName => OutputLocation is { } path ? System.IO.Path.GetFileName(path) : Job.Media is null ? "—" : Loc.T("(atlanacak: aynı adlı dosya var)");
+    public string OutputFolder => OutputLocation is { } path ? System.IO.Path.GetDirectoryName(path) ?? "" : "";
+    /// <summary>Çıktı kaynağın yerini mi alacak (dışa aktarma düzeni "Orijinalin yerine")?</summary>
+    public bool ReplacesSource => _services.Settings.Batch.Destination == DestinationMode.ReplaceSource && !Job.IsMerged && !Job.IsFinished;
     public string FromText => Job.Media is { Merge: MergeMode.Filter } ? Loc.T("Farklı biçimler") : Job.Media?.ShortDescription ?? "—";
 
     // ---- medya ayrıntıları

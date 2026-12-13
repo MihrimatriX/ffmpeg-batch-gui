@@ -20,7 +20,7 @@
         </DataTemplate>
         <DataTemplate x:Key="NumberTemplate" DataType="{x:Type vm:SettingItemViewModel}">
             <StackPanel Orientation="Horizontal">
-                <TextBox Style="{StaticResource FieldBox}" Width="120" Text="{Binding NumberText, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{Binding Label}" />
+                <TextBox Style="{StaticResource FieldBox}" Width="120" Text="{Binding NumberText, UpdateSourceTrigger=LostFocus}" Tag="{Binding Placeholder}" AutomationProperties.Name="{Binding Label}" />
                 <TextBlock Text="{Binding Unit}" Style="{StaticResource CaptionText}" FontSize="13" VerticalAlignment="Center" Margin="8,0,0,0" />
             </StackPanel>
         </DataTemplate>

@@ -56,7 +56,8 @@ public sealed partial class ExportViewModel : ObservableObject
     [
         new(Loc.T("Kaynağın yanına"), DestinationMode.BesideSource, Loc.T("Her dosyanın kendi klasöründe alt klasör")),
         new(Loc.T("Tek bir klasöre"), DestinationMode.SingleFolder, Loc.T("Hepsi aynı yere; alt klasörler düzleştirilir")),
-        new(Loc.T("Klasör yapısını koru"), DestinationMode.MirrorStructure, Loc.T("Eklenen klasörün iç düzeni hedefte aynen kurulur"))
+        new(Loc.T("Klasör yapısını koru"), DestinationMode.MirrorStructure, Loc.T("Eklenen klasörün iç düzeni hedefte aynen kurulur")),
+        new(Loc.T("Orijinalin yerine"), DestinationMode.ReplaceSource, Loc.T("Çıktı kaynağın adını ve yerini alır; arşivi yerinde küçültmek için"))
     ];
     public IReadOnlyList<OptionItem> ConflictOptions { get; } =
         [new(Loc.T("Numara ekle (_2)"), ConflictPolicy.AddNumber), new(Loc.T("Üzerine yaz"), ConflictPolicy.Overwrite), new(Loc.T("Atla"), ConflictPolicy.Skip)];
@@ -80,8 +81,19 @@ public sealed partial class ExportViewModel : ObservableObject
     public OptionItem SelectedDestination
     {
         get => Pick(DestinationOptions, O.Destination);
-        set { O.Destination = (DestinationMode)value.Value!; Changed(); OnPropertyChanged(nameof(NeedsRoot)); }
+        set { O.Destination = (DestinationMode)value.Value!; Changed(); }
     }
+
+    // ---- arşiv küçültme
+    public IReadOnlyList<OptionItem> SavingOptions { get; } = [new("%5", 5), new("%10", 10), new("%20", 20), new("%30", 30), new("%50", 50)];
+    public OptionItem SelectedSaving
+    {
+        // Elle düzenlenmiş bir ayar dosyasındaki ara değer en yakın seçenekle gösterilir.
+        get => SavingOptions.MinBy(o => Math.Abs((int)o.Value! - O.MinSavingPercent))!;
+        set { O.MinSavingPercent = (int)value.Value!; Changed(); }
+    }
+    public bool KeepOnlyIfSmaller { get => O.KeepOnlyIfSmaller; set { O.KeepOnlyIfSmaller = value; Changed(); } }
+    public bool SkipEfficientSources { get => O.SkipEfficientSources; set { O.SkipEfficientSources = value; Changed(); } }
     public OptionItem SelectedConflict { get => Pick(ConflictOptions, O.Conflict); set { O.Conflict = (ConflictPolicy)value.Value!; Changed(); } }
     public OptionItem SelectedOrder { get => Pick(OrderOptions, O.Order); set { O.Order = (QueueOrder)value.Value!; Changed(); } }
     public OptionItem SelectedError { get => Pick(ErrorOptions, O.OnError); set { O.OnError = (ErrorPolicy)value.Value!; Changed(); } }
@@ -89,7 +101,11 @@ public sealed partial class ExportViewModel : ObservableObject
     public OptionItem SelectedPower { get => Pick(PowerOptions, O.Power); set { O.Power = (PowerAction)value.Value!; Changed(); } }
     public OptionItem SelectedPriority { get => Pick(PriorityOptions, O.Priority); set { O.Priority = (ProcessPriorityMode)value.Value!; Changed(); } }
 
-    public bool NeedsRoot => O.Destination != DestinationMode.BesideSource;
+    public bool NeedsRoot => O.Destination is DestinationMode.SingleFolder or DestinationMode.MirrorStructure;
+    public bool NeedsBesideFolder => O.Destination == DestinationMode.BesideSource;
+    /// <summary>Çıktı kaynağın adını alıyor: klasör, alt klasör ve ad şablonu ayarları kullanılmaz.</summary>
+    public bool IsReplace => O.Destination == DestinationMode.ReplaceSource;
+    public bool UsesNaming => !IsReplace;
     public bool NeedsArchive => O.Source == SourceAction.MoveToArchive;
 
     public string OutputRoot { get => O.OutputRoot; set { O.OutputRoot = value; Changed(); } }

@@ -217,6 +217,15 @@ public partial class QueueView : UserControl
         await Vm.AddPathsAsync(paths);
     }
 
+    /// <summary>"Sırala" düğmesi menüsünü tıklamayla açar (menü, düğmenin sağ tık menüsü olarak tanımlıdır).</summary>
+    private void OnSortClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } button) return;
+        menu.PlacementTarget = button;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_reselecting) Vm?.SetSelection(JobList.SelectedItems.OfType<JobViewModel>());

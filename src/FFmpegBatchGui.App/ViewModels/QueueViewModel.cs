@@ -782,6 +782,50 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         return true;
     }
 
+    /// <summary>
+    /// Kuyruğu verilen ölçüte göre yeniden dizer: "name", "size" (büyük önce), "size-asc", "duration" (kısa önce),
+    /// "folder", "status". Liste yalnızca görünüş değil işlem sırasıdır; sıralamak, dosyaların dönüştürülme sırasını
+    /// da değiştirir (çalışan iş yerinde kalır, bekleyenler yeni sıraya göre başlar). Eşit olanlar eski sırasını korur.
+    /// </summary>
+    [RelayCommand]
+    private void Sort(string key)
+    {
+        if (Jobs.Count < 2) return;
+        var names = NaturalComparer.Instance;
+        IEnumerable<JobViewModel> ordered = key switch
+        {
+            "size" => Jobs.OrderByDescending(j => j.SourceBytes),
+            "size-asc" => Jobs.OrderBy(j => j.SourceBytes),
+            "duration" => Jobs.OrderBy(j => j.Job.Media?.Duration ?? TimeSpan.MaxValue),
+            "folder" => Jobs.OrderBy(j => Path.GetDirectoryName(j.SourcePath), names).ThenBy(j => j.FileName, names),
+            "status" => Jobs.OrderBy(j => j.Job.Status switch
+            {
+                JobStatus.Running or JobStatus.Paused => 0,
+                JobStatus.Queued => 1,
+                JobStatus.Ready or JobStatus.Analyzing => 2,
+                JobStatus.Failed => 3,
+                JobStatus.Canceled => 4,
+                JobStatus.Skipped => 5,
+                _ => 6
+            }),
+            _ => Jobs.OrderBy(j => j.FileName, names)
+        };
+        var desired = ordered.ToList();
+        if (desired.SequenceEqual(Jobs)) return;
+
+        var selected = _selection.Where(Jobs.Contains).ToList();
+        var primary = SelectedJob;
+        for (var i = 0; i < desired.Count; i++) MoveTo(desired[i], i);
+
+        // Taşıma, listede "çıkar + ekle" olarak işlenir ve seçim düşer; geri kurulur.
+        if (selected.Count == 0 && primary is not null) selected.Add(primary);
+        if (selected.Count == 0) return;
+        _selection = selected;
+        SelectedJob = primary is not null && Jobs.Contains(primary) ? primary : selected[0];
+        ReselectRequested?.Invoke(selected);
+        NotifySelection();
+    }
+
     private void MoveTo(JobViewModel job, int index)
     {
         var from = Jobs.IndexOf(job);

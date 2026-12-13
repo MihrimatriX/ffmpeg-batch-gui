@@ -44,7 +44,7 @@
                         <ListBox Style="{StaticResource CardChoiceList}" ItemsSource="{Binding DestinationOptions}" SelectedItem="{Binding SelectedDestination}" Margin="20,0,12,6"
                                  ItemTemplate="{StaticResource DestinationCard}" l:Tr.Name="Hedef klasör düzeni">
                             <ListBox.ItemsPanel>
-                                <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                                <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
                             </ListBox.ItemsPanel>
                         </ListBox>
 
@@ -55,13 +55,13 @@
                                 <TextBox Style="{StaticResource FieldBox}" FontFamily="{StaticResource MonoFont}" FontSize="13" Text="{Binding OutputRoot, UpdateSourceTrigger=LostFocus}" l:Tr.Name="Hedef klasör" />
                             </DockPanel>
                         </Border>
-                        <Border Style="{StaticResource Row}" Visibility="{Binding NeedsRoot, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                        <Border Style="{StaticResource Row}" Visibility="{Binding NeedsBesideFolder, Converter={StaticResource BoolToVis}}">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Left" l:Tr.Text="Alt klasör adı" Style="{StaticResource RowLabelText}" VerticalAlignment="Center" Width="150" />
                                 <TextBox Style="{StaticResource FieldBox}" MaxWidth="360" HorizontalAlignment="Right" MinWidth="280" Text="{Binding BesideFolder, UpdateSourceTrigger=LostFocus}" l:Tr.Name="Alt klasör adı" />
                             </DockPanel>
                         </Border>
-                        <Border Style="{StaticResource Row}">
+                        <Border Style="{StaticResource Row}" Visibility="{Binding UsesNaming, Converter={StaticResource BoolToVis}}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -76,11 +76,79 @@
                                 </Grid>
                             </Grid>
                         </Border>
+                        <Border Style="{StaticResource Row}" Visibility="{Binding IsReplace, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Text="&#xE946;" Style="{StaticResource Icon}" FontSize="15" Foreground="{DynamicResource AccentBrush}" Margin="0,1,12,0" VerticalAlignment="Top" />
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource BodyText}" FontSize="13.5"
+                                               l:Tr.Text="Çıktı, kaynağın klasörüne kaynağın adıyla yazılır; ad şablonu kullanılmaz. Çıktı her zaman doğrulanır ve orijinal ancak ondan sonra kenara çekilir." />
+                                    <TextBlock Style="{StaticResource CaptionText}" Margin="0,4,0,0"
+                                               l:Tr.Text="Orijinalin nereye gideceğini aşağıdaki “Orijinaller” ayarı belirler: Geri Dönüşüm Kutusu ya da arşiv klasörü. “Olduğu gibi bırak” seçiliyse silinmez, aynı klasörde “ad.orijinal.uzantı” adıyla saklanır." />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Arşiv küçültme -->
+                <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardHead}">
+                            <StackPanel>
+                                <TextBlock l:Tr.Text="Arşivi küçültme" Style="{StaticResource SectionTitleText}" />
+                                <TextBlock l:Tr.Text="Yeniden kodlamak her seferinde biraz kalite götürür; bu kayıp yalnızca karşılığında yer kazanılan dosyalarda ödensin" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Row}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" MaxWidth="560" Margin="0,0,20,0">
+                                    <TextBlock l:Tr.Text="Yeterince küçülmeyen dosyada orijinali koru" Style="{StaticResource RowLabelText}" />
+                                    <TextBlock l:Tr.Text="Çıktı kaynaktan yeterince küçük değilse silinir, kaynağa dokunulmaz ve dosya “Atlandı” olarak işaretlenir. Hedef kalite ön ayarlarında bu, ölçümden hemen sonra, uzun kodlama başlamadan anlaşılır." Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding KeepOnlyIfSmaller}" l:Tr.Name="Yeterince küçülmeyen dosyada orijinali koru" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource Row}" Visibility="{Binding KeepOnlyIfSmaller, Converter={StaticResource BoolToVis}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" MaxWidth="560" Margin="0,0,20,0">
+                                    <TextBlock l:Tr.Text="En az kazanç" Style="{StaticResource RowLabelText}" />
+                                    <TextBlock l:Tr.Text="Çıktı kaynaktan en az bu kadar küçük olmalı" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <ListBox Style="{StaticResource SegmentedList}" ItemsSource="{Binding SavingOptions}" SelectedItem="{Binding SelectedSaving}" DisplayMemberPath="Label" HorizontalAlignment="Right" l:Tr.Name="En az kazanç" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource Row}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" MaxWidth="560" Margin="0,0,20,0">
+                                    <TextBlock l:Tr.Text="Zaten verimli kodlanmış dosyaları atla" Style="{StaticResource RowLabelText}" />
+                                    <TextBlock l:Tr.Text="Kaynak hedefle aynı ya da daha yeni bir codec'teyse (HEVC → HEVC, AV1 → HEVC) yeniden kodlanmaz. Aynı klasörü ikinci kez eklediğinizde daha önce küçültülen dosyalar da böyle elenir." Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding SkipEfficientSources}" l:Tr.Name="Zaten verimli kodlanmış dosyaları atla" />
+                                </Grid>
+                            </Grid>
+                        </Border>
                     </StackPanel>
                 </Border>
 
                 <!-- Adlar -->
-                <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
+                <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16" Visibility="{Binding UsesNaming, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
                         <Border Style="{StaticResource CardHead}">
                             <StackPanel>

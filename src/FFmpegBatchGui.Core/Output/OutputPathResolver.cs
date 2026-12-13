@@ -31,10 +31,28 @@ public static partial class OutputPathResolver
     public static string? Resolve(OutputRequest r, BatchOptions o, Func<string, bool>? exists = null, ISet<string>? reserved = null)
     {
         exists ??= File.Exists;
-        var dir = ResolveDirectory(r, o);
         var ext = EncodeSettings.ExtensionFor(r.Settings.Container);
-        var name = RenderName(o.NameTemplate, r, o);
-        if (string.IsNullOrWhiteSpace(name)) name = Path.GetFileNameWithoutExtension(r.SourcePath);
+        string dir, name;
+        if (o.Destination == DestinationMode.ReplaceSource)
+        {
+            // Orijinalin yerine: kaynağın klasörü ve adı olduğu gibi kullanılır (şablon, alt klasör ve karakter
+            // çevirisi uygulanmaz; dosya arşivde aynı adla bulunmalıdır). Uzantı çıktının türüne göre değişebilir.
+            dir = Path.GetDirectoryName(r.SourcePath) ?? "";
+            name = Path.GetFileNameWithoutExtension(r.SourcePath) + (r.OtherParts.Count > 0 ? MergedSuffix : "");
+            // Uzantı da aynıysa çıktı kaynağın ta kendisidir: kuyruk önce orijinali kenara çeker, sonra çıktıyı adlandırır.
+            var inPlace = Path.Combine(dir, name + ext);
+            if (r.OtherParts.Count == 0 && PathEquals(inPlace, r.SourcePath))
+            {
+                reserved?.Add(inPlace);
+                return inPlace;
+            }
+        }
+        else
+        {
+            dir = ResolveDirectory(r, o);
+            name = RenderName(o.NameTemplate, r, o);
+            if (string.IsNullOrWhiteSpace(name)) name = Path.GetFileNameWithoutExtension(r.SourcePath);
+        }
 
         var candidate = Path.Combine(dir, name + ext);
 
@@ -67,6 +85,7 @@ public static partial class OutputPathResolver
     public static string ResolveDirectory(OutputRequest r, BatchOptions o)
     {
         var sourceDir = Path.GetDirectoryName(r.SourcePath) ?? "";
+        if (o.Destination == DestinationMode.ReplaceSource) return sourceDir;
         var presetDir = o.PresetSubfolder ? SanitizeSegment(Clean(r.Preset.Name, o)) : null;
         var root = string.IsNullOrWhiteSpace(o.OutputRoot) ? sourceDir : o.OutputRoot;
 
@@ -174,6 +193,7 @@ public static partial class OutputPathResolver
 
     private static string SanitizeSegment(string segment) => SanitizeFileName(segment);
 
-    private static bool PathEquals(string a, string b) =>
+    /// <summary>İki yol aynı dosyayı mı gösteriyor (Windows'ta büyük/küçük harf ayrımı olmadan)?</summary>
+    public static bool PathEquals(string a, string b) =>
         string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 }

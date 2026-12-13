@@ -121,6 +121,8 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         _back.Clear();
         if (page == Export) Export.RefreshPreview();
         if (page == History) History.Refresh();
+        // Dışa aktarma ayarları değişmiş olabilir: yan paneldeki "çıktının gideceği yer" yeniden hesaplanır.
+        if (page == Queue) Queue.SelectedJob?.Refresh();
         CurrentPage = page;
     }
 
