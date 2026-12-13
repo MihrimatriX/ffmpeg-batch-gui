@@ -2842,10 +2842,6 @@ Yine de çıkılsın mı?</comment>
     <value>Same as Windows</value>
     <comment>Windows ile aynı</comment>
   </data>
-  <data name="s1A24717D5615FAC5" xml:space="preserve">
-    <value>About 150 MB is downloaded (BtbN GPL build: SVT-AV1, zscale, libvmaf and all hardware encoders). After the file is tested and verified it is installed into your user folder; no administrator rights are needed.</value>
-    <comment>Yaklaşık 150 MB indirilir (BtbN GPL derlemesi: SVT-AV1, zscale, libvmaf ve tüm donanım kodlayıcıları). Dosya denenip doğrulandıktan sonra kullanıcı klasörünüze kurulur; yönetici izni gerekmez.</comment>
-  </data>
   <data name="sF3BFC1AD161C138A" xml:space="preserve">
     <value>Only embedded subtitles in these languages are kept; when burning in, the first language found is used (empty = all)</value>
     <comment>Yalnızca bu dillerdeki gömülü altyazılar alınır; yakarken ilk bulunan dil kullanılır (boş = tümü)</comment>
@@ -3153,10 +3149,6 @@ Yine de çıkılsın mı?</comment>
   <data name="s283332A4A77EC226" xml:space="preserve">
     <value>no audio</value>
     <comment>ses yok</comment>
-  </data>
-  <data name="s0A1D29BF887DF16D" xml:space="preserve">
-    <value>settings.json, presets.json, queue.json and the thumbnail cache are here. The queue is saved when the app closes and restored when it opens.</value>
-    <comment>settings.json, presets.json, queue.json ve küçük resim önbelleği burada. Kuyruk, uygulama kapanırken kaydedilir ve açılışta geri yüklenir.</comment>
   </data>
   <data name="s8320AFE4786B1BDF" xml:space="preserve">
     <value>s</value>
@@ -3901,5 +3893,17 @@ Yine de çıkılsın mı?</comment>
   <data name="sCA52017351D6B1A9" xml:space="preserve">
     <value>The original was kept as: </value>
     <comment>Orijinal şu adla saklandı: </comment>
+  </data>
+  <data name="sD5984B18299DE87D" xml:space="preserve">
+    <value>The app's folder is not writable, so the data is kept here instead. Move the app to a writable folder and everything will stay in its own folder.</value>
+    <comment>Uygulamanın klasörüne yazılamıyor; veriler bu yüzden burada tutuluyor. Uygulamayı yazılabilir bir klasöre taşırsanız her şey kendi klasöründe durur.</comment>
+  </data>
+  <data name="s795DF2A9E77D1BB3" xml:space="preserve">
+    <value>About 150 MB is downloaded (BtbN GPL build: SVT-AV1, zscale, libvmaf and all hardware encoders). After the file is tested and verified it is installed in the app's own folder (ffmpeg); no administrator rights are needed.</value>
+    <comment>Yaklaşık 150 MB indirilir (BtbN GPL derlemesi: SVT-AV1, zscale, libvmaf ve tüm donanım kodlayıcıları). Dosya denenip doğrulandıktan sonra uygulamanın kendi klasörüne (ffmpeg) kurulur; yönetici izni gerekmez.</comment>
+  </data>
+  <data name="s61B3D2C8D4BAC8B0" xml:space="preserve">
+    <value>The app writes only to its own folder: settings, presets, the queue, history and thumbnails are here, and temporary files go in the temp folder inside it. Deleting or moving the folder is all it takes; nothing is left anywhere else.</value>
+    <comment>Uygulama yalnızca kendi klasörüne yazar: ayarlar, ön ayarlar, kuyruk, geçmiş ve küçük resimler burada, geçici dosyalar bunun içindeki temp klasöründe durur. Klasörü silmek ya da taşımak yeterlidir; başka yerde bir şey kalmaz.</comment>
   </data>
 </root>

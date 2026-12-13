@@ -393,7 +393,7 @@ public sealed class BatchEngine
                     : Loc.T("{0} dosya farklı biçimde ({1}); ilk dosyanın boyutuna getirilip birleştiriliyor.", media.Parts.Count, media.MergeDifference));
                 if (media.Merge == MergeMode.Demuxer)
                 {
-                    concatList = Path.Combine(Path.GetTempPath(), "ffbatch_" + job.Id.ToString("N") + "_liste.txt");
+                    concatList = AppPaths.TempPath("ffbatch_" + job.Id.ToString("N") + "_liste.txt");
                     // BOM yazılmaz: liste ayrıştırıcısı ilk satırı tanımaz.
                     await File.WriteAllTextAsync(concatList, MergePlan.ListFile(media.Parts.Select(p => p.Path)), new System.Text.UTF8Encoding(false), ct).ConfigureAwait(false);
                 }
@@ -450,7 +450,7 @@ public sealed class BatchEngine
             }
 
             var twoPass = s.Video.TwoPass && s.Video.UsesBitrate && encoder?.Name is "libx264" or "libx265" or "libvpx-vp9";
-            passLog = twoPass ? Path.Combine(Path.GetTempPath(), "ffbatch_" + job.Id.ToString("N")) : null;
+            passLog = twoPass ? AppPaths.TempPath("ffbatch_" + job.Id.ToString("N")) : null;
 
             var ext = Path.GetExtension(output);
             tempOutput = Path.Combine(outDir, Path.GetFileNameWithoutExtension(output) + ".part" + ext);
@@ -679,7 +679,7 @@ public sealed class BatchEngine
         }
 
         var ffmpeg = _ffmpeg;
-        var workDir = Path.Combine(Path.GetTempPath(), "ffbatch_" + job.Id.ToString("N") + "_kalite");
+        var workDir = AppPaths.TempPath("ffbatch_" + job.Id.ToString("N") + "_kalite");
         var sw = Stopwatch.StartNew();
 
         // Örnek kodlamaları ve ölçümler de asıl kodlama gibi yönetilir: duraklatılabilir, iptal edilebilir, takılırsa durdurulur.

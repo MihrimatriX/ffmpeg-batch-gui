@@ -29,7 +29,9 @@ public sealed class FFmpegLocator
                      Path.Combine(baseDir, "ffmpeg", exe),
                      Path.Combine(baseDir, "ffmpeg", "bin", exe),
                      // "FFmpeg'i indir" düğmesinin kurduğu kopya
-                     Path.Combine(FFmpegInstaller.DefaultFolder, "bin", exe)
+                     Path.Combine(FFmpegInstaller.DefaultFolder, "bin", exe),
+                     // Eski sürümlerin indirdiği kopya (taşınamadıysa hâlâ orada olabilir; yalnızca okunur)
+                     Path.Combine(AppPaths.LegacyFFmpeg, "bin", exe)
                  })
         {
             if (File.Exists(candidate)) return candidate;

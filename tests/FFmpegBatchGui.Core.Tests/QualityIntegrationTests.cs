@@ -124,7 +124,7 @@ public sealed partial class QualityIntegrationTests : IAsyncLifetime
         Assert.True(j.Status == JobStatus.Completed, $"{j.Preset.Name}: {j.Status} {j.Error}\n{j.LogText}");
 
     private static string[] LeftoverWorkDirs(ConversionJob j) =>
-        Directory.GetFileSystemEntries(Path.GetTempPath(), $"ffbatch_{j.Id:N}*");
+        Directory.Exists(AppPaths.Temp) ? Directory.GetFileSystemEntries(AppPaths.Temp, $"ffbatch_{j.Id:N}*") : [];
 
     [GeneratedRegex(@"Seçilen kalite: CRF (\d+) \(\S+ ([0-9.,]+); (\d+) deneme")]
     private static partial Regex ChosenRegex();

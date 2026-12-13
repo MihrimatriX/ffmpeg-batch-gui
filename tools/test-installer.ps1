@@ -26,14 +26,17 @@ function Get-MenuLabel([string]$Where) {
 }
 
 $setup = (Resolve-Path -LiteralPath $Installer).Path
-$dir = Join-Path $env:LOCALAPPDATA "Programs\FFmpeg Batch GUI"
+$dir = Join-Path ($env:SystemDrive + "\") "FFmpeg Batch GUI"
+# Uygulama yalnızca kendi klasörüne yazar; eski sürümlerin kullandığı bu iki klasör hiç oluşmamalıdır.
+$legacy = @((Join-Path $env:APPDATA "FFmpegBatchGui"), (Join-Path $env:LOCALAPPDATA "FFmpegBatchGui"))
+$legacyBefore = $legacy | Where-Object { Test-Path -LiteralPath $_ }
 $exe = Join-Path $dir "FFmpegBatchGui.exe"
 $shortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\FFmpeg Batch GUI.lnk"
 $log = Join-Path ([System.IO.Path]::GetTempPath()) "ffbg-kurulum.log"
 
 Write-Host "Kuruluyor: $setup"
 try {
-    Invoke-Checked $setup @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=explorermenu", "/LOG=`"$log`"") "Kurulum"
+    Invoke-Checked $setup @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=explorermenu,startmenuicon", "/LOG=`"$log`"") "Kurulum"
 }
 catch {
     if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 60 | Write-Host }
@@ -55,7 +58,11 @@ foreach ($where in @("SystemFileAssociations\.mkv", "SystemFileAssociations\.mp3
     $label = Get-MenuLabel $where
     if ($label -ne $expectedLabel) { throw "Sağ tık menüsünün yazısı ($where): beklenen '$expectedLabel', bulunan '$label'" }
 }
-Write-Host "Kurulum tamam: program, kısayol ve sağ tık menüsü ('$expectedLabel') yerinde."
+# Kurulum, uygulamayı sağ tık menüsünü yazsın diye bir kez çalıştırdı; o çalışma %AppData% altına bir şey bırakmamalı.
+foreach ($folder in $legacy) {
+    if ((Test-Path -LiteralPath $folder) -and ($legacyBefore -notcontains $folder)) { throw "Uygulama kendi klasörünün dışına yazdı: $folder" }
+}
+Write-Host "Kurulum tamam: program, kısayol ve sağ tık menüsü ('$expectedLabel') yerinde; %AppData% altında klasör oluşmadı."
 
 $uninstaller = Join-Path $dir "unins000.exe"
 if (-not (Test-Path -LiteralPath $uninstaller)) { throw "Kaldırma programı yok: $uninstaller" }
@@ -67,6 +74,7 @@ $deadline = (Get-Date).AddSeconds(30)
 while ((Test-Path -LiteralPath $exe) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
 
 if (Test-Path -LiteralPath $exe) { throw "Kaldırmadan sonra program duruyor: $exe" }
+if (Test-Path -LiteralPath $dir) { throw "Kaldırmadan sonra program klasörü duruyor: $dir ($((Get-ChildItem -LiteralPath $dir -Force | Select-Object -First 5 -ExpandProperty Name) -join ', '))" }
 if (Test-Path -LiteralPath $shortcut) { throw "Kaldırmadan sonra kısayol duruyor: $shortcut" }
 foreach ($where in @("SystemFileAssociations\.mkv", "SystemFileAssociations\.mp3", "Directory")) {
     if (Get-MenuCommand $where) { throw "Kaldırmadan sonra sağ tık menüsü duruyor: $where" }

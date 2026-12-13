@@ -348,6 +348,9 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         .Where(e => e.Contains("nvenc") || e.Contains("qsv") || e.Contains("amf") || e is "libx264" or "libx265" or "libsvtav1" or "libvpx-vp9" or "prores_ks" or "ffv1")
         .OrderBy(e => e);
     public string DataFolder => _services.Store.Folder;
+    /// <summary>Uygulama klasörüne yazılamadığında (salt okunur konum) verilerin neden başka yerde durduğunu söyler.</summary>
+    public string? DataFolderNote => AppPaths.IsPortable ? null
+        : Loc.T("Uygulamanın klasörüne yazılamıyor; veriler bu yüzden burada tutuluyor. Uygulamayı yazılabilir bir klasöre taşırsanız her şey kendi klasöründe durur.");
 
     [ObservableProperty] private string _version = "";
 

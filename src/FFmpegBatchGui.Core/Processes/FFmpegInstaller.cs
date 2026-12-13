@@ -23,9 +23,8 @@ public sealed class FFmpegInstaller
     public const string ChecksumName = "checksums.sha256";
     public const string DefaultBaseUrl = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/";
 
-    /// <summary>%LocalAppData%\FFmpegBatchGui\ffmpeg; <see cref="FFmpegLocator"/> burayı da arar.</summary>
-    public static string DefaultFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FFmpegBatchGui", "ffmpeg");
+    /// <summary>Uygulamanın klasöründeki <c>ffmpeg</c> (bkz. <see cref="AppPaths.FFmpeg"/>); <see cref="FFmpegLocator"/> burayı da arar.</summary>
+    public static string DefaultFolder => AppPaths.FFmpeg;
 
     private readonly HttpClient _http;
     private readonly string _baseUrl;

@@ -102,7 +102,7 @@ public sealed class MergeIntegrationTests : IAsyncLifetime
         Assert.Contains("2 dosya aynı biçimde", copy.LogText);
         Assert.Equal(MergeMode.Demuxer, copy.Media!.Merge);
         // Liste dosyası iş bitince silinir
-        Assert.Empty(Directory.GetFiles(Path.GetTempPath(), $"ffbatch_{copy.Id:N}*"));
+        Assert.Empty(Directory.Exists(AppPaths.Temp) ? Directory.GetFiles(AppPaths.Temp, $"ffbatch_{copy.Id:N}*") : []);
 
         // Kesim iki parçanın ek yerinden geçer; ses ölçümü de birleşmiş bütün üzerinden yapılır
         AssertCompleted(loud);

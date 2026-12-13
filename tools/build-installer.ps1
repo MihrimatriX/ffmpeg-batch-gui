@@ -1,6 +1,6 @@
 ﻿# Yayınlanmış uygulamadan dağıtım dosyalarını üretir: kurulum paketi (Inno Setup), taşınabilir zip ve
 # SHA-256 listesi. Önce uygulama yayınlanmış olmalıdır:
-#   dotnet publish src/FFmpegBatchGui.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+#   dotnet publish src/FFmpegBatchGui.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
 # Kullanım:
 #   pwsh tools\build-installer.ps1 [-Version 1.2.3] [-PublishDir publish] [-OutDir dist]
 # Sürüm verilmezse Directory.Build.props içindeki <Version> kullanılır. Inno Setup 6 kurulu değilse ve
@@ -54,9 +54,17 @@ if ($LASTEXITCODE -ne 0) { throw "Inno Setup derlemesi $LASTEXITCODE koduyla bit
 $setup = Join-Path $out "FFmpegBatchGui-$Version-win-x64-setup.exe"
 if (-not (Test-Path -LiteralPath $setup)) { throw "Kurulum paketi oluşmadı: $setup" }
 
-# Kurulum istemeyenler için: tek dosyalık uygulama, zip içinde
+# Kurulum istemeyenler için: uygulama klasörü, zip içinde. Zip açılınca "FFmpeg Batch GUI" klasörü çıkar; uygulama
+# ayarlarını, kuyruğunu ve indirdiği FFmpeg'i o klasörün içinde tutar, başka hiçbir yere yazmaz.
+# (Yerel kitaplıklar exe'nin içine gömülmez: gömülselerdi her açılışta %TEMP% altına çıkarılırlardı.)
 $zip = Join-Path $out "FFmpegBatchGui-$Version-win-x64-portable.zip"
-Compress-Archive -LiteralPath $exe -DestinationPath $zip -Force
+$stage = Join-Path $out "_zip"
+$folder = Join-Path $stage "FFmpeg Batch GUI"
+if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+New-Item -ItemType Directory -Path $folder | Out-Null
+Get-ChildItem -LiteralPath $publish -Exclude *.pdb | Copy-Item -Destination $folder -Recurse
+Compress-Archive -LiteralPath $folder -DestinationPath $zip -Force
+Remove-Item -LiteralPath $stage -Recurse -Force
 
 # İndirenler dosyayı doğrulayabilsin
 $sums = Join-Path $out "SHA256SUMS.txt"

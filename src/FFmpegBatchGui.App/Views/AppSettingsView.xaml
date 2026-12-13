@@ -62,7 +62,7 @@
                             </Button>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Style="{StaticResource CaptionText}" TextWrapping="Wrap"
-                                           l:Tr.Text="Yaklaşık 150 MB indirilir (BtbN GPL derlemesi: SVT-AV1, zscale, libvmaf ve tüm donanım kodlayıcıları). Dosya denenip doğrulandıktan sonra kullanıcı klasörünüze kurulur; yönetici izni gerekmez." />
+                                           l:Tr.Text="Yaklaşık 150 MB indirilir (BtbN GPL derlemesi: SVT-AV1, zscale, libvmaf ve tüm donanım kodlayıcıları). Dosya denenip doğrulandıktan sonra uygulamanın kendi klasörüne (ffmpeg) kurulur; yönetici izni gerekmez." />
                                 <StackPanel Margin="0,10,0,0" Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}">
                                     <ProgressBar Style="{StaticResource SlimProgress}" Maximum="100" Value="{Binding DownloadPercent, Mode=OneWay}"
                                                  IsIndeterminate="{Binding DownloadSizeKnown, Converter={StaticResource Not}}" l:Tr.Name="FFmpeg indirme ilerlemesi" />
@@ -227,8 +227,10 @@
                     </Border>
                     <Border Style="{StaticResource Row}" MinHeight="0">
                         <StackPanel>
-                            <TextBlock l:Tr.Text="settings.json, presets.json, queue.json ve küçük resim önbelleği burada. Kuyruk, uygulama kapanırken kaydedilir ve açılışta geri yüklenir."
+                            <TextBlock l:Tr.Text="Uygulama yalnızca kendi klasörüne yazar: ayarlar, ön ayarlar, kuyruk, geçmiş ve küçük resimler burada, geçici dosyalar bunun içindeki temp klasöründe durur. Klasörü silmek ya da taşımak yeterlidir; başka yerde bir şey kalmaz."
                                        Style="{StaticResource CaptionText}" />
+                            <TextBlock Text="{Binding DataFolderNote}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource WarningTextBrush}" Margin="0,6,0,0"
+                                       Visibility="{Binding DataFolderNote, Converter={StaticResource NullToVis}}" />
                             <TextBlock Style="{StaticResource CaptionText}" Margin="0,10,0,0"><Run Text="{Binding AppVersion, Mode=OneWay}" /><Run Text=" · side project GAMES" /></TextBlock>
                         </StackPanel>
                     </Border>
