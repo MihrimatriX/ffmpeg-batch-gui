@@ -193,14 +193,37 @@ public partial class QueueView : UserControl
 
     private void OnDragOver(object sender, DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        var files = e.Data.GetDataPresent(DataFormats.FileDrop);
+        e.Effects = files ? DragDropEffects.Copy : DragDropEffects.None;
+        // Bırakılabileceği görünsün: örtü yalnızca dışarıdan dosya sürüklenirken çıkar (satır sürüklemede değil).
+        DropOverlay.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// İmleç bir alt öğeden ötekine geçerken de "ayrıldı" olayı gelir; örtü ancak imleç ekranın dışına çıkınca
+    /// kaldırılır, yoksa sürükleme boyunca yanıp söner.
+    /// </summary>
+    private void OnDragLeave(object sender, DragEventArgs e)
+    {
+        var at = e.GetPosition(this);
+        if (at.X <= 0 || at.Y <= 0 || at.X >= ActualWidth || at.Y >= ActualHeight) DropOverlay.Visibility = Visibility.Collapsed;
     }
 
     private async void OnDrop(object sender, DragEventArgs e)
     {
+        DropOverlay.Visibility = Visibility.Collapsed;
         if (Vm is null || e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
         await Vm.AddPathsAsync(paths);
+    }
+
+    /// <summary>"Sırala" düğmesi menüsünü tıklamayla açar (menü, düğmenin sağ tık menüsü olarak tanımlıdır).</summary>
+    private void OnSortClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } button) return;
+        menu.PlacementTarget = button;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
     }
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)

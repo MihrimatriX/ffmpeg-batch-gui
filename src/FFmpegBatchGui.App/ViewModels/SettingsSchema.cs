@@ -28,6 +28,8 @@ public sealed class SettingDefinition
     public string OnText { get; init; } = Loc.T("Açık");
     public string OffText { get; init; } = Loc.T("Kapalı");
     public string Placeholder { get; init; } = "";
+    /// <summary>Sayı alanı bir süredir: saniye yerine 1:30 ya da 1:02:03 biçiminde de yazılabilir.</summary>
+    public bool IsTime { get; init; }
     /// <summary>Dosya seçme penceresinin süzgeci (yalnızca <see cref="SettingKind.File"/>).</summary>
     public string FileFilter { get; init; } = Loc.T("Tüm dosyalar|*.*");
     /// <summary>Bu ayar yalnızca koşul doğruysa gösterilir (ör. ProRes profili yalnızca ProRes'te).</summary>
@@ -69,13 +71,13 @@ public static class SettingsSchema
         },
         new()
         {
-            Section = "genel", Label = Loc.T("Başlangıç"), Kind = SettingKind.Number, Unit = Loc.T("sn"),
+            Section = "genel", Label = Loc.T("Başlangıç"), Kind = SettingKind.Number, IsTime = true, Unit = Loc.T("sn ya da dk:sn"), Placeholder = "1:23:45",
             Help = Loc.T("Videonun bu saniyesinden başla (boş = baştan)"), Flag = "-ss", Keywords = "trim kes başlangıç",
             Get = s => s.TrimStart, Set = (s, v) => s.TrimStart = v as double?
         },
         new()
         {
-            Section = "genel", Label = Loc.T("Bitiş"), Kind = SettingKind.Number, Unit = Loc.T("sn"),
+            Section = "genel", Label = Loc.T("Bitiş"), Kind = SettingKind.Number, IsTime = true, Unit = Loc.T("sn ya da dk:sn"), Placeholder = "1:23:45",
             Help = Loc.T("Bu saniyede bitir (boş = sona kadar)"), Flag = "-t", Keywords = "trim kes bitiş",
             Get = s => s.TrimEnd, Set = (s, v) => s.TrimEnd = v as double?
         },

@@ -3,113 +3,159 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:FFmpegBatchGui.App.Infrastructure">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="28,26,28,40" MaxWidth="920" HorizontalAlignment="Left">
+        <StackPanel Margin="24,18,24,32" MaxWidth="880" HorizontalAlignment="Left">
             <TextBlock l:Tr.Text="Ayarlar" Style="{StaticResource TitleText}" />
-            <TextBlock l:Tr.Text="FFmpeg'in yeri, algılanan kodlayıcılar, görünüm, Windows ile bütünleşme ve uygulama verileri" Style="{StaticResource BodyText}" Margin="0,4,0,20" />
+            <TextBlock l:Tr.Text="FFmpeg'in yeri, algılanan kodlayıcılar, görünüm, Windows ile bütünleşme ve uygulama verileri" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,16" />
 
-            <Border Style="{StaticResource Card}" Margin="0,0,0,18">
+            <!-- FFmpeg -->
+            <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
                 <StackPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" l:Tr.Content="FFmpeg klasörünü seç…" Command="{Binding BrowseFFmpegCommand}" />
-                        <StackPanel>
-                            <TextBlock Text="FFmpeg" Style="{StaticResource SectionTitleText}" />
-                            <TextBlock Text="{Binding Version}" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
-                        </StackPanel>
-                    </DockPanel>
-                    <Grid Margin="0,16,0,0" TextElement.FontSize="14">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="110" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
-                        <TextBlock Text="ffmpeg" Foreground="{DynamicResource Text3Brush}" Margin="0,0,0,6" />
-                        <TextBlock Grid.Column="1" Text="{Binding FFmpegPath}" FontFamily="{StaticResource MonoFont}" FontSize="13" TextWrapping="Wrap" />
-                        <TextBlock Grid.Row="1" Text="ffprobe" Foreground="{DynamicResource Text3Brush}" />
-                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding FFprobePath}" FontFamily="{StaticResource MonoFont}" FontSize="13" TextWrapping="Wrap" />
-                    </Grid>
-                    <Border CornerRadius="12" Background="{DynamicResource WarningSoftBrush}" Padding="14,12" Margin="0,16,0,0"
+                    <Border Style="{StaticResource CardHead}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" l:Tr.Content="FFmpeg klasörünü seç…" Command="{Binding BrowseFFmpegCommand}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                            <StackPanel>
+                                <TextBlock Text="FFmpeg" Style="{StaticResource SectionTitleText}" />
+                                <TextBlock Text="{Binding Version}" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid TextElement.FontSize="13.5" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="90" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                            <TextBlock Text="ffmpeg" Foreground="{DynamicResource Text3Brush}" Margin="0,0,0,6" />
+                            <TextBlock Grid.Column="1" Text="{Binding FFmpegPath}" FontFamily="{StaticResource MonoFont}" FontSize="12.5" Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="1" Text="ffprobe" Foreground="{DynamicResource Text3Brush}" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding FFprobePath}" FontFamily="{StaticResource MonoFont}" FontSize="12.5" Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap" />
+                        </Grid>
+                    </Border>
+                    <Border Background="{DynamicResource WarningSoftBrush}" Padding="20,12"
                             Visibility="{Binding Missing, Converter={StaticResource BoolToVis}}">
-                        <StackPanel>
-                            <TextBlock Foreground="{DynamicResource WarningTextBrush}" TextWrapping="Wrap" FontSize="14"
-                                       l:Tr.Text="FFmpeg bulunamadı. Aşağıdaki düğmeyle tek tıkla indirebilir ya da kendi indirdiğiniz “full” sürümün klasörünü seçebilirsiniz." />
-                            <WrapPanel Margin="0,10,0,0">
-                                <Button Style="{StaticResource SecondaryButton}" Content="gyan.dev (full)" Margin="0,0,8,0" Command="{Binding OpenLinkCommand}" CommandParameter="https://www.gyan.dev/ffmpeg/builds/" />
-                                <Button Style="{StaticResource SecondaryButton}" Content="BtbN (GitHub)" Command="{Binding OpenLinkCommand}" CommandParameter="https://github.com/BtbN/FFmpeg-Builds/releases" />
-                            </WrapPanel>
-                        </StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="15" Foreground="{DynamicResource WarningTextBrush}" Margin="0,1,10,0" VerticalAlignment="Top" />
+                            <StackPanel>
+                                <TextBlock Foreground="{DynamicResource WarningTextBrush}" TextWrapping="Wrap" FontSize="13.5"
+                                           l:Tr.Text="FFmpeg bulunamadı. Aşağıdaki düğmeyle tek tıkla indirebilir ya da kendi indirdiğiniz “full” sürümün klasörünü seçebilirsiniz." />
+                                <WrapPanel Margin="0,8,0,0">
+                                    <Button Style="{StaticResource SecondaryButton}" MinHeight="28" Content="gyan.dev (full)" Margin="0,0,8,0" Command="{Binding OpenLinkCommand}" CommandParameter="https://www.gyan.dev/ffmpeg/builds/" />
+                                    <Button Style="{StaticResource SecondaryButton}" MinHeight="28" Content="BtbN (GitHub)" Command="{Binding OpenLinkCommand}" CommandParameter="https://github.com/BtbN/FFmpeg-Builds/releases" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </DockPanel>
                     </Border>
 
                     <!-- Uygulama içinden indirme: yönetici izni ve PATH gerekmez -->
-                    <DockPanel Margin="0,16,0,0">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" l:Tr.Content="İptal" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding CancelDownloadCommand}"
-                                Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="{Binding DownloadLabel}" Margin="16,0,0,0" VerticalAlignment="Top"
-                                Command="{Binding DownloadFFmpegCommand}" IsEnabled="{Binding CanDownload}" />
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="Wrap"
-                                       l:Tr.Text="Yaklaşık 150 MB indirilir (BtbN GPL derlemesi: SVT-AV1, zscale, libvmaf ve tüm donanım kodlayıcıları). Dosya denenip doğrulandıktan sonra kullanıcı klasörünüze kurulur; yönetici izni gerekmez." />
-                            <StackPanel Margin="0,10,0,0" Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}">
-                                <ProgressBar Height="6" Minimum="0" Maximum="100" Value="{Binding DownloadPercent, Mode=OneWay}"
-                                             IsIndeterminate="{Binding DownloadSizeKnown, Converter={StaticResource Not}}" l:Tr.Name="FFmpeg indirme ilerlemesi" />
-                                <TextBlock Text="{Binding DownloadText}" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,6,0,0" />
-                            </StackPanel>
-                        </StackPanel>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
-
-            <Border Style="{StaticResource Card}" Margin="0,0,0,18">
-                <StackPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" l:Tr.Content="Yeniden algıla" Command="{Binding RedetectCommand}" />
-                        <StackPanel>
-                            <TextBlock l:Tr.Text="Kodlayıcılar" Style="{StaticResource SectionTitleText}" />
-                            <TextBlock Text="{Binding HardwareSummary}" Style="{StaticResource CaptionText}" FontSize="14" Margin="0,2,0,0" />
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock l:Tr.Text="Donanım kodlayıcıları listede görünmekle kalmaz, açılışta tek karelik deneme kodlamasıyla doğrulanır. Doğrulanmayanlar (sürücü eksik, kart desteklemiyor) kullanılmaz; ön ayar otomatikse işlemciye geçilir."
-                               Style="{StaticResource BodyText}" FontSize="14" Margin="0,12,0,12" />
-                    <ItemsControl ItemsSource="{Binding Encoders}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border CornerRadius="8" Background="{DynamicResource SurfaceBrush}" Padding="10,5" Margin="0,0,8,8">
-                                    <TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}" FontSize="12.5" />
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
-
-            <Border Style="{StaticResource Card}" Margin="0,0,0,18">
-                <StackPanel>
-                    <TextBlock l:Tr.Text="Görünüm" Style="{StaticResource SectionTitleText}" />
-                    <TextBlock l:Tr.Text="Koyu ya da açık renkler; seçince hemen değişir. “Windows ile aynı” seçilirse Windows'taki uygulama rengi ayarı izlenir (Ayarlar › Kişiselleştirme › Renkler) ve o değişince uygulama da değişir."
-                               Style="{StaticResource BodyText}" FontSize="14" Margin="0,12,0,14" />
-                    <DockPanel>
-                        <TextBlock l:Tr.Text="Tema" Style="{StaticResource LabelText}" Width="150" VerticalAlignment="Center" />
-                        <ListBox Style="{StaticResource SegmentedList}" ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding SelectedTheme}" DisplayMemberPath="Label"
-                                 HorizontalAlignment="Left" l:Tr.Name="Tema" />
-                    </DockPanel>
-                    <DockPanel Margin="0,14,0,0">
-                        <TextBlock l:Tr.Text="Dil" Style="{StaticResource LabelText}" Width="150" VerticalAlignment="Center" />
-                        <ListBox Style="{StaticResource SegmentedList}" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage}" DisplayMemberPath="Label"
-                                 HorizontalAlignment="Left" l:Tr.Name="Dil" />
-                    </DockPanel>
-                    <TextBlock Text="{Binding LanguageNote}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource WarningTextBrush}" TextWrapping="Wrap" Margin="150,8,0,0"
-                               Visibility="{Binding LanguageNote, Converter={StaticResource NullToVis}}" />
-                </StackPanel>
-            </Border>
-
-            <Border Style="{StaticResource Card}" Margin="0,0,0,18">
-                <StackPanel>
-                    <TextBlock l:Tr.Text="Sistem tepsisi ve bildirimler" Style="{StaticResource SectionTitleText}" />
-                    <TextBlock l:Tr.Text="Saatin yanındaki simge ilerlemeyi pencere kapalıyken de gösterir: üstüne gelince ne kadar kaldığı yazar, tıklayınca pencere açılır, sağ tıkla kuyruk başlatılır, duraklatılır ya da durdurulur. Kuyruk bittiğinde pencere önde değilse Windows bildirimi gelir (Dışa aktarma sayfasındaki “Bitince ses ve bildirim” açıkken)."
-                               Style="{StaticResource BodyText}" FontSize="14" Margin="0,12,0,14" />
-                    <Border Style="{StaticResource Sunken}" Margin="0,0,0,8">
+                    <Border Style="{StaticResource Row}">
                         <DockPanel>
-                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ShowTrayIcon}" l:Tr.Name="Tepside simge göster" />
-                            <TextBlock l:Tr.Text="Tepside simge göster" Style="{StaticResource LabelText}" VerticalAlignment="Center" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" l:Tr.Content="İptal" Margin="8,0,0,0" VerticalAlignment="Center" Command="{Binding CancelDownloadCommand}"
+                                    Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}" />
+                            <!-- FFmpeg yokken sayfanın asıl eylemi budur (vurgulu); varken sıradan bir güncelleme düğmesidir -->
+                            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="20,0,0,0" VerticalAlignment="Center"
+                                    Command="{Binding DownloadFFmpegCommand}" IsEnabled="{Binding CanDownload}"
+                                    Visibility="{Binding Missing, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" /><TextBlock Text="{Binding DownloadLabel}" /></StackPanel>
+                            </Button>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="20,0,0,0" VerticalAlignment="Center"
+                                    Command="{Binding DownloadFFmpegCommand}" IsEnabled="{Binding CanDownload}"
+                                    Visibility="{Binding Missing, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" /><TextBlock Text="{Binding DownloadLabel}" /></StackPanel>
+                            </Button>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource CaptionText}" TextWrapping="Wrap"
+                                           l:Tr.Text="Yaklaşık 150 MB indirilir (BtbN GPL derlemesi: SVT-AV1, zscale, libvmaf ve tüm donanım kodlayıcıları). Dosya denenip doğrulandıktan sonra uygulamanın kendi klasörüne (ffmpeg) kurulur; yönetici izni gerekmez." />
+                                <StackPanel Margin="0,10,0,0" Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}">
+                                    <ProgressBar Style="{StaticResource SlimProgress}" Maximum="100" Value="{Binding DownloadPercent, Mode=OneWay}"
+                                                 IsIndeterminate="{Binding DownloadSizeKnown, Converter={StaticResource Not}}" l:Tr.Name="FFmpeg indirme ilerlemesi" />
+                                    <TextBlock Text="{Binding DownloadText}" Style="{StaticResource CaptionText}" Margin="0,6,0,0" />
+                                </StackPanel>
+                            </StackPanel>
                         </DockPanel>
                     </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Kodlayıcılar -->
+            <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
+                <StackPanel>
+                    <Border Style="{StaticResource CardHead}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding RedetectCommand}" VerticalAlignment="Center" Margin="16,0,0,0">
+                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Yeniden algıla" /></StackPanel>
+                            </Button>
+                            <StackPanel>
+                                <TextBlock l:Tr.Text="Kodlayıcılar" Style="{StaticResource SectionTitleText}" />
+                                <TextBlock Text="{Binding HardwareSummary}" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}" Padding="20,14">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding Encoders}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource Tag}" Padding="8,3" Margin="0,0,6,6">
+                                            <TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource CodeTextBrush}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock l:Tr.Text="Donanım kodlayıcıları listede görünmekle kalmaz, açılışta tek karelik deneme kodlamasıyla doğrulanır. Doğrulanmayanlar (sürücü eksik, kart desteklemiyor) kullanılmaz; ön ayar otomatikse işlemciye geçilir."
+                                       Style="{StaticResource CaptionText}" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Görünüm -->
+            <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
+                <StackPanel>
+                    <Border Style="{StaticResource CardHead}">
+                        <TextBlock l:Tr.Text="Görünüm" Style="{StaticResource SectionTitleText}" />
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <DockPanel>
+                            <ListBox DockPanel.Dock="Right" Style="{StaticResource SegmentedList}" ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding SelectedTheme}" DisplayMemberPath="Label"
+                                     VerticalAlignment="Center" Margin="20,0,0,0" l:Tr.Name="Tema" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock l:Tr.Text="Tema" Style="{StaticResource RowLabelText}" />
+                                <TextBlock l:Tr.Text="Koyu ya da açık renkler; seçince hemen değişir. “Windows ile aynı” seçilirse Windows'taki uygulama rengi ayarı izlenir (Ayarlar › Kişiselleştirme › Renkler) ve o değişince uygulama da değişir."
+                                           Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <DockPanel>
+                            <ListBox DockPanel.Dock="Right" Style="{StaticResource SegmentedList}" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage}" DisplayMemberPath="Label"
+                                     VerticalAlignment="Center" Margin="20,0,0,0" l:Tr.Name="Dil" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock l:Tr.Text="Dil" Style="{StaticResource RowLabelText}" />
+                                <TextBlock Text="{Binding LanguageNote}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource WarningTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Visibility="{Binding LanguageNote, Converter={StaticResource NullToVis}}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Tepsi -->
+            <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
+                <StackPanel>
+                    <Border Style="{StaticResource CardHead}">
+                        <StackPanel>
+                            <TextBlock l:Tr.Text="Sistem tepsisi ve bildirimler" Style="{StaticResource SectionTitleText}" />
+                            <TextBlock l:Tr.Text="Saatin yanındaki simge ilerlemeyi pencere kapalıyken de gösterir: üstüne gelince ne kadar kaldığı yazar, tıklayınca pencere açılır, sağ tıkla kuyruk başlatılır, duraklatılır ya da durdurulur. Kuyruk bittiğinde pencere önde değilse Windows bildirimi gelir (Dışa aktarma sayfasındaki “Bitince ses ve bildirim” açıkken)."
+                                       Style="{StaticResource CaptionText}" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Border>
+                        <Border Style="{StaticResource Row}">
+                            <DockPanel>
+                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ShowTrayIcon}" l:Tr.Name="Tepside simge göster" Margin="20,0,0,0" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock l:Tr.Text="Tepside simge göster" Style="{StaticResource RowLabelText}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                     <!-- Simge yokken pencereyi gizlemek onu geri getirilemez kılardı; bu iki seçenek simgeye bağlıdır -->
                     <StackPanel IsEnabled="{Binding ShowTrayIcon}">
                         <StackPanel.Style>
@@ -119,21 +165,21 @@
                                 </Style.Triggers>
                             </Style>
                         </StackPanel.Style>
-                        <Border Style="{StaticResource Sunken}" Margin="0,0,0,8">
+                        <Border Style="{StaticResource Row}">
                             <DockPanel>
-                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding MinimizeToTray}" l:Tr.Name="Küçültünce tepsiye gizle" />
-                                <StackPanel>
-                                    <TextBlock l:Tr.Text="Simge durumuna küçültünce tepsiye gizle" Style="{StaticResource LabelText}" />
+                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding MinimizeToTray}" l:Tr.Name="Küçültünce tepsiye gizle" Margin="20,0,0,0" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock l:Tr.Text="Simge durumuna küçültünce tepsiye gizle" Style="{StaticResource RowLabelText}" />
                                     <TextBlock l:Tr.Text="Pencere görev çubuğundan da kalkar; simgeye tıklayınca geri gelir." Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>
-                        <Border Style="{StaticResource Sunken}">
+                        <Border Style="{StaticResource Row}">
                             <DockPanel>
-                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CloseToTray}" l:Tr.Name="Kapatınca tepside devam et" />
-                                <StackPanel>
-                                    <TextBlock l:Tr.Text="Dönüştürme sürerken pencere kapatılınca tepside devam et" Style="{StaticResource LabelText}" />
-                                    <TextBlock l:Tr.Text="Kapalıyken pencereyi kapatmak, dönüştürmeyi durdurmak için onay ister. Tepsi menüsündeki “Çıkış” her zaman gerçekten çıkar." Style="{StaticResource CaptionText}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CloseToTray}" l:Tr.Name="Kapatınca tepside devam et" Margin="20,0,0,0" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock l:Tr.Text="Dönüştürme sürerken pencere kapatılınca tepside devam et" Style="{StaticResource RowLabelText}" />
+                                    <TextBlock l:Tr.Text="Kapalıyken pencereyi kapatmak, dönüştürmeyi durdurmak için onay ister. Tepsi menüsündeki “Çıkış” her zaman gerçekten çıkar." Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>
@@ -141,38 +187,53 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}" Margin="0,0,0,18">
+            <!-- Dosya Gezgini -->
+            <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
                 <StackPanel>
-                    <TextBlock l:Tr.Text="Dosya Gezgini" Style="{StaticResource SectionTitleText}" />
-                    <TextBlock l:Tr.Text="Uygulama açıkken bir dosyayı “Birlikte aç” ile ya da sağ tık menüsünden gönderirseniz ikinci bir pencere açılmaz; dosya açık pencerenin kuyruğuna eklenir."
-                               Style="{StaticResource BodyText}" FontSize="14" Margin="0,12,0,14" />
-                    <Border Style="{StaticResource Sunken}">
-                        <DockPanel>
-                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ExplorerMenuOn}" l:Tr.Name="Sağ tık menüsüne ekle" />
-                            <StackPanel>
-                                <TextBlock l:Tr.Text="Sağ tık menüsüne “FFmpeg Batch GUI ile dönüştür” ekle" Style="{StaticResource LabelText}" />
-                                <TextBlock l:Tr.Text="Video ve ses dosyalarında, klasörlerde görünür; birkaç dosya birlikte seçilebilir. Windows 11'de “Daha fazla seçenek göster” altındadır. Yalnızca sizin kullanıcı hesabınıza eklenir, yönetici izni gerekmez."
-                                           Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
-                                <TextBlock Text="{Binding ExplorerMenuNote}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource WarningTextBrush}" Margin="0,4,0,0"
-                                           Visibility="{Binding ExplorerMenuNote, Converter={StaticResource NullToVis}}" />
-                            </StackPanel>
-                        </DockPanel>
+                    <Border Style="{StaticResource CardHead}">
+                        <StackPanel>
+                            <TextBlock l:Tr.Text="Dosya Gezgini" Style="{StaticResource SectionTitleText}" />
+                            <TextBlock l:Tr.Text="Uygulama açıkken bir dosyayı “Birlikte aç” ile ya da sağ tık menüsünden gönderirseniz ikinci bir pencere açılmaz; dosya açık pencerenin kuyruğuna eklenir."
+                                       Style="{StaticResource CaptionText}" Margin="0,4,0,0" />
+                        </StackPanel>
                     </Border>
+                        <Border Style="{StaticResource Row}">
+                            <DockPanel>
+                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ExplorerMenuOn}" l:Tr.Name="Sağ tık menüsüne ekle" Margin="20,0,0,0" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock l:Tr.Text="Sağ tık menüsüne “FFmpeg Batch GUI ile dönüştür” ekle" Style="{StaticResource RowLabelText}" />
+                                    <TextBlock l:Tr.Text="Video ve ses dosyalarında, klasörlerde görünür; birkaç dosya birlikte seçilebilir. Windows 11'de “Daha fazla seçenek göster” altındadır. Yalnızca sizin kullanıcı hesabınıza eklenir, yönetici izni gerekmez." Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                    <TextBlock Text="{Binding ExplorerMenuNote}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource WarningTextBrush}" Margin="0,4,0,0"
+                                               Visibility="{Binding ExplorerMenuNote, Converter={StaticResource NullToVis}}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}">
+            <!-- Veriler -->
+            <Border Style="{StaticResource GroupCard}">
                 <StackPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" l:Tr.Content="Klasörü aç" Command="{Binding OpenDataFolderCommand}" />
+                    <Border Style="{StaticResource CardHead}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding OpenDataFolderCommand}" VerticalAlignment="Center" Margin="16,0,0,0">
+                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Klasörü aç" /></StackPanel>
+                            </Button>
+                            <StackPanel>
+                                <TextBlock l:Tr.Text="Uygulama verileri" Style="{StaticResource SectionTitleText}" />
+                                <TextBlock Text="{Binding DataFolder}" FontFamily="{StaticResource MonoFont}" FontSize="12.5" Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}" MinHeight="0">
                         <StackPanel>
-                            <TextBlock l:Tr.Text="Uygulama verileri" Style="{StaticResource SectionTitleText}" />
-                            <TextBlock Text="{Binding DataFolder}" FontFamily="{StaticResource MonoFont}" FontSize="13" Foreground="{DynamicResource Text2Brush}" Margin="0,4,0,0" />
+                            <TextBlock l:Tr.Text="Uygulama yalnızca kendi klasörüne yazar: ayarlar, ön ayarlar, kuyruk, geçmiş ve küçük resimler burada, geçici dosyalar bunun içindeki temp klasöründe durur. Klasörü silmek ya da taşımak yeterlidir; başka yerde bir şey kalmaz."
+                                       Style="{StaticResource CaptionText}" />
+                            <TextBlock Text="{Binding DataFolderNote}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource WarningTextBrush}" Margin="0,6,0,0"
+                                       Visibility="{Binding DataFolderNote, Converter={StaticResource NullToVis}}" />
+                            <TextBlock Style="{StaticResource CaptionText}" Margin="0,10,0,0"><Run Text="{Binding AppVersion, Mode=OneWay}" /><Run Text=" · side project GAMES" /></TextBlock>
                         </StackPanel>
-                    </DockPanel>
-                    <TextBlock l:Tr.Text="settings.json, presets.json, queue.json ve küçük resim önbelleği burada. Kuyruk, uygulama kapanırken kaydedilir ve açılışta geri yüklenir."
-                               Style="{StaticResource BodyText}" FontSize="14" Margin="0,12,0,0" />
-                    <TextBlock Style="{StaticResource CaptionText}" Margin="0,16,0,0"><Run Text="{Binding AppVersion, Mode=OneWay}" /><Run Text=" · side project GAMES" /></TextBlock>
+                    </Border>
                 </StackPanel>
             </Border>
         </StackPanel>

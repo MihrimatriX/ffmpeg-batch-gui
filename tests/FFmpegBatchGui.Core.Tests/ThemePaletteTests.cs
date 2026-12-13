@@ -92,8 +92,9 @@ public class ThemePaletteTests
             "InputBrush", "SelectedRowBrush", "SegmentSelectedBrush", "NavSelectedBrush", "HoverBrush", "RowHoverBrush", "PillBrush",
             "BorderStrongBrush", "BannerInfoBrush", "BannerSuccessBrush", "BannerWarningBrush"]),
         ("SoftTextBrush", ["PanelBrush", "HoverBrush"]),
-        ("Text2Brush", ["ShellBrush", "ContentBrush", "CardBrush", "PanelBrush", "SurfaceBrush", "SunkenBrush", "InsetBrush", "ChipBrush", "HoverBrush"]),
-        ("Text3Brush", ["ShellBrush", "ContentBrush", "CardBrush", "PanelBrush", "SunkenBrush", "InsetBrush"]),
+        ("Text2Brush", ["ShellBrush", "ContentBrush", "CardBrush", "PanelBrush", "SurfaceBrush", "SunkenBrush", "InsetBrush", "ChipBrush", "HoverBrush", "FlagBrush"]),
+        // SurfaceBrush: menüdeki kısayol yazısı; InputBrush: giriş kutusundaki yer tutucu
+        ("Text3Brush", ["ShellBrush", "ContentBrush", "CardBrush", "PanelBrush", "SunkenBrush", "InsetBrush", "SurfaceBrush", "InputBrush"]),
         ("AccentBrush", ["ShellBrush", "ContentBrush", "CardBrush", "PanelBrush"]),
         ("AccentTextBrush", ["AccentBrush", "AccentHoverBrush"]),
         ("AccentSoftTextBrush", ["AccentSoftBrush"]),
@@ -109,9 +110,10 @@ public class ThemePaletteTests
     /// <summary>Yazı olmayan işaretler (ilerleme çubuğu, anahtarın topu): zeminden ayırt edilmeleri yeter.</summary>
     private static readonly (string Mark, string[] Backgrounds)[] MarkPairs =
     [
-        ("AccentBrush", ["TrackBrush", "PillBrush"]),
-        ("SuccessBrush", ["TrackBrush", "PanelBrush"]),
-        ("WarningBrush", ["TrackBrush", "PanelBrush"]),
+        // Banner…Brush: bildirimin başındaki simge
+        ("AccentBrush", ["TrackBrush", "PillBrush", "BannerInfoBrush", "SurfaceHoverBrush"]),
+        ("SuccessBrush", ["TrackBrush", "PanelBrush", "BannerSuccessBrush"]),
+        ("WarningBrush", ["TrackBrush", "PanelBrush", "BannerWarningBrush"]),
         ("PauseTextBrush", ["TrackBrush"]),
         ("Text2Brush", ["StrongTrackBrush"])
     ];

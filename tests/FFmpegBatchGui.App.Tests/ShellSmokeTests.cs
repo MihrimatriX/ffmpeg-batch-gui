@@ -276,6 +276,220 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     }
 
     [Fact]
+    public void Preset_box_still_shows_the_preset_after_visiting_another_page()
+    {
+        // Sayfa değişirken ön ayar listesi boşaltılıp yeniden dolduruluyordu; açılır liste o an seçimini bırakıyor,
+        // aynı ön ayar geri gelince de yeniden seçmiyordu: kutu boş görünüyordu (seçim modelde yerindeyken).
+        host.Run(() =>
+        {
+            using var services = NewServices("onayar-kutusu");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            var window = Show(main);
+            try
+            {
+                main.Queue.SelectedJob = rows[0];
+                WpfHost.Pump();
+                var box = FindAll<ComboBox>(Find<QueueView>(window)!).Single(c => ReferenceEquals(c.ItemsSource, main.Queue.PresetsView));
+                Assert.Same(rows[0].Job.Preset, box.SelectionBoxItem);
+
+                void Check(string after)
+                {
+                    WpfHost.Pump();
+                    Assert.True(box.SelectedIndex >= 0, $"{after}: ön ayar kutusunda seçili öğe kalmadı.");
+                    Assert.Same(rows[0].Job.Preset, box.SelectionBoxItem);
+                    Assert.Same(rows[0].Job.Preset, main.Queue.SelectedPreset);
+                }
+
+                // "Tüm ayarlar"a girip çıkmak (dönüşte ön ayarlar yeniden okunur)
+                main.Queue.OpenSettingsCommand.Execute(null);
+                WpfHost.Pump();
+                main.GoBack();
+                Check("Tüm ayarlar'dan dönünce");
+
+                // Başka sayfalara gidip dönmek
+                foreach (var key in new[] { "presets", "export", "history", "settings" })
+                {
+                    main.SelectedNav = main.NavItems.First(n => n.Key == key);
+                    WpfHost.Pump();
+                    main.SelectedNav = main.NavItems.First(n => n.Key == "queue");
+                    Check($"“{key}” sayfasından dönünce");
+                }
+
+                // Yeni bir ön ayar eklenince liste büyür, seçim yerinde kalır
+                main.SelectedNav = main.NavItems.First(n => n.Key == "presets");
+                WpfHost.Pump();
+                var before = main.Queue.Presets.Count;
+                main.Presets.DuplicateCommand.Execute(null);
+                main.SelectedNav = main.NavItems.First(n => n.Key == "queue");
+                Check("Ön ayar çoğaltılınca");
+                Assert.Equal(before + 1, main.Queue.Presets.Count);
+                Assert.Equal(before + 1, box.Items.Count);
+            }
+            finally { window.Close(); }
+        });
+
+        AssertNoErrors("Ön ayar kutusu");
+    }
+
+    [Fact]
+    public void Sorting_the_queue_changes_the_processing_order_and_keeps_the_selection()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("siralama");
+            var main = new MainViewModel(services);
+            var preset = services.Presets.Default(null);
+            JobViewModel Add(string file, long bytes, double seconds)
+            {
+                var job = new ConversionJob(Path.Combine("C:\\Videolar", file), preset) { Status = JobStatus.Ready };
+                job.Media = FFprobeParser.Parse(job.SourcePath, VideoJson) with { SizeBytes = bytes, Duration = TimeSpan.FromSeconds(seconds) };
+                var row = new JobViewModel(job, services);
+                main.Queue.Jobs.Add(row);
+                return row;
+            }
+            var b10 = Add("Bölüm 10.mkv", 300, 50);
+            var b2 = Add("Bölüm 2.mkv", 900, 10);
+            var a = Add("açılış.mp4", 100, 30);
+            var window = Show(main);
+            try
+            {
+                main.Queue.SelectedJob = b2;
+                main.Queue.SetSelection([b2]);
+                WpfHost.Pump();
+
+                void Expect(string key, params JobViewModel[] order)
+                {
+                    main.Queue.SortCommand.Execute(key);
+                    WpfHost.Pump();
+                    Assert.Equal(order.Select(j => j.FileName), main.Queue.Jobs.Select(j => j.FileName));
+                    // Motor sıradaki işi bu değere göre seçer: liste yalnızca görünüş değil, işlem sırasıdır.
+                    Assert.Equal(Enumerable.Range(0, order.Length).Select(i => (double)i), main.Queue.Jobs.Select(j => j.Job.QueuePosition));
+                    Assert.Same(b2, main.Queue.SelectedJob);
+                }
+
+                Expect("name", a, b2, b10);        // sayılar sayı olarak: "Bölüm 2", "Bölüm 10"dan önce
+                Expect("size", b2, b10, a);        // büyük önce
+                Expect("size-asc", a, b10, b2);
+                Expect("duration", b2, a, b10);    // kısa önce
+
+                b10.Job.Status = JobStatus.Completed;
+                a.Job.Status = JobStatus.Failed;
+                Expect("status", b2, a, b10);      // bekleyen, sorunlu, biten
+
+                // Menü, düğmenin içinde tanımlı ve her satırı var olan komuta bağlı
+                var button = FindAll<Button>(Find<QueueView>(window)!).Single(x => x.ContextMenu is not null);
+                var keys = button.ContextMenu!.Items.OfType<MenuItem>().Select(i => (string)i.CommandParameter).ToList();
+                Assert.Equal(["name", "folder", "size", "size-asc", "duration", "status"], keys);
+            }
+            finally { window.Close(); }
+        });
+
+        AssertNoErrors("Sıralama");
+    }
+
+    [Fact]
+    public void Cut_points_can_be_typed_as_minutes_and_seconds()
+    {
+        (string Text, double Seconds)[] valid = [("90", 90), ("90,5", 90.5), ("1:30", 90), ("1:02:03", 3723), ("0:05.25", 5.25), ("12:00", 720)];
+        foreach (var (text, seconds) in valid)
+        {
+            Assert.True(Format.TryParseTime(text, out var parsed), text);
+            Assert.Equal(seconds, parsed, 3);
+        }
+        // 1:75 bir yazım hatasıdır (75 saniye olmaz); harf, eksi ve dört bölüm de okunmaz.
+        foreach (var text in new[] { "1:75", "abc", "-5", "1:2:3:4", "1::2", "" })
+            Assert.False(Format.TryParseTime(text, out _), text);
+
+        Assert.Equal("12,5", Format.Time(12.5));
+        Assert.Equal("1:30", Format.Time(90));
+        Assert.Equal("1:02:03", Format.Time(3723));
+        Assert.Equal("2:05.25", Format.Time(125.25));
+
+        host.Run(() =>
+        {
+            using var services = NewServices("kesim");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            var window = Show(main);
+            try
+            {
+                main.Queue.SelectedJob = rows[0];
+                main.Queue.OpenSettingsCommand.Execute(null);
+                WpfHost.Pump();
+                var page = Assert.IsType<SettingsViewModel>(Find<SettingsView>(window)!.DataContext);
+                var start = page.Sections.SelectMany(s => s.Visible).First(i => i.Label == "Başlangıç");
+
+                start.NumberText = "1:30";
+                Assert.Equal(90, rows[0].Job.Settings.TrimStart);
+                Assert.Equal("1:30", start.NumberText);
+                Assert.Contains("-ss 90", page.CommandPreview.Replace("\n", " "));
+
+                start.NumberText = "45";
+                Assert.Equal(45, rows[0].Job.Settings.TrimStart);
+                Assert.Equal("45", start.NumberText);
+
+                start.NumberText = "1:75";   // okunamayan yazı ayarı değiştirmez
+                Assert.Equal(45, rows[0].Job.Settings.TrimStart);
+
+                start.NumberText = "";
+                Assert.Null(rows[0].Job.Settings.TrimStart);
+            }
+            finally { window.Close(); }
+        });
+
+        AssertNoErrors("Kesim anı");
+    }
+
+    [Fact]
+    public void Side_panel_shows_where_the_output_will_be_written()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("cikti-yeri");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            var window = Show(main);
+            try
+            {
+                var row = rows[0];   // C:\Videolar\hazir.mp4, varsayılan ön ayar
+                main.Queue.SelectedJob = row;
+                WpfHost.Pump();
+
+                // Varsayılan düzen: kaynağın yanındaki alt klasör, ad şablonuyla
+                var o = services.Settings.Batch;
+                Assert.Equal(Path.Combine("C:\\Videolar", o.BesideSourceFolderName), row.OutputFolder);
+                Assert.StartsWith("hazir_", row.OutputFileName);
+                Assert.False(row.ReplacesSource);
+                Assert.Contains(FindAll<TextBlock>(Find<QueueView>(window)!), t => t.Text == row.OutputFileName && t.IsVisible);
+
+                // Dışa aktarma sayfasında düzen değişir; kuyruğa dönünce panel yenisini gösterir
+                main.SelectedNav = main.NavItems.First(n => n.Key == "export");
+                WpfHost.Pump();
+                main.Export.SelectedDestination = main.Export.DestinationOptions.First(x => Equals(x.Value, DestinationMode.ReplaceSource));
+                Assert.True(main.Export.IsReplace);
+                Assert.False(main.Export.UsesNaming);
+                main.SelectedNav = main.NavItems.First(n => n.Key == "queue");
+                WpfHost.Pump();
+
+                var ext = EncodeSettings.ExtensionFor(row.Job.Settings.Container);
+                Assert.Equal("hazir" + ext, row.OutputFileName);
+                Assert.Equal("C:\\Videolar", row.OutputFolder);
+                Assert.True(row.ReplacesSource);
+                Assert.Contains(FindAll<TextBlock>(Find<QueueView>(window)!), t => t.Text == "Orijinalin yerine yazılacak" && t.IsVisible);
+
+                // Biten işte gerçek çıktı yolu gösterilir
+                var done = rows.First(r => r.Job.Status == JobStatus.Completed);
+                Assert.Equal(Path.GetFileName(done.Job.OutputPath), done.OutputFileName);
+                Assert.False(done.ReplacesSource);
+            }
+            finally { window.Close(); }
+        });
+
+        AssertNoErrors("Çıktının yeri");
+    }
+
+    [Fact]
     public void Queue_menu_and_shortcuts_point_at_commands_that_exist()
     {
         var missing = new List<string>();

@@ -24,6 +24,72 @@ public static class Format
     }
 
     public static string Number(double value, string format = "0.#") => value.ToString(format, Loc.Culture);
+
+    /// <summary>
+    /// Kesim anı gibi süre alanlarının yazımı: bir dakikadan kısaysa saniye (12,5), uzunsa dk:sn ya da sa:dk:sn (1:02:03).
+    /// </summary>
+    public static string Time(double seconds)
+    {
+        if (seconds < 60) return seconds.ToString("0.###", Loc.Culture);
+        var whole = Math.Floor(seconds);
+        var fraction = seconds - whole;
+        var (h, m, sec) = ((int)(whole / 3600), (int)(whole % 3600 / 60), (int)(whole % 60));
+        var tail = fraction > 0.0005 ? fraction.ToString(".###", CultureInfo.InvariantCulture) : "";
+        return (h > 0 ? $"{h}:{m:00}:{sec:00}" : $"{m}:{sec:00}") + tail;
+    }
+
+    /// <summary>
+    /// Süreyi okur: yalnızca saniye (90 ya da 90,5) ya da iki nokta üst üsteyle dk:sn / sa:dk:sn (1:30, 1:02:03.5).
+    /// Uzun videoda kesim anını saniyeye çevirmek için hesap yapmak gerekmesin diye.
+    /// </summary>
+    public static bool TryParseTime(string? text, out double seconds)
+    {
+        seconds = 0;
+        var parts = (text ?? "").Trim().Replace(',', '.').Split(':');
+        if (parts.Length is < 1 or > 3) return false;
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var last = i == parts.Length - 1;
+            // Yalnızca son bölüm kesirli olabilir; dakika ve saniye bölümleri 60'ı geçemez (1:75 bir yazım hatasıdır).
+            if (!double.TryParse(parts[i], last ? NumberStyles.AllowDecimalPoint : NumberStyles.None, CultureInfo.InvariantCulture, out var value) || value < 0) return false;
+            if (parts.Length > 1 && i > 0 && value >= 60) return false;
+            seconds = seconds * 60 + value;
+        }
+        return true;
+    }
+}
+
+/// <summary>
+/// Dosya adlarını Dosya Gezgini gibi sıralar: içlerindeki sayılar sayı olarak karşılaştırılır ("Bölüm 2", "Bölüm 10"dan öncedir).
+/// </summary>
+public sealed class NaturalComparer : IComparer<string?>
+{
+    public static NaturalComparer Instance { get; } = new();
+
+    public int Compare(string? a, string? b)
+    {
+        if (a is null || b is null) return a is null ? (b is null ? 0 : -1) : 1;
+        int i = 0, j = 0;
+        while (i < a.Length && j < b.Length)
+        {
+            if (char.IsDigit(a[i]) && char.IsDigit(b[j]))
+            {
+                int si = i, sj = j;
+                while (i < a.Length && char.IsDigit(a[i])) i++;
+                while (j < b.Length && char.IsDigit(b[j])) j++;
+                var x = a.AsSpan(si, i - si).TrimStart('0');
+                var y = b.AsSpan(sj, j - sj).TrimStart('0');
+                if (x.Length != y.Length) return x.Length.CompareTo(y.Length);
+                var digits = x.SequenceCompareTo(y);
+                if (digits != 0) return digits;
+                continue;
+            }
+            var letters = string.Compare(a, i, b, j, 1, Loc.Culture, System.Globalization.CompareOptions.IgnoreCase);
+            if (letters != 0) return letters;
+            i++; j++;
+        }
+        return (a.Length - i).CompareTo(b.Length - j);
+    }
 }
 
 public sealed class BoolToVisibilityConverter : IValueConverter

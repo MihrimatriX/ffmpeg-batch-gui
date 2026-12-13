@@ -3,7 +3,7 @@ using FFmpegBatchGui.Core.Models;
 
 namespace FFmpegBatchGui.Core.Presets;
 
-/// <summary>%AppData%\FFmpegBatchGui altında JSON dosyaları. Yazma atomiktir (geçici dosya + değiştir).</summary>
+/// <summary>Uygulamanın <c>data</c> klasöründeki JSON dosyaları (bkz. <see cref="AppPaths"/>). Yazma atomiktir (geçici dosya + değiştir).</summary>
 public sealed class JsonStore
 {
     public string Folder { get; }
@@ -14,7 +14,7 @@ public sealed class JsonStore
         Directory.CreateDirectory(Folder);
     }
 
-    public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FFmpegBatchGui");
+    public static string DefaultFolder => AppPaths.Data;
 
     /// <summary>
     /// Kayıtlı arayüz dili. Ayarların tamamı yüklenmeden önce okunur, çünkü varsayılan metinler (klasör adı, ad

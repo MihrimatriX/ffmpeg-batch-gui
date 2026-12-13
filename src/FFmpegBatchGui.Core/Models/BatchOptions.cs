@@ -1,6 +1,10 @@
 namespace FFmpegBatchGui.Core.Models;
 
-public enum DestinationMode { BesideSource, SingleFolder, MirrorStructure }
+/// <summary>
+/// Çıktının yeri. <see cref="ReplaceSource"/>: çıktı kaynağın klasörüne, kaynağın adıyla yazılır ve orijinal
+/// kenara çekilir (arşivi yerinde küçültmek için). Yeni üyeler sona eklenir.
+/// </summary>
+public enum DestinationMode { BesideSource, SingleFolder, MirrorStructure, ReplaceSource }
 public enum ConflictPolicy { AddNumber, Overwrite, Skip }
 public enum QueueOrder { AsAdded, ShortestFirst, SmallestFirst }
 public enum ErrorPolicy { SkipAndContinue, RetryOnce, StopQueue }
@@ -30,6 +34,21 @@ public sealed class BatchOptions
     public ProcessPriorityMode Priority { get; set; } = ProcessPriorityMode.Low;
 
     public bool Verify { get; set; } = true;
+
+    /// <summary>
+    /// Arşiv küçültme: çıktı kaynaktan en az <see cref="MinSavingPercent"/> kadar küçük değilse silinir ve kaynak
+    /// olduğu gibi bırakılır (iş "atlandı" sayılır). Yeniden kodlamak her zaman biraz kalite kaybettirir; karşılığında
+    /// yer kazanılmıyorsa yapmaya değmez.
+    /// </summary>
+    public bool KeepOnlyIfSmaller { get; set; }
+    /// <summary>Kodlamaya değmesi için gereken en az kazanç (yüzde).</summary>
+    public int MinSavingPercent { get; set; } = 10;
+    /// <summary>
+    /// Kaynağın görüntüsü zaten hedef codec'le ya da daha verimlisiyle kodlanmışsa (HEVC kaynağı HEVC'ye, AV1 kaynağı
+    /// HEVC'ye…) dosya atlanır. Aynı klasör ikinci kez tarandığında önceki çıktılar da böyle elenir.
+    /// </summary>
+    public bool SkipEfficientSources { get; set; }
+
     public SourceAction Source { get; set; } = SourceAction.Keep;
     public string ArchiveFolder { get; set; } = "";
     public bool PreserveFileDates { get; set; } = true;

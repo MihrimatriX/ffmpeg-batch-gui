@@ -42,6 +42,11 @@ public partial class App : Application
         if (!RunStartup) return;
         DispatcherUnhandledException += OnUnhandled;
 
+        // Eski sürümlerin %AppData% altında bıraktığı ayarlar ve indirilen FFmpeg, uygulamanın kendi klasörüne
+        // taşınır (bkz. AppPaths). Dil ayarı da o dosyada olduğundan dil seçilmeden önce yapılır; hedefte veri
+        // varsa hiçbir şeye dokunmaz, bu yüzden ikinci bir kopyada çalışması zararsızdır.
+        AppPaths.MigrateLegacy();
+
         // Dil her şeyden önce seçilir: ekranlar, listeler, varsayılan adlar ve sağ tık menüsünün yazısı bu dille kurulur.
         // Sayı ve tarih biçimi de dile uyar (Türkçe 1,5 GB; İngilizce 1.5 GB).
         Loc.Use(JsonStore.ReadLanguage());
@@ -70,6 +75,9 @@ public partial class App : Application
                 return;
             }
         }
+
+        // Bu kopya tek sahip: önceki oturumdan (çökme, zorla kapatma) kalan geçici dosyalar silinir.
+        if (_instance.IsOwner) AppPaths.CleanTemp();
 
         _services = new AppServices();
         // Pencere açılmadan önce: kayıtlı görünüm açıksa ilk kare de açık çizilsin.
@@ -155,6 +163,7 @@ public partial class App : Application
             _services?.Engine.CancelAll();
             _main?.Queue.SaveQueue();
             _services?.Dispose();
+            if (_instance?.IsOwner == true) AppPaths.CleanTemp();
         }
         catch (IOException) { }
         base.OnExit(e);
@@ -162,7 +171,7 @@ public partial class App : Application
 
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        var log = Path.Combine(_services?.Store.Folder ?? Path.GetTempPath(), "hata.log");
+        var log = Path.Combine(_services?.Store.Folder ?? AppPaths.Data, "hata.log");
         try { File.AppendAllText(log, $"[{DateTime.Now:u}] {e.Exception}\n\n"); } catch (IOException) { }
         _main?.ShowBanner(Loc.T("Beklenmeyen bir hata oldu: ") + e.Exception.Message, BannerKind.Warning);
         e.Handled = true;

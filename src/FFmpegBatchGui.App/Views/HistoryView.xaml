@@ -6,7 +6,7 @@
 
     <UserControl.Resources>
         <Style x:Key="HistoryGlyph" TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="Text" Value="&#xE8D8;" />
             <Setter Property="Foreground" Value="{DynamicResource Text3Brush}" />
             <Style.Triggers>
@@ -20,30 +20,48 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <!-- Durum rozeti: yuvarlak zemin, içinde simge -->
+        <Style x:Key="HistoryBadge" TargetType="Border">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusKind}" Value="done"><Setter Property="Background" Value="{DynamicResource SuccessSoftBrush}" /></DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="err"><Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" MinWidth="380" />
-            <ColumnDefinition Width="1.2*" />
+            <ColumnDefinition Width="1.15*" />
         </Grid.ColumnDefinitions>
 
         <!-- ================= Sol: kayıtlar ================= -->
-        <DockPanel Margin="28,26,16,24">
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
-                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" VerticalAlignment="Bottom" l:Tr.Content="Geçmişi temizle" Command="{Binding ClearCommand}"
-                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+        <DockPanel Margin="24,18,12,20">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" VerticalAlignment="Center" Command="{Binding ClearCommand}"
+                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" /><TextBlock l:Tr.Text="Geçmişi temizle" FontSize="13" /></StackPanel>
+                </Button>
                 <StackPanel>
                     <TextBlock l:Tr.Text="Geçmiş" Style="{StaticResource TitleText}" />
-                    <TextBlock Text="{Binding SummaryText}" Style="{StaticResource BodyText}" Margin="0,4,0,0" />
+                    <TextBlock Text="{Binding SummaryText}" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
                 </StackPanel>
             </DockPanel>
 
-            <Border CornerRadius="16" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource PanelBrush}" ClipToBounds="True">
+            <Border CornerRadius="10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource PanelBrush}" ClipToBounds="True">
                 <Grid>
-                    <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource JobRow}" Background="Transparent" BorderThickness="0"
+                    <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource JobRow}" Background="Transparent" BorderThickness="0" Padding="0"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" l:Tr.Name="Geçmiş">
+                        <ListBox.Template>
+                            <ControlTemplate TargetType="ListBox">
+                                <ScrollViewer Focusable="False"><ItemsPresenter /></ScrollViewer>
+                            </ControlTemplate>
+                        </ListBox.Template>
                         <ListBox.InputBindings>
                             <KeyBinding Key="Delete" Command="{Binding RemoveCommand}" />
                         </ListBox.InputBindings>
@@ -58,13 +76,15 @@
                         </ListBox.ContextMenu>
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:HistoryItemViewModel}">
-                                <DockPanel>
-                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource HistoryGlyph}" VerticalAlignment="Center" Margin="0,0,14,0"
-                                               ToolTip="{Binding StatusLabel}" AutomationProperties.Name="{Binding StatusLabel}" />
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding WhenText}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                    <StackPanel>
+                                <DockPanel MinHeight="40">
+                                    <Border DockPanel.Dock="Left" Style="{StaticResource HistoryBadge}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                            ToolTip="{Binding StatusLabel}" AutomationProperties.Name="{Binding StatusLabel}">
+                                        <TextBlock Style="{StaticResource HistoryGlyph}" HorizontalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding WhenText}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding SourcePath}" />
-                                        <TextBlock Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                                        <TextBlock Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0">
                                             <Run Text="{Binding PresetName, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding DetailText, Mode=OneWay}" />
                                         </TextBlock>
                                     </StackPanel>
@@ -76,8 +96,10 @@
                     <!-- Boş durum -->
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="40"
                                 Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="&#xE81C;" Style="{StaticResource Icon}" FontSize="36" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" />
-                        <TextBlock l:Tr.Text="Henüz kayıt yok" Style="{StaticResource SectionTitleText}" HorizontalAlignment="Center" Margin="0,16,0,6" />
+                        <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center">
+                            <TextBlock Text="&#xE81C;" Style="{StaticResource Icon}" FontSize="26" Foreground="{DynamicResource AccentSoftTextBrush}" HorizontalAlignment="Center" />
+                        </Border>
+                        <TextBlock l:Tr.Text="Henüz kayıt yok" Style="{StaticResource SectionTitleText}" FontSize="18" HorizontalAlignment="Center" Margin="0,18,0,6" />
                         <TextBlock l:Tr.Text="Biten, iptal edilen ve sorunlu dönüştürmeler komutu ve günlüğüyle burada saklanır; uygulamayı kapatsanız da kalır."
                                    Style="{StaticResource BodyText}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="340" />
                     </StackPanel>
@@ -86,38 +108,43 @@
         </DockPanel>
 
         <!-- ================= Sağ: seçili kaydın ayrıntısı ================= -->
-        <Grid Grid.Column="1" Margin="12,26,28,24">
-            <TextBlock l:Tr.Text="Komutu ve günlüğü görmek için soldan bir kayıt seçin." Style="{StaticResource BodyText}" TextAlignment="Center" VerticalAlignment="Center"
-                       Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
-
-            <DockPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
-                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                    <TextBlock Text="{Binding Selected.FileName}" Style="{StaticResource SectionTitleText}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Selected.SourcePath}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"
-                               ToolTip="{Binding Selected.SourcePath}" />
-                    <TextBlock Text="{Binding Selected.DetailText}" Style="{StaticResource BodyText}" FontSize="14" TextWrapping="Wrap" Margin="0,8,0,0" />
+        <Border Grid.Column="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+            <Grid Margin="24,20,24,20">
+                <StackPanel VerticalAlignment="Center"
+                            Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                    <TextBlock Text="&#xE756;" Style="{StaticResource Icon}" FontSize="30" Foreground="{DynamicResource StrongTrackBrush}" HorizontalAlignment="Center" />
+                    <TextBlock l:Tr.Text="Komutu ve günlüğü görmek için soldan bir kayıt seçin." Style="{StaticResource BodyText}" TextAlignment="Center" Margin="0,14,0,0" />
                 </StackPanel>
 
-                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                    <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding OpenOutputCommand}">
-                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="14" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Çıktıyı göster" /></StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding RequeueCommand}"
-                            l:Tr.ToolTip="Kaynak dosyayı varsayılan ön ayarla kuyruğa geri ekler">
-                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Yeniden kuyruğa ekle" /></StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding CopyLogCommand}">
-                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="14" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Komut ve günlüğü kopyala" /></StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource GhostButton}" Margin="0,0,8,8" l:Tr.Content="Kayıttan sil" Command="{Binding RemoveCommand}" />
-                </WrapPanel>
+                <DockPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                        <TextBlock Text="{Binding Selected.FileName}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Selected.SourcePath}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"
+                                   ToolTip="{Binding Selected.SourcePath}" />
+                        <TextBlock Text="{Binding Selected.DetailText}" Style="{StaticResource BodyText}" FontSize="13.5" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
 
-                <TextBlock DockPanel.Dock="Top" l:Tr.Text="Çalıştırılan komut" Style="{StaticResource LabelText}" Margin="0,0,0,8" />
-                <TextBox DockPanel.Dock="Top" Style="{StaticResource CodeBox}" MaxHeight="180" Text="{Binding Selected.Command, Mode=OneWay}" Margin="0,0,0,14"
-                         l:Tr.Name="Çalıştırılan komut" />
-                <TextBlock DockPanel.Dock="Top" l:Tr.Text="FFmpeg günlüğü (son satırlar)" Style="{StaticResource LabelText}" Margin="0,0,0,8" />
-                <TextBox Style="{StaticResource CodeBox}" Text="{Binding Selected.LogText, Mode=OneWay}" l:Tr.Name="FFmpeg günlüğü" />
-            </DockPanel>
-        </Grid>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding OpenOutputCommand}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Çıktıyı göster" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding RequeueCommand}"
+                                l:Tr.ToolTip="Kaynak dosyayı varsayılan ön ayarla kuyruğa geri ekler">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Yeniden kuyruğa ekle" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Command="{Binding CopyLogCommand}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Komut ve günlüğü kopyala" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButton}" MinHeight="34" Margin="0,0,8,8" l:Tr.Content="Kayıttan sil" Command="{Binding RemoveCommand}" />
+                    </WrapPanel>
+
+                    <TextBlock DockPanel.Dock="Top" l:Tr.Text="Çalıştırılan komut" Style="{StaticResource OverlineText}" Margin="0,0,0,6" />
+                    <TextBox DockPanel.Dock="Top" Style="{StaticResource CodeBox}" MaxHeight="180" Text="{Binding Selected.Command, Mode=OneWay}" Margin="0,0,0,16"
+                             l:Tr.Name="Çalıştırılan komut" />
+                    <TextBlock DockPanel.Dock="Top" l:Tr.Text="FFmpeg günlüğü (son satırlar)" Style="{StaticResource OverlineText}" Margin="0,0,0,6" />
+                    <TextBox Style="{StaticResource CodeBox}" Text="{Binding Selected.LogText, Mode=OneWay}" l:Tr.Name="FFmpeg günlüğü" />
+                </DockPanel>
+            </Grid>
+        </Border>
     </Grid>
 </UserControl>

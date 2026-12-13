@@ -15,6 +15,7 @@
             <inf:NullToVisibilityConverter x:Key="NullToVis" />
             <inf:InverseBoolConverter x:Key="Not" />
             <inf:BytesConverter x:Key="Bytes" />
+            <inf:LessThanConverter x:Key="LessThan" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

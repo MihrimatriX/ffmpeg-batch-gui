@@ -3,60 +3,44 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:FFmpegBatchGui.App.Infrastructure"
              xmlns:core="clr-namespace:FFmpegBatchGui.Core.Models;assembly=FFmpegBatchGui.Core">
-    <UserControl.Resources>
-        <CollectionViewSource x:Key="Grouped" Source="{Binding Presets}">
-            <CollectionViewSource.GroupDescriptions>
-                <PropertyGroupDescription PropertyName="Group" />
-            </CollectionViewSource.GroupDescriptions>
-        </CollectionViewSource>
-    </UserControl.Resources>
-
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="320" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0" Background="{DynamicResource ContentBrush}">
-            <DockPanel Margin="12,22,12,12">
-                <DockPanel DockPanel.Dock="Top" Margin="8,0,0,12">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" MinHeight="34" Padding="12,0" l:Tr.Content="İçe aktar" Command="{Binding ImportCommand}" />
-                    <TextBlock l:Tr.Text="Ön ayarlar" Style="{StaticResource SectionTitleText}" VerticalAlignment="Center" />
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0" Background="{DynamicResource PanelBrush}">
+            <DockPanel Margin="12,18,4,8">
+                <DockPanel DockPanel.Dock="Top" Margin="12,0,8,10">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" MinHeight="30" Padding="12,0" Command="{Binding ImportCommand}">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B5;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" /><TextBlock l:Tr.Text="İçe aktar" FontSize="13" /></StackPanel>
+                    </Button>
+                    <TextBlock l:Tr.Text="Ön ayarlar" Style="{StaticResource TitleText}" VerticalAlignment="Center" />
                 </DockPanel>
-                <ListBox ItemsSource="{Binding Source={StaticResource Grouped}}" SelectedItem="{Binding Selected}" Background="Transparent" BorderThickness="0"
+                <ListBox ItemsSource="{Binding PresetsView}" SelectedItem="{Binding Selected}" Background="Transparent" BorderThickness="0" Padding="0"
+                         ItemContainerStyle="{StaticResource PillRow}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" l:Tr.Name="Ön ayar listesi">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <ScrollViewer Focusable="False">
+                                <ItemsPresenter Margin="0,0,4,8" />
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ListBox.Template>
                     <ListBox.GroupStyle>
                         <GroupStyle>
                             <GroupStyle.HeaderTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding Name}" Style="{StaticResource CaptionText}" FontWeight="SemiBold" Margin="8,14,0,4" />
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource OverlineText}" Margin="12,14,0,6" />
                                 </DataTemplate>
                             </GroupStyle.HeaderTemplate>
                         </GroupStyle>
                     </ListBox.GroupStyle>
-                    <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem">
-                            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="Bd" CornerRadius="10" Padding="12,9" Background="Transparent" Margin="0,0,0,2">
-                                            <ContentPresenter />
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}" /></Trigger>
-                                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedRowBrush}" /></Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type core:Preset}">
                             <StackPanel>
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding Description}" Style="{StaticResource CaptionText}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Description}" Style="{StaticResource CaptionText}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
                             </StackPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -65,38 +49,67 @@
         </Border>
 
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="28,26,28,40" MaxWidth="900" HorizontalAlignment="Left">
-                <TextBlock Text="{Binding Selected.Group}" Style="{StaticResource CaptionText}" />
-                <TextBlock Text="{Binding Selected.Name}" Style="{StaticResource TitleText}" FontSize="26" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding SummaryText}" Style="{StaticResource BodyText}" Margin="0,6,0,0" />
+            <StackPanel Margin="28,20,28,32" MaxWidth="820" HorizontalAlignment="Left">
+                <TextBlock Text="{Binding Selected.Group}" Style="{StaticResource OverlineText}" />
+                <TextBlock Text="{Binding Selected.Name}" Style="{StaticResource TitleText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                <TextBlock Text="{Binding Selected.Description}" Style="{StaticResource BodyText}" Margin="0,4,0,0" />
+                <Border Style="{StaticResource Tag}" HorizontalAlignment="Left" Padding="9,4" Margin="0,10,0,0">
+                    <TextBlock Text="{Binding SummaryText}" FontSize="12.5" Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap" />
+                </Border>
 
                 <WrapPanel Margin="0,18,0,0">
-                    <Button Style="{StaticResource PrimaryButton}" l:Tr.Content="Ayarları düzenle" Command="{Binding EditCommand}" Margin="0,0,8,8" />
+                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding EditCommand}" Margin="0,0,8,8">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE70F;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Ayarları düzenle" /></StackPanel>
+                    </Button>
                     <Button Style="{StaticResource SecondaryButton}" l:Tr.Content="Çoğalt" Command="{Binding DuplicateCommand}" Margin="0,0,8,8" />
                     <Button Style="{StaticResource SecondaryButton}" l:Tr.Content="Varsayılan yap" Command="{Binding MakeDefaultCommand}" Margin="0,0,8,8" />
                     <Button Style="{StaticResource SecondaryButton}" l:Tr.Content="Dışa aktar (.json)" Command="{Binding ExportCommand}" Margin="0,0,8,8" />
-                    <Button Style="{StaticResource SecondaryButton}" l:Tr.Content="Sil" Command="{Binding DeleteCommand}" Margin="0,0,8,8"
+                    <Button Style="{StaticResource GhostButton}" MinHeight="34" l:Tr.Content="Sil" Command="{Binding DeleteCommand}" Margin="0,0,8,8"
                             Visibility="{Binding IsEditable, Converter={StaticResource BoolToVis}}" />
                 </WrapPanel>
 
-                <Border Style="{StaticResource Sunken}" Margin="0,6,0,0" Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}">
-                    <TextBlock l:Tr.Text="Yeni eklenen dosyalar bu ön ayarla gelir." Style="{StaticResource BodyText}" FontSize="14" />
+                <Border Style="{StaticResource Sunken}" Margin="0,8,0,0" Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="&#xE735;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0" />
+                        <TextBlock l:Tr.Text="Yeni eklenen dosyalar bu ön ayarla gelir." Style="{StaticResource BodyText}" FontSize="13" />
+                    </DockPanel>
                 </Border>
-                <Border Style="{StaticResource Sunken}" Margin="0,6,0,0" Visibility="{Binding IsEditable, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-                    <TextBlock l:Tr.Text="Yerleşik ön ayar. “Ayarları düzenle” bunun bir kopyasını oluşturur; orijinal değişmez." Style="{StaticResource BodyText}" FontSize="14" />
+                <Border Style="{StaticResource Sunken}" Margin="0,8,0,0" Visibility="{Binding IsEditable, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Text3Brush}" Margin="0,0,10,0" />
+                        <TextBlock l:Tr.Text="Yerleşik ön ayar. “Ayarları düzenle” bunun bir kopyasını oluşturur; orijinal değişmez." Style="{StaticResource BodyText}" FontSize="13" />
+                    </DockPanel>
                 </Border>
 
-                <Border Style="{StaticResource Card}" Margin="0,18,0,0" IsEnabled="{Binding IsEditable}">
+                <Border Style="{StaticResource GroupCard}" Margin="0,18,0,0" IsEnabled="{Binding IsEditable}">
                     <StackPanel>
-                        <TextBlock l:Tr.Text="Ad ve açıklama" Style="{StaticResource SectionTitleText}" Margin="0,0,0,14" />
-                        <TextBlock l:Tr.Text="Ad" Style="{StaticResource LabelText}" Margin="0,0,0,6" />
-                        <TextBox Style="{StaticResource FieldBox}" Text="{Binding Selected.Name, UpdateSourceTrigger=LostFocus}" LostFocus="OnMetaChanged" l:Tr.Name="Ad" />
-                        <TextBlock l:Tr.Text="Grup" Style="{StaticResource LabelText}" Margin="0,14,0,6" />
-                        <TextBox Style="{StaticResource FieldBox}" Text="{Binding Selected.Group, UpdateSourceTrigger=LostFocus}" LostFocus="OnMetaChanged" l:Tr.Name="Grup" />
-                        <TextBlock l:Tr.Text="Dosya adı etiketi ({önayar})" Style="{StaticResource LabelText}" Margin="0,14,0,6" />
-                        <TextBox Style="{StaticResource FieldBox}" FontFamily="{StaticResource MonoFont}" Text="{Binding Selected.Tag, UpdateSourceTrigger=LostFocus}" LostFocus="OnMetaChanged" l:Tr.Name="Etiket" />
-                        <TextBlock l:Tr.Text="Açıklama" Style="{StaticResource LabelText}" Margin="0,14,0,6" />
-                        <TextBox Style="{StaticResource FieldBox}" Text="{Binding Selected.Description, UpdateSourceTrigger=LostFocus}" LostFocus="OnMetaChanged" l:Tr.Name="Açıklama" />
+                        <Border Style="{StaticResource CardHead}">
+                            <TextBlock l:Tr.Text="Ad ve açıklama" Style="{StaticResource SectionTitleText}" />
+                        </Border>
+                        <Border Style="{StaticResource Row}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" l:Tr.Text="Ad" Style="{StaticResource RowLabelText}" Width="210" VerticalAlignment="Center" />
+                                <TextBox Style="{StaticResource FieldBox}" Text="{Binding Selected.Name, UpdateSourceTrigger=LostFocus}" LostFocus="OnMetaChanged" l:Tr.Name="Ad" />
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource Row}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" l:Tr.Text="Grup" Style="{StaticResource RowLabelText}" Width="210" VerticalAlignment="Center" />
+                                <TextBox Style="{StaticResource FieldBox}" Text="{Binding Selected.Group, UpdateSourceTrigger=LostFocus}" LostFocus="OnMetaChanged" l:Tr.Name="Grup" />
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource Row}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" l:Tr.Text="Dosya adı etiketi ({önayar})" Style="{StaticResource RowLabelText}" Width="210" VerticalAlignment="Center" />
+                                <TextBox Style="{StaticResource FieldBox}" FontFamily="{StaticResource MonoFont}" FontSize="13" Text="{Binding Selected.Tag, UpdateSourceTrigger=LostFocus}" LostFocus="OnMetaChanged" l:Tr.Name="Etiket" />
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource Row}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" l:Tr.Text="Açıklama" Style="{StaticResource RowLabelText}" Width="210" VerticalAlignment="Center" />
+                                <TextBox Style="{StaticResource FieldBox}" Text="{Binding Selected.Description, UpdateSourceTrigger=LostFocus}" LostFocus="OnMetaChanged" l:Tr.Name="Açıklama" />
+                            </DockPanel>
+                        </Border>
                     </StackPanel>
                 </Border>
             </StackPanel>

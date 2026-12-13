@@ -11,32 +11,31 @@
         </Grid.RowDefinitions>
 
         <!-- Başlık -->
-        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="28,22">
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="24,12,24,16">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <CheckBox x:Name="ActualSize" Style="{StaticResource ToggleSwitch}" l:Tr.Content="Gerçek boyut (1:1)" Margin="0,0,18,0" VerticalAlignment="Center"
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="16,0,0,0">
+                    <CheckBox x:Name="ActualSize" Style="{StaticResource ToggleSwitch}" l:Tr.Content="Gerçek boyut (1:1)" Margin="0,0,16,0" VerticalAlignment="Center"
                               Checked="OnActualSizeChanged" Unchecked="OnActualSizeChanged" l:Tr.Name="Gerçek boyut"
                               l:Tr.ToolTip="Kareyi pencereye sığdırmak yerine piksel piksel gösterir; kodlama kusurları ancak böyle seçilir" />
-                    <Button Style="{StaticResource SecondaryButton}" MinHeight="42" Command="{Binding RenderCommand}" l:Tr.ToolTip="Önizlemeyi şimdiki ayarlarla yeniden oluşturur">
+                    <Button Style="{StaticResource SecondaryButton}" Command="{Binding RenderCommand}" l:Tr.ToolTip="Önizlemeyi şimdiki ayarlarla yeniden oluşturur">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" Margin="0,0,8,0" />
+                            <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" />
                             <TextBlock l:Tr.Text="Yenile" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
                 <StackPanel>
-                    <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Padding="6,0" Margin="-6,0,0,2" Command="{Binding BackCommand}"
-                            Foreground="{DynamicResource AccentBrush}">
-                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72B;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Geri dön" FontSize="14" /></StackPanel>
+                    <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-8,0,0,2" Command="{Binding BackCommand}">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72B;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,7,0" /><TextBlock l:Tr.Text="Geri dön" FontSize="13" /></StackPanel>
                     </Button>
-                    <TextBlock Text="{Binding Title}" Style="{StaticResource TitleText}" FontSize="26" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource BodyText}" FontSize="14" Margin="0,4,0,0" />
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource TitleText}" FontSize="22" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,3,0,0" />
                 </StackPanel>
             </DockPanel>
         </Border>
 
         <!-- Karşılaştırma: solda kaynak, sağda çıktı; çizgi fareyle sürüklenir -->
-        <Border Grid.Row="1" Margin="28,20,28,0" CornerRadius="16" Background="{DynamicResource SunkenBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" ClipToBounds="True">
+        <Border Grid.Row="1" Margin="24,16,24,0" CornerRadius="10" Background="{DynamicResource SunkenBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" ClipToBounds="True">
             <Grid>
                 <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" Focusable="False"
                               Visibility="{Binding HasFrames, Converter={StaticResource BoolToVis}}">
@@ -61,22 +60,22 @@
                 </ScrollViewer>
 
                 <!-- Hangi yarının ne olduğu -->
-                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14" Padding="10,5" CornerRadius="8" Background="#B3000000" IsHitTestVisible="False"
+                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" Padding="9,4" CornerRadius="6" Background="#B3000000" IsHitTestVisible="False"
                         Visibility="{Binding HasFrames, Converter={StaticResource BoolToVis}}">
-                    <TextBlock l:Tr.Text="Kaynak" FontSize="13" Foreground="White" />
+                    <TextBlock l:Tr.Text="Kaynak" FontSize="12.5" Foreground="White" />
                 </Border>
-                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="14" Padding="10,5" CornerRadius="8" Background="#B3000000" IsHitTestVisible="False"
+                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" Padding="9,4" CornerRadius="6" Background="#B3000000" IsHitTestVisible="False"
                         Visibility="{Binding HasFrames, Converter={StaticResource BoolToVis}}">
-                    <TextBlock l:Tr.Text="Çıktı" FontSize="13" Foreground="White" />
+                    <TextBlock l:Tr.Text="Çıktı" FontSize="12.5" Foreground="White" />
                 </Border>
 
                 <!-- Çalışırken ya da olmadığında ortadaki açıklama -->
-                <Border HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520" Padding="22,16" CornerRadius="12" Background="#E61A1A1D"
+                <Border HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520" Padding="20,14" CornerRadius="10" Background="#E61A1A1D"
                         Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
                         <!-- Kutu her temada koyudur (karenin üstünde durur); yazısı da hep açık renk -->
-                        <TextBlock Text="{Binding Status}" Style="{StaticResource BodyText}" FontSize="14" TextAlignment="Center" Foreground="#FFE4E4E8" />
-                        <ProgressBar Style="{StaticResource SlimProgress}" Height="4" Margin="0,12,0,0" IsIndeterminate="{Binding IsBusy}"
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource BodyText}" FontSize="13.5" TextAlignment="Center" Foreground="#FFE4E4E8" />
+                        <ProgressBar Style="{StaticResource SlimProgress}" Margin="0,12,0,0" MinWidth="220" IsIndeterminate="{Binding IsBusy}"
                                      Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
                     </StackPanel>
                 </Border>
@@ -84,7 +83,7 @@
         </Border>
 
         <!-- Hangi an ve örneğin ölçüleri -->
-        <StackPanel Grid.Row="2" Margin="28,16,28,22">
+        <StackPanel Grid.Row="2" Margin="24,14,24,18">
             <DockPanel IsEnabled="{Binding CanSeek}">
                 <TextBlock DockPanel.Dock="Left" l:Tr.Text="Videonun neresi" Style="{StaticResource LabelText}" VerticalAlignment="Center" Margin="0,0,16,0" />
                 <TextBlock DockPanel.Dock="Right" Text="{Binding PositionText}" Style="{StaticResource MonoText}" VerticalAlignment="Center" Margin="16,0,0,0" MinWidth="110" TextAlignment="Right" />

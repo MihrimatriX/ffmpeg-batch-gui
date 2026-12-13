@@ -2,8 +2,46 @@
 
 FFmpeg tabanlı, Windows için toplu video / ses dönüştürücü. Sade bir kuyruk ekranı; ihtiyaç olduğunda **her FFmpeg ayarına** ulaşılan “Tüm ayarlar” ekranı.
 
-- **WPF + .NET 10**, MVVM (CommunityToolkit.Mvvm), Windows 11 Fluent teması, uygulamaya gömülü başlık çubuğu, Mica, Snap Layouts
+- **WPF + .NET 10**, MVVM (CommunityToolkit.Mvvm), kendi tasarım sistemi (koyu ve açık tema), uygulamaya gömülü başlık çubuğu, Mica, Snap Layouts
 - **FFmpeg ayrı süreç olarak** çalışır: FFmpeg çökse de uygulama çökmez, FFmpeg sürümü exe değiştirilerek güncellenir, GPL kod uygulamaya bağlanmaz
+
+![Kuyruk ekranı: solda dosyalar, sağda seçili dosyanın ön ayarı, kalitesi ve tahmini boyutu](docs/ekran/kuyruk.png)
+
+| Tüm ayarlar | Önizleme |
+|---|---|
+| ![Tüm ayarlar ekranı](docs/ekran/tum-ayarlar.png) | ![Kaynak ve çıktı karesinin karşılaştırıldığı önizleme](docs/ekran/onizleme.jpg) |
+| **Dışa aktarma** | **Açık tema** |
+| ![Dışa aktarma ve toplu işlem ayarları](docs/ekran/disa-aktarma.png) | ![Kuyruk ekranı, açık tema](docs/ekran/kuyruk-acik-tema.png) |
+
+## Arşivi küçültmek
+
+Uygulamanın asıl kullanım amacı: eldeki bir video arşivini **en çok sıkıştırma ve en az kalite kaybıyla** yeniden kodlamak. Bunun için dört parça birlikte çalışır:
+
+1. **Kalite ölçülerek bulunur.** “Arşiv küçültme” ön ayarları sabit bir CRF kullanmaz: her videodan kısa örnekler kodlanır, kaynakla karşılaştırılır (VMAF) ve kaynaktan ayırt edilemeyen kaliteyi (VMAF 95) veren **en küçük** değer seçilir. Sabit değer kimi videoda gereksiz büyük dosya, kimi videoda gözle görülür bozulma verir.
+2. **Karşılığı yoksa kodlanmaz.** Dışa aktarma › *Arşivi küçültme* › “Yeterince küçülmeyen dosyada orijinali koru” açıkken çıktı kaynaktan en az seçilen oranda (varsayılan %10) küçük değilse silinir ve kaynak olduğu gibi kalır; dosya “Atlandı” olur. Hedef kalite ön ayarlarında bu, ölçümün hemen ardından, saatler sürecek kodlama başlamadan anlaşılır.
+3. **Zaten verimli olan atlanır.** “Zaten verimli kodlanmış dosyaları atla” açıkken kaynağı hedefle aynı ya da daha yeni codec'te olan dosya (HEVC → HEVC, AV1 → HEVC) hiç kodlanmaz. Aynı klasör ikinci kez eklendiğinde daha önce küçültülen dosyalar da böyle elenir; arşiv parça parça, günlere yayılarak işlenebilir.
+4. **Yerinde değiştirilir.** Hedef düzeni “Orijinalin yerine” seçilirse çıktı kaynağın klasörüne, kaynağın adıyla yazılır (yalnızca uzantı değişebilir). Çıktı önce `.part` olarak yazılır ve **her zaman** ffprobe ile doğrulanır; orijinal ancak ondan sonra kenara çekilir: “Orijinaller” ayarına göre Geri Dönüşüm Kutusu'na ya da arşiv klasörüne gider, “Olduğu gibi bırak” seçiliyse aynı klasörde `ad.orijinal.uzantı` adıyla kalır. Hiçbir durumda kalıcı olarak silinmez; orijinal kenara çekilemiyorsa (dosya açık) hiçbir şeye dokunulmaz.
+
+| Ön ayar | Ne zaman |
+|---|---|
+| **Arşiv küçültme · AV1 (en küçük dosya)** | En çok yer kazandıran seçenek: SVT-AV1, 10-bit, işlemciyle. Yavaştır. AV1'i oynatamayan eski televizyon ve telefonlarda açılmaz |
+| **Arşiv küçültme · HEVC (her cihazda oynar)** | x265, 10-bit, işlemciyle. AV1'den biraz büyük, hemen her cihazda oynar |
+| **Arşiv küçültme · hızlı (ekran kartı)** | NVENC / Quick Sync / AMF ile kat kat hızlı; aynı kalitede dosya işlemciyle kodlanandan büyük olur. Çok büyük arşivlerde süre önemliyse |
+
+Üçünde de ses **yeniden kodlanmaz** (kayıplıdan kayıplıya çevirmek yer kazandırmadan kalite götürür); bütün ses parçaları, altyazılar, bölümler, ekler ve dosya tarihleri korunur; çıktı MKV'dir.
+
+Önerilen kurulum: Ön ayarlar'da ön ayarı “Varsayılan yap” → Dışa aktarma'da “Orijinalin yerine”, iki arşiv anahtarı ve “Orijinaller: Geri Dönüşüm Kutusu’na gönder” → arşiv klasörünü kuyruğa sürükle → “Sırala › Boyuta göre (büyük önce)” (en çok yer en büyük dosyalardan kazanılır) → Tümünü başlat. Önce birkaç dosyada deneyip sonucu Önizleme ile (`Ctrl+P`) kaynakla yan yana karşılaştırmak iyi olur.
+
+## Arayüz
+
+- **Gezinme şeridi** solda, dardır (simge ve adı); yer dosya listesine kalır. Ayarlar şeridin en altındadır. Arama başlık çubuğundadır (`Ctrl+K`) ve açık olan sayfayı arar: kuyrukta dosya, “Tüm ayarlar”da ayar, geçmişte kayıt.
+- **Kuyruk** iki bölümdür: solda dosyalar (küçük resim, kaynak, çıktı, ilerleme, durum), sağda seçili dosyanın paneli. Paneldeki eylemler (Tüm ayarlar, Önizle, Şimdi dönüştür, Durdur) panelin altına sabittir; içerik kaydırılsa da yerinde durur. Pencere daralınca “Çıktı” sütunu gizlenir ve yer dosya adına kalır. Boş kuyrukta bütün alan bırakma bölgesidir; dışarıdan dosya sürüklenirken ekranın tamamı “buraya bırakın” diye işaretlenir.
+- **Ayar ekranları** aynı düzendedir: solda ayarın adı ve bir satırlık açıklaması, sağda denetimi. Seçenek sayısı azsa hepsi yan yana görünür (tek tıkla seçilir), çoksa açılır listedir.
+- **Bildirimler** altta, ortada belirir; sayfanın düğmelerini örtmez.
+- **Çıktının yeri** yan panelde, dosya adının hemen altında yazar: başlatmadan önce dosyanın nereye ve hangi adla gideceği görülür; orijinalin yerine yazılacaksa ayrıca belirtilir.
+- **Sırala** düğmesi kuyruğu ada, klasöre, boyuta, süreye ya da duruma göre dizer. Liste işlem sırasıdır: sıralamak dönüştürme sırasını da değiştirir. Adlardaki sayılar Dosya Gezgini'ndeki gibi sayı olarak sıralanır (“Bölüm 2”, “Bölüm 10”dan önce).
+- **Kesim anları** saniye olarak (`90`) ya da `1:30` / `1:02:03` biçiminde yazılabilir.
+- **Klavye**: her denetime `Tab` ile ulaşılır ve odak halkası görünür; kuyruktaki kısayollar sağ tık menüsünde yazar.
 
 ## Özellikler
 
@@ -25,7 +63,7 @@ FFmpeg tabanlı, Windows için toplu video / ses dönüştürücü. Sade bir kuy
 | Ses | AAC, Opus, MP3, **AC-3, E-AC-3, Vorbis**, FLAC, **ALAC**, PCM, kopya; **dile göre parça seçimi** (`tr, en` yazılır; ilk dil varsayılan parça olur), kanal indirme, ses düzeyi (dB), **iki geçişli loudnorm** (EBU R128). Kapsayıcıya yazılamayan codec (MOV'da Opus, MP4'e kopyalanan TrueHD…) iş başlamadan düzeltilir |
 | Altyazı | Koru (kapsayıcıya uygun codec'e çevrilir; PGS MP4'e yazılmaz), kaldır, videoya yak, yanındaki .srt/.ass'ı ekle; **dile göre seçim** (korurken de yakarken de) |
 | Dışa aktarma | Kaynağın yanına / tek klasör / klasör yapısını koru, ad şablonu (`{ad}_{önayar}_{tarih}`), Türkçe karakter çevirisi, çakışma politikası |
-| Toplu işlem | Ekran kartı ve işlemci için **ayrı paralel iş sınırı** (çalışırken değiştirilebilir), sıra, hata politikası (işlemciyle yeniden dene), disk alanı kontrolü, düşük öncelik, duraklat/devam |
+| Toplu işlem | Ekran kartı ve işlemci için **ayrı paralel iş sınırı**: her biri 1–8 dosya, çalışırken değiştirilebilir (en çok 16 dosya aynı anda). Her dosyanın yüzdesi, hızı ve kalan süresi satırında; toplam ilerleme başlık çubuğunda, görev çubuğunda ve tepsi simgesinde, sıra, hata politikası (işlemciyle yeniden dene), disk alanı kontrolü, düşük öncelik, duraklat/devam |
 | Hatalar | FFmpeg hataları arayüzün dilinde açıklanır; çoğu için **tek tıkla düzeltme** (işlemci kodlayıcıya geç, MKV yap, 8-bit'e geç, stereo'ya indir, altyazıyı çıkar, özel argümanları temizle) |
 | Geçmiş | Biten, iptal edilen ve sorunlu işler komutu ve günlüğüyle **kalıcı** tutulur (`history.json`); çıktıyı göster, yeniden kuyruğa ekle |
 | Tepsi ve bildirimler | Saatin yanındaki simge ilerlemeyi pencere kapalıyken de gösterir: üstüne gelince kaç işin sürdüğü ve ne kadar kaldığı yazar, tıklayınca pencere açılır, sağ tık menüsünden kuyruk **başlatılır, duraklatılır, durdurulur**. İstenirse pencere küçültülünce tepsiye gizlenir ve dönüştürme sürerken kapatılınca **tepside devam eder**. Kuyruk bittiğinde pencere önde değilse **Windows bildirimi** gelir; bildirime tıklamak pencereyi açar |
@@ -41,8 +79,10 @@ FFmpeg tabanlı, Windows için toplu video / ses dönüştürücü. Sade bir kuy
 
 **Hazır sürüm.** Releases sayfasında iki dosya bulunur; ikisi de .NET kurulumu gerektirmez (çalışma zamanı içindedir):
 
-- `FFmpegBatchGui-<sürüm>-win-x64-setup.exe`: kurulum paketi. Yönetici izni istemez; program kullanıcı klasörüne (`%LocalAppData%\Programs\FFmpeg Batch GUI`) kurulur, Başlat menüsüne eklenir ve istenirse Dosya Gezgini'nin sağ tık menüsüne de. Denetim Masası'ndan kaldırılır; ayarlar ve kuyruk (`%AppData%\FFmpegBatchGui`) kaldırınca silinmez.
-- `FFmpegBatchGui-<sürüm>-win-x64-portable.zip`: tek dosyalık program; istediğiniz klasöre açıp çalıştırırsınız.
+- `FFmpegBatchGui-<sürüm>-win-x64-setup.exe`: kurulum paketi. Yönetici izni istemez; program varsayılan olarak `C:\FFmpeg Batch GUI` klasörüne kurulur (kurulumda değiştirilebilir), istenirse Başlat menüsüne ve Dosya Gezgini'nin sağ tık menüsüne eklenir. Denetim Masası'ndan kaldırılır; kaldırınca klasör, içindeki ayarlar ve indirilen FFmpeg ile birlikte silinir.
+- `FFmpegBatchGui-<sürüm>-win-x64-portable.zip`: taşınabilir sürüm. İçinden `FFmpeg Batch GUI` klasörü çıkar; istediğiniz yere koyup `FFmpegBatchGui.exe`'yi çalıştırırsınız. Kayıt defterine, Başlat menüsüne ya da başka bir klasöre hiçbir şey yazmaz.
+
+**Uygulama yalnızca kendi klasörüne yazar.** Ayarlar, ön ayarlar, kuyruk, geçmiş ve küçük resimler `data` klasöründe; kodlama sırasındaki geçici dosyalar `data\temp` içinde (açılışta ve kapanışta temizlenir); “FFmpeg'i indir” düğmesinin kurduğu kopya `ffmpeg` klasöründe durur. `%AppData%`, `%LocalAppData%` ve `%TEMP%` kullanılmaz: klasörü silmek uygulamayı iz bırakmadan kaldırır, başka bir diske ya da bilgisayara taşımak her şeyi onunla götürür. Eski sürümlerin `%AppData%\FFmpegBatchGui` ve `%LocalAppData%\FFmpegBatchGui` altında bıraktıkları ilk açılışta uygulamanın klasörüne taşınır ve eski klasörler silinir. Klasörün dışına yazılan şeyler yalnızca sizin açtığınız seçeneklerdir: sağ tık menüsü (kayıt defteri, yalnızca sizin kullanıcınız) ve kurulum paketinin eklediği kısayollar (Windows, Başlat menüsünü `%AppData%` altında saklar; taşınabilir sürümde ya da kurulumda kutuyu boşaltınca o da olmaz). Uygulama yazılamayan bir klasöre konmuşsa açılabilsin diye `%AppData%`'ya döner ve Ayarlar ekranı bunu söyler. FFmpeg ve ffprobe arka planda, penceresiz çalışır; ekranda konsol penceresi açılmaz.
 
 `SHA256SUMS.txt` indirilen dosyayı doğrulamak içindir (`Get-FileHash dosya -Algorithm SHA256`). Dosyalar imzalı değildir; Windows SmartScreen ilk çalıştırmada uyarabilir (“Ek bilgi → Yine de çalıştır”).
 
@@ -57,12 +97,12 @@ powershell -ExecutionPolicy Bypass -File tools\get-ffmpeg.ps1
 dotnet run --project src/FFmpegBatchGui.App
 ```
 
-FFmpeg şu sırayla aranır: Ayarlar'da seçilen klasör → uygulama klasörü (`ffmpeg\bin`) → uygulamanın indirdiği kopya (`%LocalAppData%\FFmpegBatchGui\ffmpeg\bin`) → `PATH`.
+FFmpeg şu sırayla aranır: Ayarlar'da seçilen klasör → uygulama klasörü (`ffmpeg\bin`; “FFmpeg'i indir” düğmesi de buraya kurar) → `PATH`.
 
-Tek dosya yayın ve kurulum paketi ([Inno Setup 6](https://jrsoftware.org/isinfo.php) gerekir):
+Yayın ve kurulum paketi (program tek bir exe ile yanında duran beş yerel kitaplıktan oluşur; kitaplıklar exe'nin içine gömülmez, çünkü gömülselerdi her açılışta `%TEMP%` altına çıkarılırlardı) ([Inno Setup 6](https://jrsoftware.org/isinfo.php) gerekir):
 
 ```powershell
-dotnet publish src/FFmpegBatchGui.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+dotnet publish src/FFmpegBatchGui.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
 pwsh tools\build-installer.ps1      # dist\ altına kurulum paketi, taşınabilir zip ve SHA256SUMS.txt
 ```
 
@@ -90,8 +130,10 @@ src/
                                 # SingleInstance (tek kopya: sonraki kopyalar dosyalarını ilkine yollar)
     Presets/                    # Yerleşik ön ayarlar, JSON deposu
     Localization/               # Loc (arayüz dili: Türkçe metin anahtardır), Strings.en.resx (İngilizce karşılıklar)
+    AppPaths.cs                 # Uygulamanın yazdığı her şeyin yeri: yalnızca kendi klasörü (data, data\temp, ffmpeg)
   FFmpegBatchGui.App/           # WPF arayüzü (net10.0-windows)
-    Themes/Theme.xaml           # Kontrol stilleri; renkleri DynamicResource ile okur
+    Themes/Theme.xaml           # Tasarım sistemi: yazı ölçeği, yüzeyler, düğmeler, açılır liste, kaydırıcı, menü, ipucu;
+                                # renkleri DynamicResource ile okur
     Themes/Colors.Dark.xaml     # Renk paletleri: aynı anahtarlar, iki ayrı dosya
     Themes/Colors.Light.xaml
     ViewModels/                 # Main, Queue, Settings (şemadan), Preview, Export, Presets, History, AppSettings
@@ -100,7 +142,7 @@ src/
                                 # ExplorerMenu (sağ tık menüsü), Tr (XAML'deki metinlerin çevirisi), dönüştürücüler
     Assets/app.ico              # Uygulama simgesi (tools/make-icon.py ile üretilir)
 tests/
-  FFmpegBatchGui.Core.Tests/    # 335 test: birim + gerçek FFmpeg ile uçtan uca (kuyruk motoru dahil)
+  FFmpegBatchGui.Core.Tests/    # 363 test: birim + gerçek FFmpeg ile uçtan uca (kuyruk motoru dahil)
   FFmpegBatchGui.App.Tests/     # Arayüz duman testleri: pencere açılır, her sayfa gezilir (yalnızca Windows)
 installer/FFmpegBatchGui.iss    # Kurulum paketi (Inno Setup); sağ tık menüsünü uygulamaya yazdırır
 tools/build-installer.ps1       # Kurulum paketi + taşınabilir zip + SHA-256 listesi
@@ -115,6 +157,8 @@ tools/make-icon.py              # Uygulama simgesini çizer (Python + Pillow)
 
 **Yeni ayar eklemek:** `EncodeSettings`'e alan → `ArgumentBuilder`'da karşılığı → `SettingsSchema.Build()`'e bir satır. “Tüm ayarlar” ekranı, arama ve Basit/Uzman ayrımı kendiliğinden gelir.
 
+**Yeni ekran ya da denetim eklemek:** ölçüler ve renkler `Themes/Theme.xaml` ile iki palet dosyasındadır; ekranlarda elle renk, köşe ya da yükseklik yazılmaz. Kart için `Card` / `GroupCard`, kart içindeki ayar satırı için `Row`, düğmeler için `PrimaryButton` (sayfada bir tane), `SecondaryButton`, `GhostButton`, `IconButton`, `LinkButton`; metin için `TitleText`, `SectionTitleText`, `RowLabelText`, `BodyText`, `CaptionText`, `OverlineText` kullanılır. Yeni bir renk gerekiyorsa iki palete de eklenir; `ThemePaletteTests` eksik olanı ve karşıtlığı yetersiz çifti söyler.
+
 **Yeni metin eklemek (iki dil):** kaynak koddaki Türkçe metin aynı zamanda anahtardır. Kodda `Loc.T("Kuyruk boş.")` ya da `Loc.T("{0} dosya eklendi.", sayi)`, XAML'de `Text="…"` yerine `l:Tr.Text="…"` (`Content`, `Header`, `ToolTip` ve ekran okuyucu adı için `l:Tr.Name` de var) yazılır. Sonra `dotnet test` çalıştırılır: `LocalizationTests` çevirisi eksik her metin için `Strings.en.resx` dosyasına yapıştırılacak kaydı hazır verir, geriye `<value>` içine İngilizcesini yazmak kalır. Çeviride sözcük sırası değişebilir (`{1} free on drive {0}`) ve sayıya göre tekil ya da çoğul seçilebilir (`{0} {0|file|files}`). Aynı Türkçe sözcüğün iki ayrı İngilizce karşılığı gerekiyorsa bağlam verilir: `Loc.C("tema", "Açık")` → *Light*, `Loc.T("Açık")` → *On*. Aynı testler yer tutucusu eksik çeviriyi, artık kullanılmayan kaydı ve XAML'de çeviriden kaçan düz metni de yakalar.
 
 ## Testler
@@ -123,9 +167,9 @@ tools/make-icon.py              # Uygulama simgesini çizer (Python + Pillow)
 dotnet test
 ```
 
-**Çekirdek (335 test, her platformda).** `IntegrationTests`, PATH'te FFmpeg varsa gerçek dosyalar üretip 9 ön ayarla kuyruğu çalıştırır (iki geçişli loudnorm, altyazı yakma, yanındaki .srt'yi MKV'ye ekleme, klasör yapısını koruma + Türkçe karakter çevirisi, CSV rapor, VP9 iki geçişli hedef boyut, otomatik kırpma, iptal). `QueueEngineTests` kuyruk motorunu yine gerçek FFmpeg ile sınar: çalışırken ekleme, sıra değiştirme, tek işi durdurma, duraklatma, bekleyen işin ayarını değiştirme. `FeatureIntegrationTests` iki dilli bir kaynak üretip dile göre parça seçimini, kırpma + hız + karartma + filigranı, GIF'i ve ek codec'leri (DNxHR, AC-3, ALAC, Vorbis) çalıştırır ve çıktıyı ffprobe ile ölçer. FFmpeg yoksa bu testler atlanır. `MergeIntegrationTests` aynı biçimli iki kaydı kopyalayarak, yatay MP4 + dikey WebM + sessiz 720p'yi ortak tuvalde ve MP3 + FLAC'ı ses olarak birleştirip sonucu ölçer. `QualityIntegrationTests` hedef kalite akışını çalıştırır: örnekler dokuz ayrı filtre zinciriyle (kırpma, filigran + hız + döndürme, yakılan altyazı, 10-bit HEVC, birleştirilmiş dosyalar…) kodlanıp puanlanır, kuyruk bulduğu değerle kodlar, ölçüm yapılamadığında sabit kaliteye döner. Ayrı bir test her karenin kendi karşılığıyla karşılaştırıldığını doğrular (MKV ↔ MP4, 29,97 fps, görüntüsü geç başlayan dosya, kare arasından kesim, hız ve kare hızı değişikliği: 30 durum); kapsayıcılar zaman damgasını farklı yuvarladığı için kareler kayarsa puan çöker. `libvmaf` her FFmpeg derlemesinde bulunmadığı için akış SSIM ile sınanır (aynı filtre zinciri, yalnızca son filtre farklı); gerçek VMAF testi `libvmaf` varsa çalışır, yoksa atlanır. `PreviewTests` önizlemenin iki karesini gerçek FFmpeg ile üretir ve aynı anı gösterdiklerini ölçer: kaynak karesi kodlanmış kareyle ve bir sonraki kareyle karşılaştırılır, doğru kare belirgin biçimde daha yakın çıkmalıdır (kırpma + ölçek + döndürme, hız, kare hızı sınırı, kesim, 29,97 fps, MKV ↔ MP4); otomatik kırpmanın bulduğu kadraj ve birleştirilmiş dosyalar (ek yeri dahil) ayrıca sınanır. `FFmpegInstallerTests` indirmeyi sahte bir sunucuya karşı sınar: tutmayan sağlama toplamı, çalışmayan dosya, eksik arşiv ve iptal durumlarında çalışan kurulumun yerinde kaldığını doğrular. `ThemePaletteTests` iki renk paletini düz metin olarak okur: aynı anahtarları tanımlamalı, ekranların istediği her renk palette bulunmalı (eksik renk çalışırken hata vermez, yalnızca boş kalır) ve yazı ile zemin çiftleri WCAG AA karşıtlığını tutmalıdır. `SingleInstanceTests` tek kopya çalışmayı sınar: yalnızca ilk kopya sahip olur, sonrakiler dosyalarını ona yollar, aynı anda başlayan 20 kopyanın hiçbiri dosyasını kaybetmez, bozuk bir ileti dinlemeyi durdurmaz. `LocalizationTests` İngilizce arayüzü korur: kaynak kodu ve ekranları düz metin olarak tarar, çevirisi olmayan tek bir metinde düşer ve eksik kaydı yapıştırmaya hazır biçimde yazar; çevirilerdeki yer tutucuları, baştaki ve sondaki boşlukları, başka bir yazıyı anan iletilerin o yazının çevirisini kullandığını, kullanılmayan kayıt kalmadığını ve XAML'de çeviriden kaçan düz metin olmadığını da denetler.
+**Çekirdek (363 test, her platformda).** `IntegrationTests`, PATH'te FFmpeg varsa gerçek dosyalar üretip 9 ön ayarla kuyruğu çalıştırır (iki geçişli loudnorm, altyazı yakma, yanındaki .srt'yi MKV'ye ekleme, klasör yapısını koruma + Türkçe karakter çevirisi, CSV rapor, VP9 iki geçişli hedef boyut, otomatik kırpma, iptal). `QueueEngineTests` kuyruk motorunu yine gerçek FFmpeg ile sınar: çalışırken ekleme, sıra değiştirme, tek işi durdurma, duraklatma, bekleyen işin ayarını değiştirme. `FeatureIntegrationTests` iki dilli bir kaynak üretip dile göre parça seçimini, kırpma + hız + karartma + filigranı, GIF'i ve ek codec'leri (DNxHR, AC-3, ALAC, Vorbis) çalıştırır ve çıktıyı ffprobe ile ölçer. FFmpeg yoksa bu testler atlanır. `MergeIntegrationTests` aynı biçimli iki kaydı kopyalayarak, yatay MP4 + dikey WebM + sessiz 720p'yi ortak tuvalde ve MP3 + FLAC'ı ses olarak birleştirip sonucu ölçer. `QualityIntegrationTests` hedef kalite akışını çalıştırır: örnekler dokuz ayrı filtre zinciriyle (kırpma, filigran + hız + döndürme, yakılan altyazı, 10-bit HEVC, birleştirilmiş dosyalar…) kodlanıp puanlanır, kuyruk bulduğu değerle kodlar, ölçüm yapılamadığında sabit kaliteye döner. Ayrı bir test her karenin kendi karşılığıyla karşılaştırıldığını doğrular (MKV ↔ MP4, 29,97 fps, görüntüsü geç başlayan dosya, kare arasından kesim, hız ve kare hızı değişikliği: 30 durum); kapsayıcılar zaman damgasını farklı yuvarladığı için kareler kayarsa puan çöker. `libvmaf` her FFmpeg derlemesinde bulunmadığı için akış SSIM ile sınanır (aynı filtre zinciri, yalnızca son filtre farklı); gerçek VMAF testi `libvmaf` varsa çalışır, yoksa atlanır. `PreviewTests` önizlemenin iki karesini gerçek FFmpeg ile üretir ve aynı anı gösterdiklerini ölçer: kaynak karesi kodlanmış kareyle ve bir sonraki kareyle karşılaştırılır, doğru kare belirgin biçimde daha yakın çıkmalıdır (kırpma + ölçek + döndürme, hız, kare hızı sınırı, kesim, 29,97 fps, MKV ↔ MP4); otomatik kırpmanın bulduğu kadraj ve birleştirilmiş dosyalar (ek yeri dahil) ayrıca sınanır. `FFmpegInstallerTests` indirmeyi sahte bir sunucuya karşı sınar: tutmayan sağlama toplamı, çalışmayan dosya, eksik arşiv ve iptal durumlarında çalışan kurulumun yerinde kaldığını doğrular. `ArchiveTests` arşiv küçültmeyi sınar: hangi kaynağın atlanacağı (aynı ya da daha yeni codec; görüntüyü değiştiren işte atlanmaz), çıktının hangi oranda tutulacağı ve “orijinalin yerine” düzeninde çıktı yolunun nasıl çıkacağı saf birim testleridir; gerçek FFmpeg ile de küçülmeyen çıktının silinip kaynağın yerinde kaldığı, ölçümün kazanç göstermediği dosyada asıl kodlamanın hiç başlamadığı, yerine yazarken orijinalin `ad.orijinal` adıyla ya da arşiv klasöründe (var olan dosyanın üzerine yazmadan) saklandığı ve çıktı reddedilince ya da kodlama bozulunca klasörde hiçbir şeyin değişmediği doğrulanır. `AppPathsTests` uygulamanın yalnızca kendi klasörüne yazdığını korur: veri, geçici dosya ve FFmpeg yollarının hepsi uygulama klasörünün altındadır, kaynak kodda `%TEMP%` ya da `%AppData%`'ya uzanan tek bir satır testi düşürür, eski sürümlerin verileri taşınır (var olan verinin üzerine yazılmadan) ve eski klasörler silinir. `ThemePaletteTests` iki renk paletini düz metin olarak okur: aynı anahtarları tanımlamalı, ekranların istediği her renk palette bulunmalı (eksik renk çalışırken hata vermez, yalnızca boş kalır) ve yazı ile zemin çiftleri WCAG AA karşıtlığını tutmalıdır. `SingleInstanceTests` tek kopya çalışmayı sınar: yalnızca ilk kopya sahip olur, sonrakiler dosyalarını ona yollar, aynı anda başlayan 20 kopyanın hiçbiri dosyasını kaybetmez, bozuk bir ileti dinlemeyi durdurmaz. `LocalizationTests` İngilizce arayüzü korur: kaynak kodu ve ekranları düz metin olarak tarar, çevirisi olmayan tek bir metinde düşer ve eksik kaydı yapıştırmaya hazır biçimde yazar; çevirilerdeki yer tutucuları, baştaki ve sondaki boşlukları, başka bir yazıyı anan iletilerin o yazının çevirisini kullandığını, kullanılmayan kayıt kalmadığını ve XAML'de çeviriden kaçan düz metin olmadığını da denetler.
 
-**Arayüz (yalnızca Windows).** `FFmpegBatchGui.App.Tests` ana pencereyi ekran dışında gerçekten açar, her sayfayı örnek veriyle gezer ve tek bir bağlama hatasında ya da istisnada düşer. XAML'deki eksik kaynak ya da adı değişmiş komut derlemede yakalanmadığı için vardır. Önizleme testi FFmpeg ile kısa bir klip üretir, onu kuyruğa gerçek yoldan ekler ve önizleme sayfasını uçtan uca çalıştırır: iki kare gelir, çizgi ve gerçek boyut görünümü denenir, kaydırıcı başka bir ana çekilir, sayfadan çıkınca süren kodlama bırakılır. Tepsi testleri simgeyi gerçekten kurar; pencerenin küçültülünce ve kapatılınca gizlendiğini, simge kapalıyken ise asla gizlenmediğini (geri getirilemezdi) doğrular. Tema testi açık pencerede temayı Ayarlar'daki seçiciden değiştirir: pencere yeniden açılmadan renk değiştirmeli, açık temada her sayfa hatasız açılmalı, koyuya dönünce her şey eski haline gelmelidir. `ExplorerMenuTests` sağ tık menüsünü geçici bir kayıt defteri anahtarında dener (makinenin menüsüne dokunmaz): her uzantıya ve klasörlere yazılır, silinince geride boş anahtar kalmaz, başkasının satırına dokunulmaz, taşınan kopya kaydını onarır, satırın yazısı arayüz diline uyar. İngilizce arayüz testi uygulamayı İngilizce kurar, bütün sayfaları gezer ve ekrandaki her yazıyı (görünen metin, ipucu, ekran okuyucu adı, sağ tık menüsü, açılır liste seçenekleri, tepsi menüsü) toplar: Türkçe kalan tek bir yazıda düşer ve onu adıyla söyler. Kurulum denetimi de sağ tık menüsündeki yazının dilini okur; böylece çevirilerin tek dosyalık pakete girdiği görülür. Linux/macOS'ta proje derlenir, `dotnet test` onu atlar.
+**Arayüz (yalnızca Windows).** `FFmpegBatchGui.App.Tests` ana pencereyi ekran dışında gerçekten açar, her sayfayı örnek veriyle gezer ve tek bir bağlama hatasında ya da istisnada düşer. XAML'deki eksik kaynak ya da adı değişmiş komut derlemede yakalanmadığı için vardır. Önizleme testi FFmpeg ile kısa bir klip üretir, onu kuyruğa gerçek yoldan ekler ve önizleme sayfasını uçtan uca çalıştırır: iki kare gelir, çizgi ve gerçek boyut görünümü denenir, kaydırıcı başka bir ana çekilir, sayfadan çıkınca süren kodlama bırakılır. Tepsi testleri simgeyi gerçekten kurar; pencerenin küçültülünce ve kapatılınca gizlendiğini, simge kapalıyken ise asla gizlenmediğini (geri getirilemezdi) doğrular. Ön ayar kutusu testi, başka sayfalara gidip dönünce ve yeni ön ayar eklenince kutunun seçili ön ayarı göstermeyi sürdürdüğünü doğrular (liste boşaltılıp yeniden doldurulduğunda kutu boş kalıyordu). Tema testi açık pencerede temayı Ayarlar'daki seçiciden değiştirir: pencere yeniden açılmadan renk değiştirmeli, açık temada her sayfa hatasız açılmalı, koyuya dönünce her şey eski haline gelmelidir. `ExplorerMenuTests` sağ tık menüsünü geçici bir kayıt defteri anahtarında dener (makinenin menüsüne dokunmaz): her uzantıya ve klasörlere yazılır, silinince geride boş anahtar kalmaz, başkasının satırına dokunulmaz, taşınan kopya kaydını onarır, satırın yazısı arayüz diline uyar. İngilizce arayüz testi uygulamayı İngilizce kurar, bütün sayfaları gezer ve ekrandaki her yazıyı (görünen metin, ipucu, ekran okuyucu adı, sağ tık menüsü, açılır liste seçenekleri, tepsi menüsü) toplar: Türkçe kalan tek bir yazıda düşer ve onu adıyla söyler. Kurulum denetimi de sağ tık menüsündeki yazının dilini okur; böylece çevirilerin tek dosyalık pakete girdiği görülür. Linux/macOS'ta proje derlenir, `dotnet test` onu atlar.
 
 ## Yol haritası
 
@@ -143,6 +187,9 @@ dotnet test
 - [x] Açık tema (koyu, açık ya da Windows ile aynı)
 - [x] Tek kopya çalışma, Explorer sağ tık menüsü (“FFmpeg Batch GUI ile dönüştür”)
 - [x] Kurulum paketi ve GitHub Release akışı
+- [x] Arşiv küçültme: küçülmeyen çıktıyı atma, verimli kaynağı atlama, orijinalin yerine yazma, ölçerek kalite bulan AV1 / HEVC ön ayarları
+- [x] Kuyruğu sıralama, çıktının yerini önceden gösterme, kesim anını dk:sn olarak yazma
+- [x] Yalnızca kendi klasörüne yazma (taşınabilir): veriler, geçici dosyalar ve indirilen FFmpeg uygulamanın klasöründe
 - [x] İngilizce arayüz (Türkçe metin anahtar, karşılıklar `Strings.en.resx` içinde; dil Ayarlar'dan seçilir)
 
 ## Lisans notu

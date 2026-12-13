@@ -19,6 +19,16 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => OnWindowStateChanged();
     }
 
+    /// <summary>
+    /// Sayfa değişti: yeni sayfa kısa sürede belirir. Olay alt öğelerden de kabarır (önizlemedeki kareler de
+    /// "hedef güncellendi" bildirir); yalnızca sayfa yuvasının kendi bağlaması dikkate alınır.
+    /// </summary>
+    private void OnPageChanged(object? sender, System.Windows.Data.DataTransferEventArgs e)
+    {
+        if (!ReferenceEquals(e.TargetObject, PageHost) || e.Property != ContentControl.ContentProperty) return;
+        PageHost.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)));
+    }
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);

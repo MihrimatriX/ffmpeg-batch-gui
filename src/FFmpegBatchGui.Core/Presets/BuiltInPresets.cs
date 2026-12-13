@@ -81,6 +81,37 @@ public static class BuiltInPresets
                 s.Container = Container.Mov; s.Video.Codec = VideoCodec.DnxHr; s.Video.DnxHrProfile = DnxHrProfile.Hq;
                 s.Audio.Codec = AudioCodec.Pcm; s.Metadata.FastStart = false;
             }),
+        // Arşiv küçültme: en çok sıkıştırma, en az kalite kaybı. Kalite her video için ölçülerek bulunur (sabit bir
+        // değer kimi videoda gereksiz büyük, kimi videoda bozuk sonuç verir); işlemci kodlayıcıları aynı kalitede
+        // ekran kartından belirgin biçimde küçük dosya üretir; ses yeniden kodlanmaz (kayıplıdan kayıplıya çevirmek
+        // yer kazandırmadan kalite götürür).
+        P("archive-av1-vmaf95", Loc.T("Arşiv küçültme · AV1 (en küçük dosya)"), Loc.T("Arşiv"), Tag("arsivav1", "archiveav1"),
+            Loc.T("En çok yer kazandıran seçenek. Kaynaktan ayırt edilemeyen kaliteyi her video için ölçerek bulur (VMAF 95) ve işlemciyle kodlar; yavaştır. Ses, altyazı ve bölümler aynen kopyalanır."),
+            s =>
+            {
+                s.Container = Container.Mkv; s.Video.Codec = VideoCodec.Av1; s.Video.Backend = EncoderBackend.Cpu; s.Video.TenBit = true;
+                s.Video.Speed = SpeedPreset.Slow; s.Video.Quality = 30;
+                s.Video.RateControl = RateControl.TargetQuality; s.Video.TargetVmaf = 95;
+                s.Audio.Codec = AudioCodec.Copy; s.Subtitles.Mode = SubtitleMode.Keep;
+            }),
+        P("archive-hevc-vmaf95", Loc.T("Arşiv küçültme · HEVC (her cihazda oynar)"), Loc.T("Arşiv"), Tag("arsivhevc", "archivehevc"),
+            Loc.T("AV1 oynatamayan televizyon ve telefonlar için. Kaliteyi her video için ölçerek bulur (VMAF 95) ve işlemciyle kodlar. Ses, altyazı ve bölümler aynen kopyalanır."),
+            s =>
+            {
+                s.Container = Container.Mkv; s.Video.Codec = VideoCodec.Hevc; s.Video.Backend = EncoderBackend.Cpu; s.Video.TenBit = true;
+                s.Video.Speed = SpeedPreset.Slow; s.Video.Quality = 22;
+                s.Video.RateControl = RateControl.TargetQuality; s.Video.TargetVmaf = 95;
+                s.Audio.Codec = AudioCodec.Copy; s.Subtitles.Mode = SubtitleMode.Keep;
+            }),
+        P("archive-hevc-gpu", Loc.T("Arşiv küçültme · hızlı (ekran kartı)"), Loc.T("Arşiv"), Tag("arsivhizli", "archivefast"),
+            Loc.T("Çok büyük arşivler için: ekran kartıyla kat kat hızlı biter, ama aynı kalitede dosya işlemciyle kodlanandan büyük olur. Kalite yine ölçülerek bulunur (VMAF 95)."),
+            s =>
+            {
+                s.Container = Container.Mkv; s.Video.Codec = VideoCodec.Hevc; s.Video.TenBit = true;
+                s.Video.Speed = SpeedPreset.Slow; s.Video.Quality = 24;
+                s.Video.RateControl = RateControl.TargetQuality; s.Video.TargetVmaf = 95;
+                s.Audio.Codec = AudioCodec.Copy; s.Subtitles.Mode = SubtitleMode.Keep;
+            }),
         P("archive-hevc-10", Loc.T("Arşiv · HEVC 10-bit"), Loc.T("Arşiv"), Tag("arsiv", "archive"), Loc.T("Tüm ses ve altyazılar korunur, MKV."),
             s =>
             {

@@ -349,6 +349,15 @@ public sealed class BatchEngine
             job.StartedAt = DateTime.Now;
             _running[job.Id] = job;
 
+            // Arşiv küçültme: zaten verimli kodlanmış kaynak yeniden kodlanmaz.
+            if (encoder is not null && encoder.Name != "copy" && ArchivePolicy.SkipReason(s, media, options) is { } alreadyEfficient)
+            {
+                job.Error = alreadyEfficient;
+                job.AppendLog(alreadyEfficient);
+                job.Status = JobStatus.Skipped;
+                return;
+            }
+
             // Çıktı yolu
             string? output;
             lock (_reservedOutputs)
@@ -384,7 +393,7 @@ public sealed class BatchEngine
                     : Loc.T("{0} dosya farklı biçimde ({1}); ilk dosyanın boyutuna getirilip birleştiriliyor.", media.Parts.Count, media.MergeDifference));
                 if (media.Merge == MergeMode.Demuxer)
                 {
-                    concatList = Path.Combine(Path.GetTempPath(), "ffbatch_" + job.Id.ToString("N") + "_liste.txt");
+                    concatList = AppPaths.TempPath("ffbatch_" + job.Id.ToString("N") + "_liste.txt");
                     // BOM yazılmaz: liste ayrıştırıcısı ilk satırı tanımaz.
                     await File.WriteAllTextAsync(concatList, MergePlan.ListFile(media.Parts.Select(p => p.Path)), new System.Text.UTF8Encoding(false), ct).ConfigureAwait(false);
                 }
@@ -407,9 +416,12 @@ public sealed class BatchEngine
                                            : Loc.T("Ölçülen yükseklik: {0:0.0} LUFS, tepe {1:0.0} dBTP", loud.InputI, loud.InputTp));
             }
 
+            // Küçülme denetimi yalnızca çıktı kaynakla aynı içeriği taşıyorsa anlamlıdır (kesme, hız, birleştirme yoksa).
+            var mustShrink = options.KeepOnlyIfSmaller && ArchivePolicy.IsComparable(s, media);
+
             if (s.Video.RateControl == RateControl.TargetQuality && encoder is not null && encoder.Name != "copy")
             {
-                await FindQualityAsync(job, new BuildRequest
+                var predictedVideo = await FindQualityAsync(job, new BuildRequest
                 {
                     Media = media,
                     Settings = s,
@@ -419,10 +431,26 @@ public sealed class BatchEngine
                     SidecarSubtitle = sidecar,
                     ConcatList = concatList
                 }, options, ct).ConfigureAwait(false);
+
+                // Ölçülen örnekler, bulunan kaliteyle dosyanın ne kadar tutacağını da söyler. İstenen kazanç açık
+                // farkla tutmuyorsa saatler sürecek kodlamaya hiç başlanmaz.
+                if (mustShrink && predictedVideo is > 0)
+                {
+                    var predicted = predictedVideo.Value
+                                    + (long)(TargetSizeCalculator.AudioKbpsTotal(s, media) * 125.0 * TargetSizeCalculator.EffectiveDuration(s, media).TotalSeconds);
+                    if (ArchivePolicy.IsHopeless(media.SizeBytes, predicted, options.MinSavingPercent))
+                    {
+                        job.Error = Loc.T("Ölçüme göre bu kalitede dosya yaklaşık {0} tutacak (şimdi {1}); en az %{2} kazanç sağlanamıyor. Kodlanmadı, orijinal yerinde.",
+                            FormatBytes(predicted), FormatBytes(media.SizeBytes), options.MinSavingPercent);
+                        job.AppendLog(job.Error);
+                        job.Status = JobStatus.Skipped;
+                        return;
+                    }
+                }
             }
 
             var twoPass = s.Video.TwoPass && s.Video.UsesBitrate && encoder?.Name is "libx264" or "libx265" or "libvpx-vp9";
-            passLog = twoPass ? Path.Combine(Path.GetTempPath(), "ffbatch_" + job.Id.ToString("N")) : null;
+            passLog = twoPass ? AppPaths.TempPath("ffbatch_" + job.Id.ToString("N")) : null;
 
             var ext = Path.GetExtension(output);
             tempOutput = Path.Combine(outDir, Path.GetFileNameWithoutExtension(output) + ".part" + ext);
@@ -507,7 +535,9 @@ public sealed class BatchEngine
             }
 
             job.Phase = null;
-            if (options.Verify)
+            // Orijinalin yerine yazılırken doğrulama kapatılamaz: bozuk bir çıktı için orijinal kenara çekilmez.
+            var replacing = options.Destination == DestinationMode.ReplaceSource && !job.IsMerged;
+            if (options.Verify || replacing)
             {
                 job.Phase = Loc.T("Doğrulanıyor");
                 var expectedAudio = TrackSelector.Audio(s, media).Count;
@@ -528,21 +558,70 @@ public sealed class BatchEngine
                 }
             }
 
-            File.Move(tempOutput, output, overwrite: options.Conflict == ConflictPolicy.Overwrite);
+            // Arşiv küçültme: yeterince küçülmeyen çıktı tutulmaz; kaynak olduğu gibi kalır.
+            var encodedBytes = new FileInfo(tempOutput).Length;
+            if (mustShrink && !ArchivePolicy.IsWorthKeeping(media.SizeBytes, encodedBytes, options.MinSavingPercent))
+            {
+                var saving = ArchivePolicy.SavingPercent(media.SizeBytes, encodedBytes);
+                job.Error = saving > 0
+                    ? Loc.T("Çıktı yalnızca %{0:0} küçük ({1} → {2}); en az %{3} isteniyordu. Çıktı silindi, orijinal yerinde.", saving, FormatBytes(media.SizeBytes), FormatBytes(encodedBytes), options.MinSavingPercent)
+                    : Loc.T("Çıktı kaynaktan küçük değil ({0} → {1}). Çıktı silindi, orijinal yerinde.", FormatBytes(media.SizeBytes), FormatBytes(encodedBytes));
+                job.AppendLog(job.Error);
+                job.Phase = null;
+                job.Status = JobStatus.Skipped;
+                return;   // .part dosyasını finally siler
+            }
+
+            // Tarihler kaynak kenara çekilmeden önce okunur.
+            DateTime? created = null, written = null;
+            if (options.PreserveFileDates)
+            {
+                try { created = File.GetCreationTime(job.SourcePath); written = File.GetLastWriteTime(job.SourcePath); }
+                catch (IOException) { }
+            }
+
+            var sourceHandled = false;
+            if (replacing)
+            {
+                // Çıktı kaynağın adını alacaksa önce orijinal kenara çekilmelidir; çekilemiyorsa hiçbir şeye dokunulmaz.
+                var sameFile = OutputPathResolver.PathEquals(output, job.SourcePath);
+                var aside = SetAside(job.SourcePath, options, keepMeansRename: true);
+                job.AppendLog(aside.Message);
+                if (!aside.Ok && sameFile)
+                {
+                    job.Error = Loc.T("Orijinal dosya kenara alınamadığı için çıktı yerine konmadı: ") + aside.Message;
+                    job.SuggestedFix = Loc.T("Dosya başka bir programda açık olabilir. Orijinal yerinde duruyor; kapatıp yeniden deneyin.");
+                    job.Status = JobStatus.Failed;
+                    return;
+                }
+                sourceHandled = true;
+                try { File.Move(tempOutput, output, overwrite: !sameFile && options.Conflict == ConflictPolicy.Overwrite); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Orijinal artık kenarda; kodlanmış dosya silinirse elde hiçbir şey kalmaz. Geçici adıyla bırakılır.
+                    job.Error = Loc.T("Çıktı yerine konamadı ({0}). Kodlanmış dosya şu adla duruyor: {1}", ex.Message, tempOutput);
+                    job.SuggestedFix = aside.Message;
+                    job.AppendLog(job.Error);
+                    tempOutput = null;
+                    job.Status = JobStatus.Failed;
+                    return;
+                }
+            }
+            else File.Move(tempOutput, output, overwrite: options.Conflict == ConflictPolicy.Overwrite);
             tempOutput = null;
 
-            if (options.PreserveFileDates)
+            if (created is not null && written is not null)
             {
                 try
                 {
-                    File.SetCreationTime(output, File.GetCreationTime(job.SourcePath));
-                    File.SetLastWriteTime(output, File.GetLastWriteTime(job.SourcePath));
+                    File.SetCreationTime(output, created.Value);
+                    File.SetLastWriteTime(output, written.Value);
                 }
                 catch (IOException) { }
             }
 
             job.OutputSize = new FileInfo(output).Length;
-            ApplySourceAction(job, options);
+            if (!sourceHandled) ApplySourceAction(job, options);
             job.Progress = 1;
             job.Remaining = TimeSpan.Zero;
             job.Phase = null;
@@ -579,27 +658,28 @@ public sealed class BatchEngine
     /// ayarlarına yazar; asıl kodlama o değerle yapılır. Arama yapılamazsa (ffmpeg'de libvmaf yok, ölçüm başarısız)
     /// iş durmaz: nedeni günlüğe yazılır ve kullanıcının "kalite seviyesi" ile devam edilir.
     /// </summary>
-    private async Task FindQualityAsync(ConversionJob job, BuildRequest request, BatchOptions options, CancellationToken ct)
+    /// <returns>Bulunan kaliteyle görüntünün tutacağı tahmini bayt; arama yapılamadıysa null.</returns>
+    private async Task<long?> FindQualityAsync(ConversionJob job, BuildRequest request, BatchOptions options, CancellationToken ct)
     {
         var s = request.Settings;
-        if (QualityScale.For(request.Encoder) is not { } scale) return;
+        if (QualityScale.For(request.Encoder) is not { } scale) return null;
         var fallback = Loc.T("“Kalite seviyesi”ndeki değer ({0} {1}) kullanılacak.", scale.Label, s.Video.Quality);
 
         if (QualityMetricFor(_catalog()) is not { } metric)
         {
             job.AppendLog(Loc.T("Uyarı: Bu FFmpeg derlemesinde VMAF ölçümü (libvmaf) yok; hedef kalite aranamıyor. ") + fallback
                           + Loc.T(" Ayarlar ekranındaki “FFmpeg'i indir” düğmesinin kurduğu derlemede bu ölçüm vardır."));
-            return;
+            return null;
         }
         var samples = QualitySearch.PlanSamples(s, request.Media);
         if (samples.Count == 0)
         {
             job.AppendLog(Loc.T("Uyarı: Videonun süresi bilinmediği için hedef kalite aranamıyor. ") + fallback);
-            return;
+            return null;
         }
 
         var ffmpeg = _ffmpeg;
-        var workDir = Path.Combine(Path.GetTempPath(), "ffbatch_" + job.Id.ToString("N") + "_kalite");
+        var workDir = AppPaths.TempPath("ffbatch_" + job.Id.ToString("N") + "_kalite");
         var sw = Stopwatch.StartNew();
 
         // Örnek kodlamaları ve ölçümler de asıl kodlama gibi yönetilir: duraklatılabilir, iptal edilebilir, takılırsa durdurulur.
@@ -646,19 +726,22 @@ public sealed class BatchEngine
             if (found is null)
             {
                 job.AppendLog(Loc.T("Uyarı: Kalite ölçülemedi. ") + fallback);
-                return;
+                return null;
             }
 
             s.Video.Quality = found.Quality;
             job.EncoderUsed = $"{request.Encoder!.Name} · {scale.Label} {found.Quality}";
-            var megabytes = QualitySearch.EstimateVideoBytes(found, samples, s, request.Media) / 1048576.0;
+            var estimated = QualitySearch.EstimateVideoBytes(found, samples, s, request.Media);
+            var megabytes = estimated / 1048576.0;
             job.AppendLog(found.Reached
                 ? Loc.T("Seçilen kalite: {0} {1} ({2} {3:0.0}; {4} deneme, {5:0} sn). Görüntü yaklaşık {6:0.#} MB tutacak.", scale.Label, found.Quality, metric.Name, found.Score, found.Probes.Count, sw.Elapsed.TotalSeconds, megabytes)
                 : Loc.T("Uyarı: Hedef {0} {1:0.#} değerine bu kodlayıcıyla ulaşılamadı; en yakın sonuç olan {2} {3} ({4} {5:0.0}) kullanılacak.", metric.Name, target, scale.Label, found.Quality, metric.Name, found.Score));
+            return estimated;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             job.AppendLog(Loc.T("Uyarı: Kalite araması yarıda kaldı ({0}). ", ex.Message) + fallback);
+            return null;
         }
         finally
         {
@@ -731,36 +814,75 @@ public sealed class BatchEngine
 
     private static void ApplySourceAction(ConversionJob job, BatchOptions o)
     {
+        if (o.Source == SourceAction.Keep) return;
         // Birleştirilmiş işte kaynak tek dosya değildir: bütün parçalar aynı işlemi görür.
         IEnumerable<string> sources = job.IsMerged ? job.Parts : [job.SourcePath];
-        foreach (var source in sources)
+        foreach (var source in sources) job.AppendLog(SetAside(source, o, keepMeansRename: false).Message);
+    }
+
+    /// <summary>
+    /// Kaynak dosyayı ayara göre kenara çeker: arşiv klasörüne taşır ya da Geri Dönüşüm Kutusu'na gönderir.
+    /// <paramref name="keepMeansRename"/> (orijinalin yerine yazılırken): "olduğu gibi bırak" seçiliyse dosya silinmez,
+    /// aynı klasörde <c>ad.orijinal.uzantı</c> adını alır; böylece çıktı onun adını kullanabilir.
+    /// Hiçbir durumda dosya kalıcı olarak silinmez.
+    /// </summary>
+    internal static (bool Ok, string Message) SetAside(string source, BatchOptions o, bool keepMeansRename)
+    {
+        try
         {
-            try
+            switch (o.Source)
             {
-                switch (o.Source)
-                {
-                    case SourceAction.MoveToArchive:
-                        var archive = string.IsNullOrWhiteSpace(o.ArchiveFolder)
-                            ? Path.Combine(Path.GetDirectoryName(source)!, Loc.T("Arşiv"))
-                            : o.ArchiveFolder;
-                        Directory.CreateDirectory(archive);
-                        var target = Path.Combine(archive, Path.GetFileName(source));
-                        if (!File.Exists(target)) File.Move(source, target);
-                        job.AppendLog(Loc.T("Kaynak arşive taşındı: ") + target);
-                        break;
-                    case SourceAction.RecycleBin when OperatingSystem.IsWindows():
-                        Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(source,
-                            Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-                            Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-                        job.AppendLog(Loc.T("Kaynak Geri Dönüşüm Kutusu'na gönderildi: ") + Path.GetFileName(source));
-                        break;
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                job.AppendLog(Loc.T("Kaynak dosya taşınamadı: ") + ex.Message);
+                case SourceAction.MoveToArchive:
+                    var archive = string.IsNullOrWhiteSpace(o.ArchiveFolder)
+                        ? Path.Combine(Path.GetDirectoryName(source)!, Loc.T("Arşiv"))
+                        : o.ArchiveFolder;
+                    Directory.CreateDirectory(archive);
+                    var target = Unused(Path.Combine(archive, Path.GetFileName(source)));
+                    File.Move(source, target);
+                    return (true, Loc.T("Kaynak arşive taşındı: ") + target);
+
+                case SourceAction.RecycleBin when OperatingSystem.IsWindows():
+                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(source,
+                        Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                        Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                    return (true, Loc.T("Kaynak Geri Dönüşüm Kutusu'na gönderildi: ") + Path.GetFileName(source));
+
+                case SourceAction.RecycleBin:
+                    return (false, Loc.T("Geri Dönüşüm Kutusu yalnızca Windows'ta kullanılabilir."));
+
+                default:
+                    if (!keepMeansRename) return (true, "");
+                    var renamed = Unused(Path.Combine(Path.GetDirectoryName(source)!,
+                        Path.GetFileNameWithoutExtension(source) + Loc.T(".orijinal") + Path.GetExtension(source)));
+                    File.Move(source, renamed);
+                    return (true, Loc.T("Orijinal şu adla saklandı: ") + Path.GetFileName(renamed));
             }
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            return (false, Loc.T("Kaynak dosya taşınamadı: ") + ex.Message);
+        }
+    }
+
+    /// <summary>Yol doluysa adın sonuna numara ekler (film.mkv → film_2.mkv); var olan dosyanın üzerine yazılmaz.</summary>
+    private static string Unused(string path)
+    {
+        if (!File.Exists(path)) return path;
+        var dir = Path.GetDirectoryName(path)!;
+        var name = Path.GetFileNameWithoutExtension(path);
+        var ext = Path.GetExtension(path);
+        for (var i = 2; i < 10_000; i++)
+        {
+            var numbered = Path.Combine(dir, $"{name}_{i}{ext}");
+            if (!File.Exists(numbered)) return numbered;
+        }
+        return path;
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        var mb = bytes / 1048576.0;
+        return mb >= 1024 ? (mb / 1024).ToString("0.0", Loc.Culture) + " GB" : mb.ToString(mb < 10 ? "0.0" : "0", Loc.Culture) + " MB";
     }
 
     private static void TryWriteReport(IReadOnlyList<ConversionJob> jobs)

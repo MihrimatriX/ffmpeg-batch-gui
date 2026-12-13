@@ -97,11 +97,17 @@ public sealed class SettingItemViewModel : ObservableObject
 
     public string NumberText
     {
-        get => Def.Get(_target()) is double d ? d.ToString("0.###", CultureInfo.CurrentCulture) : "";
+        get => Def.Get(_target()) is double d ? Def.IsTime ? Format.Time(d) : d.ToString("0.###", CultureInfo.CurrentCulture) : "";
         set
         {
             var t = value?.Trim().Replace(',', '.') ?? "";
             if (t.Length == 0) Write(null);
+            else if (Def.IsTime)
+            {
+                // Okunamayan yazı ayarı değiştirmez; kutu eski değere döner.
+                if (Format.TryParseTime(t, out var seconds)) Write(seconds);
+                else OnPropertyChanged();
+            }
             else if (double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && d >= 0) Write(d);
         }
     }

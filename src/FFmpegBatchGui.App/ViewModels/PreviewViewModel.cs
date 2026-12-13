@@ -113,7 +113,7 @@ public sealed partial class PreviewViewModel : ObservableObject
 
         IsBusy = true;
         Status = Loc.T("Örnek kodlanıyor…");
-        var dir = Path.Combine(Path.GetTempPath(), "ffbatch_onizleme_" + Guid.NewGuid().ToString("N"));
+        var dir = AppPaths.TempPath("ffbatch_onizleme_" + Guid.NewGuid().ToString("N"));
         try
         {
             Directory.CreateDirectory(dir);

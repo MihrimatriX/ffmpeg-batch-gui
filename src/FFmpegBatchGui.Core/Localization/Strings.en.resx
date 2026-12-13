@@ -342,10 +342,6 @@
     <value>Skipped</value>
     <comment>Atlandı</comment>
   </data>
-  <data name="s5CFCBA5D562AFE77" xml:space="preserve">
-    <value>Search settings</value>
-    <comment>Ayar ara</comment>
-  </data>
   <data name="s81B3FB206784027D" xml:space="preserve">
     <value>Search settings: keyint, loudnorm, HDR…</value>
     <comment>Ayar ara: keyint, loudnorm, HDR…</comment>
@@ -2154,10 +2150,6 @@ Yine de çıkılsın mı?</comment>
     <value>NVENC · graphics card</value>
     <comment>NVENC · ekran kartı</comment>
   </data>
-  <data name="sDBE444BDF8D95DF8" xml:space="preserve">
-    <value>Converts to</value>
-    <comment>Ne olacak</comment>
-  </data>
   <data name="sAE363D6B69425043" xml:space="preserve">
     <value>Where to save?</value>
     <comment>Nereye kaydedilsin?</comment>
@@ -2634,10 +2626,6 @@ Yine de çıkılsın mı?</comment>
     <value>Batch</value>
     <comment>Toplu işlem</comment>
   </data>
-  <data name="s531AE59B889EFD1A" xml:space="preserve">
-    <value>All settings (codec, color, audio, subtitles…)</value>
-    <comment>Tüm ayarlar (codec, renk, ses, altyazı…)</comment>
-  </data>
   <data name="sA40ADDE32EFB55E8" xml:space="preserve">
     <value>Saved from the All settings page.</value>
     <comment>Tüm ayarlar ekranından kaydedildi.</comment>
@@ -2853,10 +2841,6 @@ Yine de çıkılsın mı?</comment>
   <data name="s808551FACAA81844" xml:space="preserve">
     <value>Same as Windows</value>
     <comment>Windows ile aynı</comment>
-  </data>
-  <data name="s1A24717D5615FAC5" xml:space="preserve">
-    <value>About 150 MB is downloaded (BtbN GPL build: SVT-AV1, zscale, libvmaf and all hardware encoders). After the file is tested and verified it is installed into your user folder; no administrator rights are needed.</value>
-    <comment>Yaklaşık 150 MB indirilir (BtbN GPL derlemesi: SVT-AV1, zscale, libvmaf ve tüm donanım kodlayıcıları). Dosya denenip doğrulandıktan sonra kullanıcı klasörünüze kurulur; yönetici izni gerekmez.</comment>
   </data>
   <data name="sF3BFC1AD161C138A" xml:space="preserve">
     <value>Only embedded subtitles in these languages are kept; when burning in, the first language found is used (empty = all)</value>
@@ -3165,10 +3149,6 @@ Yine de çıkılsın mı?</comment>
   <data name="s283332A4A77EC226" xml:space="preserve">
     <value>no audio</value>
     <comment>ses yok</comment>
-  </data>
-  <data name="s0A1D29BF887DF16D" xml:space="preserve">
-    <value>settings.json, presets.json, queue.json and the thumbnail cache are here. The queue is saved when the app closes and restored when it opens.</value>
-    <comment>settings.json, presets.json, queue.json ve küçük resim önbelleği burada. Kuyruk, uygulama kapanırken kaydedilir ve açılışta geri yüklenir.</comment>
   </data>
   <data name="s8320AFE4786B1BDF" xml:space="preserve">
     <value>s</value>
@@ -3510,10 +3490,6 @@ Yine de çıkılsın mı?</comment>
     <value>Priority</value>
     <comment>Öncelik</comment>
   </data>
-  <data name="sEED022CF088AFBB1" xml:space="preserve">
-    <value>Preview (source / output)</value>
-    <comment>Önizle (kaynak / çıktı)</comment>
-  </data>
   <data name="sCE599816ACB545E3" xml:space="preserve">
     <value>The file must be analyzed before it can be previewed.</value>
     <comment>Önizleme için dosyanın analiz edilmiş olması gerekir.</comment>
@@ -3765,5 +3741,169 @@ Yine de çıkılsın mı?</comment>
   <data name="s1401967043081FAC" xml:space="preserve">
     <value>Preset “{0}” saved.</value>
     <comment>“{0}” ön ayarı kaydedildi.</comment>
+  </data>
+  <data name="sD937955B0324DF98" xml:space="preserve">
+    <value>In place of the original</value>
+    <comment>Orijinalin yerine</comment>
+  </data>
+  <data name="s7E1A8CCCF4964BA2" xml:space="preserve">
+    <value>The output takes the name and place of the source; for shrinking an archive in place</value>
+    <comment>Çıktı kaynağın adını ve yerini alır; arşivi yerinde küçültmek için</comment>
+  </data>
+  <data name="s41C5156492E064C5" xml:space="preserve">
+    <value>s or min:s</value>
+    <comment>sn ya da dk:sn</comment>
+  </data>
+  <data name="sB12F1FE7F3E7084C" xml:space="preserve">
+    <value>The output is written to the source's folder under the source's name; the name template is not used. The output is always verified, and only then is the original set aside.</value>
+    <comment>Çıktı, kaynağın klasörüne kaynağın adıyla yazılır; ad şablonu kullanılmaz. Çıktı her zaman doğrulanır ve orijinal ancak ondan sonra kenara çekilir.</comment>
+  </data>
+  <data name="s3BCDACCE38C84979" xml:space="preserve">
+    <value>The “Originals” setting below decides where the original goes: the Recycle Bin or the archive folder. With “Leave as is” it is not deleted; it is kept in the same folder as “name.original.ext”.</value>
+    <comment>Orijinalin nereye gideceğini aşağıdaki “Orijinaller” ayarı belirler: Geri Dönüşüm Kutusu ya da arşiv klasörü. “Olduğu gibi bırak” seçiliyse silinmez, aynı klasörde “ad.orijinal.uzantı” adıyla saklanır.</comment>
+  </data>
+  <data name="s1F0B077A4C98377B" xml:space="preserve">
+    <value>Shrinking an archive</value>
+    <comment>Arşivi küçültme</comment>
+  </data>
+  <data name="sE88DC5890477859D" xml:space="preserve">
+    <value>Every re-encode costs a little quality; pay that price only for files that actually get smaller</value>
+    <comment>Yeniden kodlamak her seferinde biraz kalite götürür; bu kayıp yalnızca karşılığında yer kazanılan dosyalarda ödensin</comment>
+  </data>
+  <data name="sF064904201CE9E51" xml:space="preserve">
+    <value>Keep the original when the file does not shrink enough</value>
+    <comment>Yeterince küçülmeyen dosyada orijinali koru</comment>
+  </data>
+  <data name="sE38FE45063FFE823" xml:space="preserve">
+    <value>If the output is not enough smaller than the source it is deleted, the source is left untouched and the file is marked “Skipped”. With target-quality presets this is known right after the measurement, before the long encode starts.</value>
+    <comment>Çıktı kaynaktan yeterince küçük değilse silinir, kaynağa dokunulmaz ve dosya “Atlandı” olarak işaretlenir. Hedef kalite ön ayarlarında bu, ölçümden hemen sonra, uzun kodlama başlamadan anlaşılır.</comment>
+  </data>
+  <data name="s3D67FABA130FD5AA" xml:space="preserve">
+    <value>Minimum saving</value>
+    <comment>En az kazanç</comment>
+  </data>
+  <data name="s869CE40469F6D36E" xml:space="preserve">
+    <value>The output must be at least this much smaller than the source</value>
+    <comment>Çıktı kaynaktan en az bu kadar küçük olmalı</comment>
+  </data>
+  <data name="sE92131FAD9B3F4C5" xml:space="preserve">
+    <value>Skip files that are already efficiently encoded</value>
+    <comment>Zaten verimli kodlanmış dosyaları atla</comment>
+  </data>
+  <data name="s4258F284350158A0" xml:space="preserve">
+    <value>A source already in the target codec or a newer one (HEVC → HEVC, AV1 → HEVC) is not re-encoded. When you add the same folder again, files that were shrunk earlier are filtered out the same way.</value>
+    <comment>Kaynak hedefle aynı ya da daha yeni bir codec'teyse (HEVC → HEVC, AV1 → HEVC) yeniden kodlanmaz. Aynı klasörü ikinci kez eklediğinizde daha önce küçültülen dosyalar da böyle elenir.</comment>
+  </data>
+  <data name="s56C11BC8D2BE4C27" xml:space="preserve">
+    <value>Reorders the queue; files are converted in this order</value>
+    <comment>Kuyruğu yeniden dizer; dosyalar bu sırayla dönüştürülür</comment>
+  </data>
+  <data name="s4437ECA4AF6039D0" xml:space="preserve">
+    <value>Sort</value>
+    <comment>Sırala</comment>
+  </data>
+  <data name="sE25E294BD34609EC" xml:space="preserve">
+    <value>By name</value>
+    <comment>Ada göre</comment>
+  </data>
+  <data name="sF717F43973FD2EE9" xml:space="preserve">
+    <value>By folder</value>
+    <comment>Klasöre göre</comment>
+  </data>
+  <data name="sD3306C514CF54CBE" xml:space="preserve">
+    <value>By size (largest first)</value>
+    <comment>Boyuta göre (büyük önce)</comment>
+  </data>
+  <data name="sDE04140988B84877" xml:space="preserve">
+    <value>By size (smallest first)</value>
+    <comment>Boyuta göre (küçük önce)</comment>
+  </data>
+  <data name="s7D5A84D43ECD9421" xml:space="preserve">
+    <value>By duration (shortest first)</value>
+    <comment>Süreye göre (kısa önce)</comment>
+  </data>
+  <data name="s964B149BBADB016A" xml:space="preserve">
+    <value>By status</value>
+    <comment>Duruma göre</comment>
+  </data>
+  <data name="sE9F08752D17C9735" xml:space="preserve">
+    <value>Will replace the original</value>
+    <comment>Orijinalin yerine yazılacak</comment>
+  </data>
+  <data name="s4F3AA15BC02A79F6" xml:space="preserve">
+    <value>Archive shrink · AV1 (smallest file)</value>
+    <comment>Arşiv küçültme · AV1 (en küçük dosya)</comment>
+  </data>
+  <data name="s2EC773481687483E" xml:space="preserve">
+    <value>Saves the most space. Finds the quality that is indistinguishable from the source by measuring each video (VMAF 95) and encodes on the CPU; it is slow. Audio, subtitles and chapters are copied as they are.</value>
+    <comment>En çok yer kazandıran seçenek. Kaynaktan ayırt edilemeyen kaliteyi her video için ölçerek bulur (VMAF 95) ve işlemciyle kodlar; yavaştır. Ses, altyazı ve bölümler aynen kopyalanır.</comment>
+  </data>
+  <data name="s741F78DE668B105B" xml:space="preserve">
+    <value>Archive shrink · HEVC (plays everywhere)</value>
+    <comment>Arşiv küçültme · HEVC (her cihazda oynar)</comment>
+  </data>
+  <data name="s919D47B5A4C507B2" xml:space="preserve">
+    <value>For TVs and phones that cannot play AV1. Finds the quality by measuring each video (VMAF 95) and encodes on the CPU. Audio, subtitles and chapters are copied as they are.</value>
+    <comment>AV1 oynatamayan televizyon ve telefonlar için. Kaliteyi her video için ölçerek bulur (VMAF 95) ve işlemciyle kodlar. Ses, altyazı ve bölümler aynen kopyalanır.</comment>
+  </data>
+  <data name="s9BE0355AAF4D6209" xml:space="preserve">
+    <value>Archive shrink · fast (graphics card)</value>
+    <comment>Arşiv küçültme · hızlı (ekran kartı)</comment>
+  </data>
+  <data name="sC6247390D598BE1A" xml:space="preserve">
+    <value>For very large archives: the graphics card finishes many times faster, but at the same quality the file is larger than a CPU encode. The quality is still found by measuring (VMAF 95).</value>
+    <comment>Çok büyük arşivler için: ekran kartıyla kat kat hızlı biter, ama aynı kalitede dosya işlemciyle kodlanandan büyük olur. Kalite yine ölçülerek bulunur (VMAF 95).</comment>
+  </data>
+  <data name="s73C59C0DAB695006" xml:space="preserve">
+    <value>The source is already encoded with {0}; re-encoding would save no space and only lose quality.</value>
+    <comment>Kaynak zaten {0} ile kodlanmış; yeniden kodlamak yer kazandırmaz, yalnızca kalite kaybettirir.</comment>
+  </data>
+  <data name="s01B3DBD699901C6F" xml:space="preserve">
+    <value>The measurement shows the file would be about {0} at this quality (now {1}); a saving of at least {2}% is not possible. Not encoded; the original is untouched.</value>
+    <comment>Ölçüme göre bu kalitede dosya yaklaşık {0} tutacak (şimdi {1}); en az %{2} kazanç sağlanamıyor. Kodlanmadı, orijinal yerinde.</comment>
+  </data>
+  <data name="s45ADB9F811C824A2" xml:space="preserve">
+    <value>The output is only {0:0}% smaller ({1} → {2}); at least {3}% was asked for. The output was deleted; the original is untouched.</value>
+    <comment>Çıktı yalnızca %{0:0} küçük ({1} → {2}); en az %{3} isteniyordu. Çıktı silindi, orijinal yerinde.</comment>
+  </data>
+  <data name="s50E83744A1DF7A19" xml:space="preserve">
+    <value>The output is not smaller than the source ({0} → {1}). The output was deleted; the original is untouched.</value>
+    <comment>Çıktı kaynaktan küçük değil ({0} → {1}). Çıktı silindi, orijinal yerinde.</comment>
+  </data>
+  <data name="s15FFAA34D4D401AA" xml:space="preserve">
+    <value>The output was not put in place because the original could not be set aside: </value>
+    <comment>Orijinal dosya kenara alınamadığı için çıktı yerine konmadı: </comment>
+  </data>
+  <data name="s12091E8286A451C0" xml:space="preserve">
+    <value>The file may be open in another program. The original is still in place; close it and try again.</value>
+    <comment>Dosya başka bir programda açık olabilir. Orijinal yerinde duruyor; kapatıp yeniden deneyin.</comment>
+  </data>
+  <data name="sBD34EFBA37EFC84D" xml:space="preserve">
+    <value>The output could not be put in place ({0}). The encoded file is kept as: {1}</value>
+    <comment>Çıktı yerine konamadı ({0}). Kodlanmış dosya şu adla duruyor: {1}</comment>
+  </data>
+  <data name="s98CA0B09F17DA245" xml:space="preserve">
+    <value>The Recycle Bin is available on Windows only.</value>
+    <comment>Geri Dönüşüm Kutusu yalnızca Windows'ta kullanılabilir.</comment>
+  </data>
+  <data name="s442F2577017DECD9" xml:space="preserve">
+    <value>.original</value>
+    <comment>.orijinal</comment>
+  </data>
+  <data name="sCA52017351D6B1A9" xml:space="preserve">
+    <value>The original was kept as: </value>
+    <comment>Orijinal şu adla saklandı: </comment>
+  </data>
+  <data name="sD5984B18299DE87D" xml:space="preserve">
+    <value>The app's folder is not writable, so the data is kept here instead. Move the app to a writable folder and everything will stay in its own folder.</value>
+    <comment>Uygulamanın klasörüne yazılamıyor; veriler bu yüzden burada tutuluyor. Uygulamayı yazılabilir bir klasöre taşırsanız her şey kendi klasöründe durur.</comment>
+  </data>
+  <data name="s795DF2A9E77D1BB3" xml:space="preserve">
+    <value>About 150 MB is downloaded (BtbN GPL build: SVT-AV1, zscale, libvmaf and all hardware encoders). After the file is tested and verified it is installed in the app's own folder (ffmpeg); no administrator rights are needed.</value>
+    <comment>Yaklaşık 150 MB indirilir (BtbN GPL derlemesi: SVT-AV1, zscale, libvmaf ve tüm donanım kodlayıcıları). Dosya denenip doğrulandıktan sonra uygulamanın kendi klasörüne (ffmpeg) kurulur; yönetici izni gerekmez.</comment>
+  </data>
+  <data name="s61B3D2C8D4BAC8B0" xml:space="preserve">
+    <value>The app writes only to its own folder: settings, presets, the queue, history and thumbnails are here, and temporary files go in the temp folder inside it. Deleting or moving the folder is all it takes; nothing is left anywhere else.</value>
+    <comment>Uygulama yalnızca kendi klasörüne yazar: ayarlar, ön ayarlar, kuyruk, geçmiş ve küçük resimler burada, geçici dosyalar bunun içindeki temp klasöründe durur. Klasörü silmek ya da taşımak yeterlidir; başka yerde bir şey kalmaz.</comment>
   </data>
 </root>
