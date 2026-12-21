@@ -207,49 +207,24 @@
                 </StackPanel>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock l:Tr.Text="Kuyruk" Style="{StaticResource TitleText}" />
-                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                        <TextBlock Text="{Binding SummaryText}" Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="NoWrap" Margin="6,0,0,0"
+                    <DockPanel Margin="0,2,0,0">
+                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="NoWrap" Margin="6,0,0,0"
                                    Visibility="{Binding HasBatchSizeSummary, Converter={StaticResource BoolToVis}}">
                             <Run Text="· " /><Run Text="{Binding BatchSizeSummary, Mode=OneWay}" Foreground="{DynamicResource Text2Brush}" />
                         </TextBlock>
-                    </StackPanel>
+                        <TextBlock Text="{Binding SummaryText}" Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding SummaryText}" />
+                    </DockPanel>
                 </StackPanel>
             </DockPanel>
 
-            <!-- Süzgeçler; çalışırken toplam ilerleme -->
-            <DockPanel Grid.Row="1" Margin="0,16,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" MinHeight="30" Margin="4,0,0,0"
-                        Command="{Binding ClearFinishedCommand}" IsEnabled="{Binding HasFinished}">
-                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" /><TextBlock l:Tr.Text="Bitenleri temizle" FontSize="13" /></StackPanel>
-                </Button>
-                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" MinHeight="30" Margin="4,0,0,0"
-                        Command="{Binding RetryFailedCommand}" Visibility="{Binding HasRetryableFailed, Converter={StaticResource BoolToVis}}"
-                        Foreground="{DynamicResource WarningTextBrush}" l:Tr.ToolTip="Sorunlu dosyaları yeniden başlatır">
-                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" /><TextBlock Text="{Binding RetryFailedLabel}" FontSize="13" /></StackPanel>
-                </Button>
-                <!-- Sıralama: liste işlem sırasıdır; sıralamak dönüştürme sırasını da değiştirir -->
-                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" MinHeight="30" Click="OnSortClick"
-                        l:Tr.ToolTip="Kuyruğu yeniden dizer; dosyalar bu sırayla dönüştürülür">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE8CB;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" />
-                        <TextBlock l:Tr.Text="Sırala" FontSize="13" />
-                        <TextBlock Text="&#xE70D;" Style="{StaticResource Icon}" FontSize="9" Margin="7,1,0,0" />
-                    </StackPanel>
-                    <Button.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem l:Tr.Header="Ada göre" Command="{Binding SortCommand}" CommandParameter="name" />
-                            <MenuItem l:Tr.Header="Klasöre göre" Command="{Binding SortCommand}" CommandParameter="folder" />
-                            <Separator />
-                            <MenuItem l:Tr.Header="Boyuta göre (büyük önce)" Command="{Binding SortCommand}" CommandParameter="size" />
-                            <MenuItem l:Tr.Header="Boyuta göre (küçük önce)" Command="{Binding SortCommand}" CommandParameter="size-asc" />
-                            <MenuItem l:Tr.Header="Süreye göre (kısa önce)" Command="{Binding SortCommand}" CommandParameter="duration" />
-                            <Separator />
-                            <MenuItem l:Tr.Header="Duruma göre" Command="{Binding SortCommand}" CommandParameter="status" />
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                </Button>
-                <ListBox Style="{StaticResource ChipList}" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}" l:Tr.Name="Duruma göre süz">
+            <!-- Süzgeçler; dar pencerede eylem düğmeleri alt satıra iner, çipler yatay kalır -->
+            <Grid x:Name="FilterBar" Grid.Row="1" Margin="0,16,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ListBox Style="{StaticResource ChipList}" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}" HorizontalAlignment="Left" VerticalAlignment="Center" l:Tr.Name="Duruma göre süz">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:FilterOption}">
                             <StackPanel Orientation="Horizontal">
@@ -261,7 +236,50 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-            </DockPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Grid.Row" Value="0" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ActualWidth, ElementName=FilterBar, Converter={StaticResource LessThan}, ConverterParameter=880}" Value="True">
+                                    <Setter Property="Grid.Row" Value="1" />
+                                    <Setter Property="Margin" Value="0,8,0,0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <!-- Sıralama: liste işlem sırasıdır; sıralamak dönüştürme sırasını da değiştirir -->
+                    <Button Style="{StaticResource GhostButton}" MinHeight="30" Click="OnSortClick"
+                            l:Tr.ToolTip="Kuyruğu yeniden dizer; dosyalar bu sırayla dönüştürülür">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8CB;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" />
+                            <TextBlock l:Tr.Text="Sırala" FontSize="13" />
+                            <TextBlock Text="&#xE70D;" Style="{StaticResource Icon}" FontSize="9" Margin="7,1,0,0" />
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem l:Tr.Header="Ada göre" Command="{Binding SortCommand}" CommandParameter="name" />
+                                <MenuItem l:Tr.Header="Klasöre göre" Command="{Binding SortCommand}" CommandParameter="folder" />
+                                <Separator />
+                                <MenuItem l:Tr.Header="Boyuta göre (büyük önce)" Command="{Binding SortCommand}" CommandParameter="size" />
+                                <MenuItem l:Tr.Header="Boyuta göre (küçük önce)" Command="{Binding SortCommand}" CommandParameter="size-asc" />
+                                <MenuItem l:Tr.Header="Süreye göre (kısa önce)" Command="{Binding SortCommand}" CommandParameter="duration" />
+                                <Separator />
+                                <MenuItem l:Tr.Header="Duruma göre" Command="{Binding SortCommand}" CommandParameter="status" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button Style="{StaticResource GhostButton}" MinHeight="30" Margin="4,0,0,0"
+                            Command="{Binding RetryFailedCommand}" Visibility="{Binding HasRetryableFailed, Converter={StaticResource BoolToVis}}"
+                            Foreground="{DynamicResource WarningTextBrush}" l:Tr.ToolTip="Sorunlu dosyaları yeniden başlatır">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" /><TextBlock Text="{Binding RetryFailedLabel}" FontSize="13" /></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GhostButton}" MinHeight="30" Margin="4,0,0,0"
+                            Command="{Binding ClearFinishedCommand}" IsEnabled="{Binding HasFinished}">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" /><TextBlock l:Tr.Text="Bitenleri temizle" FontSize="13" /></StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
 
             <!-- FFmpeg yok uyarısı -->
             <Border Grid.Row="2" Margin="0,14,0,0" Padding="14,10" CornerRadius="8" Background="{DynamicResource WarningSoftBrush}"

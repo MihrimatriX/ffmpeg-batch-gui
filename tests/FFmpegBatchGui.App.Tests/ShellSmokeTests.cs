@@ -1675,7 +1675,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 ready.Job.Settings.TrimStart = 5;
                 ready.Job.Settings.TrimEnd = 30;
                 ready.Job.Settings.Picture.AutoCrop = true;
-                ready.Refresh();
+                ready.MarkEdited();
                 main.Queue.SelectedJob = ready;
                 WpfHost.Pump();
                 Assert.True(ready.HasActiveBadges);
@@ -1716,7 +1716,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 autoCrop.BoolValue = true;
                 WpfHost.Pump();
                 Assert.True(settings.HasChangesFromOpen);
-                Assert.True(settings.Sections.Any(s => s.HasChanges));
+                Assert.Contains(settings.Sections, s => s.HasChanges);
                 settings.RevertChangesCommand.Execute(null);
                 WpfHost.Pump();
                 Assert.False(ready.Job.Settings.Picture.AutoCrop);
@@ -1810,18 +1810,30 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     WpfHost.Pump();
                 }
 
-                void Snap(string fileName, bool jpeg = false)
+                void Snap(string fileName, bool jpeg = false, int width = 1440, int height = 900)
                 {
                     Settle();
                     var root = (FrameworkElement)window.FindName("Root");
-                    var w = Math.Max(1, (int)Math.Round(root.ActualWidth));
-                    var h = Math.Max(1, (int)Math.Round(root.ActualHeight));
-                    var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+                    // Windows CI ekranı 1024×768 olduğundan pencere kısıtlanabilir; tam 1440×900 yerleşimi
+                    // iki aşamalı Measure/Arrange ile kurulup çizilir (ActualWidth tetikleyicileri dahil).
+                    var size = new Size(width, height);
+                    var rect = new Rect(0, 0, width, height);
+                    root.Measure(size);
+                    root.Arrange(rect);
+                    root.UpdateLayout();
+                    root.Measure(size);
+                    root.Arrange(rect);
+                    root.UpdateLayout();
+
+                    var rtb = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
                     rtb.Render(root);
                     BitmapEncoder enc = jpeg ? new JpegBitmapEncoder { QualityLevel = 92 } : new PngBitmapEncoder();
                     enc.Frames.Add(BitmapFrame.Create(rtb));
                     using var fs = File.Create(Path.Combine(outDir, fileName));
                     enc.Save(fs);
+
+                    root.InvalidateMeasure();
+                    root.UpdateLayout();
                 }
 
                 string MakeThumb(string name, byte r1, byte g1, byte b1, byte r2, byte g2, byte b2)
@@ -1882,6 +1894,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     j.Settings.Picture.AutoCrop = true;
                     j.Settings.Audio.Normalize = true;
                 });
+                kapadokya.MarkEdited();
                 AddRow("Düğün klibi (son kurgu).mov", av1, t2, j =>
                 {
                     j.Status = JobStatus.Running;
@@ -1921,8 +1934,9 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 main.Queue.SelectedJob = kapadokya;
                 main.Queue.RefreshAfterReturn();
 
-                // 1. Kuyruk (Koyu tema)
+                // 1. Kuyruk (Koyu tema — 1440×900 + dar ekran doğrulaması)
                 Snap("kuyruk.png");
+                Snap("kuyruk-dar.png", width: 1044, height: 788);
 
                 // 2. Kuyruk (Açık tema)
                 AppTheme.Apply(ThemeChoice.Light);
@@ -1938,17 +1952,19 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 main.NavigateByKey("export");
                 Snap("disa-aktarma.png");
 
-                // 5. Ön ayarlar
+                // 5. Ön ayarlar (hem ★ varsayılan hem Özel rozeti görünür)
                 main.NavigateByKey("presets");
+                main.Presets.Selected = av1;
+                main.Presets.DuplicateCommand.Execute(null);
                 main.Presets.Selected = av1;
                 Snap("on-ayarlar.png");
 
-                // 6. Geçmiş
-                services.History.Add(done.Job);
-                services.History.Add(failed.Job);
+                // 6. Geçmiş (tamamlanan kayıt seçili: boyut karşılaştırması, süre, komut ve günlük)
                 services.History.Add(broken.Job);
+                services.History.Add(failed.Job);
+                services.History.Add(done.Job);
                 main.NavigateByKey("history");
-                main.History.Selected = main.History.Items.FirstOrDefault();
+                main.History.Selected = main.History.Items.FirstOrDefault(i => i.Entry.Status == JobStatus.Completed) ?? main.History.Items.FirstOrDefault();
                 Snap("gecmis.png");
 
                 // 7. Ayarlar (üst + klavye kısayolları)
