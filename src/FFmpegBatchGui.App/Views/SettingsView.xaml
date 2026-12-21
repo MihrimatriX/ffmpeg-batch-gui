@@ -104,13 +104,30 @@
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
                                             <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="12,0,10,0" Height="34">
-                                                <DockPanel>
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource CaptionText}" FontSize="12" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource SoftTextBrush}" FontSize="13.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                                </DockPanel>
+                                                <Grid>
+                                                    <Border x:Name="ActiveBar" Width="3" Height="16" CornerRadius="1.5" Background="{DynamicResource AccentBrush}"
+                                                            HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-12,0,0,0" Visibility="Collapsed" />
+                                                    <DockPanel>
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                            <Ellipse Width="6" Height="6" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                                     Visibility="{Binding HasChanges, Converter={StaticResource BoolToVis}}"
+                                                                     l:Tr.ToolTip="Bu bölümde değiştirilmiş ayarlar var" />
+                                                            <TextBlock Text="{Binding CountText}" Style="{StaticResource CaptionText}" FontSize="12" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                        <TextBlock x:Name="TitleText" Text="{Binding Title}" Foreground="{DynamicResource SoftTextBrush}" FontSize="13.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    </DockPanel>
+                                                </Grid>
                                             </Border>
                                             <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}" /></Trigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                </Trigger>
+                                                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedRowBrush}" />
+                                                    <Setter TargetName="ActiveBar" Property="Visibility" Value="Visible" />
+                                                    <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                                    <Setter TargetName="TitleText" Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Button.Template>
@@ -125,10 +142,14 @@
             </ScrollViewer>
 
             <!-- Ayarlar -->
-            <ScrollViewer x:Name="Scroller" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="Scroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" ScrollChanged="OnScrollChanged">
                 <StackPanel Margin="12,16,8,32">
                     <Border Style="{StaticResource Card}" Visibility="{Binding NoResults, Converter={StaticResource BoolToVis}}" Margin="0,0,0,16">
-                        <TextBlock Style="{StaticResource BodyText}" Text="{Binding NoResultsText}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0" VerticalAlignment="Center"
+                                    l:Tr.Content="Aramayı temizle" Command="{Binding ClearSearchCommand}" />
+                            <TextBlock Style="{StaticResource BodyText}" Text="{Binding NoResultsText}" VerticalAlignment="Center" />
+                        </DockPanel>
                     </Border>
                     <ItemsControl x:Name="SectionList" ItemsSource="{Binding Sections}">
                         <ItemsControl.ItemTemplate>
@@ -198,9 +219,38 @@
                                 <TextBlock Grid.Column="1" Text="{Binding SourceText}" TextWrapping="Wrap" Foreground="{DynamicResource Text2Brush}" />
                                 <TextBlock Grid.Row="1" l:Tr.Text="Sonra" Foreground="{DynamicResource Text3Brush}" Margin="0,0,16,8" />
                                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ResultText}" TextWrapping="Wrap" />
-                                <TextBlock Grid.Row="2" l:Tr.Text="Tahmini boyut" Foreground="{DynamicResource Text3Brush}" Margin="0,0,16,0" />
-                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding EstimateText}" FontWeight="SemiBold" />
+                                <TextBlock Grid.Row="2" l:Tr.Text="Tahmini boyut" Foreground="{DynamicResource Text3Brush}" Margin="0,0,16,0" VerticalAlignment="Center" />
+                                <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding EstimateText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <Border CornerRadius="4" Padding="5,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                            Visibility="{Binding HasSizeDelta, Converter={StaticResource BoolToVis}}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource SuccessSoftBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsEstimateLarger}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding SizeDeltaText}" FontSize="11" FontWeight="SemiBold">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsEstimateLarger}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                </StackPanel>
                             </Grid>
+                            <TextBlock Text="{Binding TrimSummary}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource AccentBrush}" Margin="0,8,0,0"
+                                       Visibility="{Binding HasTrimSummary, Converter={StaticResource BoolToVis}}" />
                             <TextBlock Text="{Binding TracksText}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,10,0,0"
                                        Visibility="{Binding HasTracks, Converter={StaticResource BoolToVis}}" />
 
@@ -214,17 +264,50 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <Button Style="{StaticResource PrimaryButton}" Margin="0,6,0,0" HorizontalAlignment="Stretch" l:Tr.Content="Tamam" Command="{Binding BackCommand}" />
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Stretch" l:Tr.Content="Tamam" Command="{Binding BackCommand}" />
+                                <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding OpenPreviewCommand}"
+                                        Visibility="{Binding CanPreview, Converter={StaticResource BoolToVis}}"
+                                        l:Tr.ToolTip="Ayarların sonucunu kaynakla yan yana gör">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE7B3;" Style="{StaticResource Icon}" FontSize="13.5" Margin="0,0,7,0" />
+                                        <TextBlock l:Tr.Text="Önizle…" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
                             <Button Style="{StaticResource SecondaryButton}" Margin="0,8,0,0" HorizontalAlignment="Stretch" l:Tr.Content="Kuyruktaki diğer dosyalara da uygula"
                                     Command="{Binding ApplyToAllCommand}" Visibility="{Binding IsJobMode, Converter={StaticResource BoolToVis}}" />
 
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button Style="{StaticResource GhostButton}" MinHeight="28" Padding="8,0" Margin="-8,0,8,0"
+                                        Command="{Binding RevertChangesCommand}" Visibility="{Binding HasChangesFromOpen, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE7A7;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0" />
+                                        <TextBlock l:Tr.Text="Değişiklikleri geri al" FontSize="12.5" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource GhostButton}" MinHeight="28" Padding="8,0" Margin="-4,0,0,0"
+                                        Command="{Binding ResetToPresetCommand}" Visibility="{Binding CanResetToPreset, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock l:Tr.Text="Ön ayara sıfırla" FontSize="12.5" />
+                                </Button>
+                            </WrapPanel>
+
                             <!-- Bu ayarları yeni bir ön ayar olarak sakla -->
-                            <StackPanel Margin="0,16,0,0" Visibility="{Binding IsPresetMode, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                            <StackPanel Margin="0,14,0,0" Visibility="{Binding IsPresetMode, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                                 <Border Height="1" Background="{DynamicResource SeparatorBrush}" Margin="0,0,0,14" />
                                 <TextBlock l:Tr.Text="Yeni ön ayarın adı" Style="{StaticResource CaptionText}" Margin="0,0,0,6" />
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" l:Tr.Content="Ön ayar olarak kaydet" Margin="8,0,0,0" Command="{Binding SaveAsPresetCommand}" />
-                                    <TextBox Style="{StaticResource FieldBox}" Text="{Binding NewPresetName, UpdateSourceTrigger=PropertyChanged}" l:Tr.ToolTip="Yeni ön ayarın adı" l:Tr.Name="Yeni ön ayarın adı" />
+                                    <TextBox Style="{StaticResource FieldBox}" Text="{Binding NewPresetName, UpdateSourceTrigger=PropertyChanged}"
+                                             l:Tr.Tag="Örn. Arşiv 1080p" l:Tr.ToolTip="Yeni ön ayarın adı" l:Tr.Name="Yeni ön ayarın adı">
+                                        <TextBox.InputBindings>
+                                            <KeyBinding Key="Return" Command="{Binding SaveAsPresetCommand}" />
+                                        </TextBox.InputBindings>
+                                    </TextBox>
                                 </DockPanel>
                             </StackPanel>
                         </StackPanel>
@@ -238,7 +321,7 @@
                                 </Button>
                                 <TextBlock l:Tr.Text="FFmpeg komutu" Style="{StaticResource SectionTitleText}" VerticalAlignment="Center" />
                             </DockPanel>
-                            <TextBox Style="{StaticResource CodeBox}" Margin="0,10,0,0" Text="{Binding CommandPreview, Mode=OneWay}" />
+                            <TextBox Style="{StaticResource CodeBox}" Margin="0,10,0,0" MaxHeight="240" Text="{Binding CommandPreview, Mode=OneWay}" />
                             <TextBlock l:Tr.Text="Arayüzde olmayan seçenekleri “Özel argümanlar” bölümüne yazabilirsiniz (Uzman modu)." Style="{StaticResource CaptionText}" Margin="0,10,0,0" />
                         </StackPanel>
                     </Border>

@@ -59,8 +59,15 @@ public sealed class SettingItemViewModel : ObservableObject
 
     public bool IsApplicable => Def.VisibleWhen?.Invoke(_target()) ?? true;
 
-    public bool Matches(string query) =>
-        (Def.Label + " " + Def.Help + " " + Def.Flag + " " + Def.Keywords).Contains(query, StringComparison.CurrentCultureIgnoreCase);
+    public bool Matches(string query)
+    {
+        var haystack = Def.Label + " " + Def.Help + " " + Def.Flag + " " + Def.Keywords +
+                       (Def.Options.Count > 0 ? " " + string.Join(' ', Def.Options.Select(o => o.Label)) : "");
+        var tokens = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return tokens.Length > 0 && tokens.All(t => haystack.Contains(t, StringComparison.CurrentCultureIgnoreCase));
+    }
+
+    public bool DiffersFrom(EncodeSettings baseline) => !Equals(Def.Get(_target()), Def.Get(baseline));
 
     private void Write(object? value)
     {
@@ -93,7 +100,7 @@ public sealed class SettingItemViewModel : ObservableObject
         set => Write(Math.Round(value));
     }
 
-    public string SliderText => SliderValue.ToString("0", CultureInfo.InvariantCulture);
+    public string SliderText => SliderValue.ToString("0", CultureInfo.InvariantCulture) + Def.Unit;
 
     public string NumberText
     {
@@ -109,6 +116,7 @@ public sealed class SettingItemViewModel : ObservableObject
                 else OnPropertyChanged();
             }
             else if (double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && d >= 0) Write(d);
+            else OnPropertyChanged();
         }
     }
 
@@ -123,7 +131,7 @@ public sealed class SettingItemViewModel : ObservableObject
     public void Refresh() => OnPropertyChanged(string.Empty);
 }
 
-public sealed class SettingSectionViewModel(SectionInfo info) : ObservableObject
+public sealed partial class SettingSectionViewModel(SectionInfo info) : ObservableObject
 {
     public SectionInfo Info { get; } = info;
     public string Title => Info.Title;
@@ -132,8 +140,9 @@ public sealed class SettingSectionViewModel(SectionInfo info) : ObservableObject
     public ObservableCollection<SettingItemViewModel> All { get; } = [];
     public ObservableCollection<SettingItemViewModel> Visible { get; } = [];
 
-    private bool _isVisible = true;
-    public bool IsVisible { get => _isVisible; set => SetProperty(ref _isVisible, value); }
+    [ObservableProperty] private bool _isVisible = true;
+    [ObservableProperty] private bool _isActive;
+    [ObservableProperty] private bool _hasChanges;
     public string CountText => Visible.Count.ToString(CultureInfo.InvariantCulture);
     public void NotifyCount() => OnPropertyChanged(nameof(CountText));
 }
@@ -150,12 +159,18 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     private readonly Action _onChanged;
     private readonly IReadOnlyList<JobViewModel> _jobs;
     private readonly Preset? _preset;
+    private readonly JobViewModel? _job;
+    private readonly Action? _openPreview;
     private readonly MediaInfo? _media;
     private readonly List<SettingItemViewModel> _items = [];
+    private readonly EncodeSettings _initialSnapshot;
+    private readonly string _initialJson;
+    private readonly EncodeSettings _baseline;
 
     public SettingsViewModel(AppServices services, INavigator nav, string title, string subtitle,
                              Func<EncodeSettings> target, MediaInfo? media, Action onChanged,
-                             IReadOnlyList<JobViewModel>? jobs = null, Preset? preset = null)
+                             IReadOnlyList<JobViewModel>? jobs = null, Preset? preset = null,
+                             JobViewModel? job = null, Action? openPreview = null)
     {
         _services = services;
         _nav = nav;
@@ -164,9 +179,14 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
         _onChanged = onChanged;
         _jobs = jobs ?? [];
         _preset = preset;
+        _job = job;
+        _openPreview = openPreview;
         Title = title;
         Subtitle = subtitle;
         _expertMode = services.Settings.ExpertMode;
+        _initialSnapshot = target().Clone();
+        _initialJson = System.Text.Json.JsonSerializer.Serialize(_initialSnapshot, Json.Options);
+        _baseline = job is not null ? job.Job.Preset.Settings : new EncodeSettings();
 
         var defs = SettingsSchema.Build();
         foreach (var info in SettingsSchema.Sections)
@@ -217,18 +237,27 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     public ObservableCollection<SettingSectionViewModel> Sections { get; } = [];
     public bool IsJobMode => _jobs.Count > 0;
     public bool IsPresetMode => _preset is not null;
+    public bool CanPreview => _openPreview is not null;
 
     [ObservableProperty] private bool _expertMode;
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private string _commandPreview = "";
     [ObservableProperty] private string _resultText = "";
     [ObservableProperty] private string _estimateText = "";
+    [ObservableProperty] private string _sizeDeltaText = "";
+    [ObservableProperty] private bool _hasSizeDelta;
+    [ObservableProperty] private bool _isEstimateLarger;
+    [ObservableProperty] private string _trimSummary = "";
+    public bool HasTrimSummary => TrimSummary.Length > 0;
     [ObservableProperty] private string _sourceText = "";
     /// <summary>Kaynaktaki ses ve altyazı parçaları: "Dile göre" seçiminde neyin yazılacağını gösterir.</summary>
     public string TracksText { get; private set; } = "";
     public bool HasTracks => TracksText.Length > 0;
     [ObservableProperty] private bool _noResults;
+    [ObservableProperty] private string _noResultsText = "";
     [ObservableProperty] private string _newPresetName = "";
+    [ObservableProperty] private bool _hasChangesFromOpen;
+    [ObservableProperty] private bool _canResetToPreset;
     public ObservableCollection<string> Warnings { get; } = [];
 
     public string SearchPlaceholder => Loc.T("Ayar ara: keyint, loudnorm, HDR…");
@@ -243,12 +272,22 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
         ApplyFilter();
     }
 
-    partial void OnSearchTextChanged(string value) => ApplyFilter();
+    partial void OnSearchTextChanged(string value)
+    {
+        ApplyFilter();
+        _nav.SyncSearch();
+    }
 
-    public string NoResultsText => Loc.T("“{0}” ile eşleşen ayar yok. FFmpeg bayrak adıyla da arayabilirsiniz (ör. -g, -bf).", SearchText.Trim());
+    partial void OnTrimSummaryChanged(string value) => OnPropertyChanged(nameof(HasTrimSummary));
 
     [RelayCommand] private void SetBasic() => ExpertMode = false;
     [RelayCommand] private void SetExpert() => ExpertMode = true;
+    [RelayCommand] private void ClearSearch() => SearchText = "";
+
+    public void SetActiveSection(SettingSectionViewModel? active)
+    {
+        foreach (var s in Sections) s.IsActive = ReferenceEquals(s, active);
+    }
 
     private void OnItemChanged()
     {
@@ -263,14 +302,19 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     {
         var q = SearchText.Trim();
         var total = 0;
+        var hiddenMatches = new List<string>();
         foreach (var section in Sections)
         {
             var desired = new List<SettingItemViewModel>();
+            var sectionChanged = false;
             foreach (var item in section.All)
             {
                 item.ShowFlag = ExpertMode || q.Length > 0;
-                var show = q.Length > 0 ? item.Matches(q) && item.IsApplicable : item.IsApplicable && (ExpertMode || !item.IsExpert);
+                var applicable = item.IsApplicable;
+                if (applicable && item.DiffersFrom(_baseline)) sectionChanged = true;
+                var show = q.Length > 0 ? item.Matches(q) && applicable : applicable && (ExpertMode || !item.IsExpert);
                 if (show) desired.Add(item);
+                else if (q.Length > 0 && !applicable && item.Matches(q)) hiddenMatches.Add(item.Label);
             }
             // Yalnızca üyelik değiştiyse yeniden kur: aksi halde sürüklenen kaydırıcı ya da odaktaki kutu yeniden yaratılır
             if (!desired.SequenceEqual(section.Visible))
@@ -279,16 +323,27 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
                 foreach (var d in desired) section.Visible.Add(d);
             }
             section.IsVisible = section.Visible.Count > 0;
+            section.HasChanges = sectionChanged;
             section.NotifyCount();
             total += section.Visible.Count;
         }
+        if (!Sections.Any(s => s.IsVisible && s.IsActive))
+            SetActiveSection(Sections.FirstOrDefault(s => s.IsVisible));
+
         NoResults = q.Length > 0 && total == 0;
-        OnPropertyChanged(nameof(NoResultsText));
+        NoResultsText = hiddenMatches.Count > 0
+            ? Loc.T("“{0}” şu anki dosya türü ya da ayarlarla gizli ({1}).", q, string.Join(", ", hiddenMatches.Take(3)))
+            : Loc.T("“{0}” ile eşleşen ayar yok. FFmpeg bayrak adıyla da arayabilirsiniz (ör. -g, -bf).", q);
     }
 
     private void RefreshSummary()
     {
-        var r = SettingsNormalizer.Normalize(_target(), _media);
+        var current = _target();
+        var currentJson = System.Text.Json.JsonSerializer.Serialize(current, Json.Options);
+        HasChangesFromOpen = currentJson != _initialJson;
+        CanResetToPreset = _job is not null && currentJson != System.Text.Json.JsonSerializer.Serialize(_job.Job.Preset.Settings, Json.Options);
+
+        var r = SettingsNormalizer.Normalize(current, _media);
         Warnings.Clear();
         foreach (var w in r.Warnings) Warnings.Add(w);
 
@@ -306,10 +361,29 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
             : $"{s.Video.Codec}{(s.Video.TenBit ? " 10-bit" : "")}";
         ResultText = $"{codec} · {s.Container.ToString().ToUpperInvariant()}";
         SourceText = _media is null ? "—" : $"{_media.ShortDescription} · {Format.Bytes(_media.SizeBytes)}";
-        EstimateText = _media is null ? "—" : "≈ " + Format.Bytes(TargetSizeCalculator.EstimateBytes(s, _media));
 
         if (_media is not null)
         {
+            var est = TargetSizeCalculator.EstimateBytes(s, _media);
+            EstimateText = "≈ " + Format.Bytes(est);
+            HasSizeDelta = _media.SizeBytes > 0 && est > 0;
+            IsEstimateLarger = _media.SizeBytes > 0 && est > _media.SizeBytes;
+            if (HasSizeDelta)
+            {
+                var change = (est / (double)_media.SizeBytes - 1) * 100;
+                SizeDeltaText = $"{(change <= 0 ? "−" : "+")}{Math.Abs(change):0}%";
+            }
+            else SizeDeltaText = "";
+
+            if (s.TrimStart is > 0 || s.TrimEnd is > 0)
+            {
+                var startSec = s.TrimStart ?? 0;
+                var endSec = s.TrimEnd is > 0 ? Math.Min(s.TrimEnd.Value, _media.Duration.TotalSeconds) : _media.Duration.TotalSeconds;
+                var span = Math.Max(0, endSec - startSec);
+                TrimSummary = Loc.T("Kesim: {0} – {1} ({2})", Format.Time(startSec), Format.Time(endSec), Format.Duration(TimeSpan.FromSeconds(span)));
+            }
+            else TrimSummary = "";
+
             var enc = s.Video.Codec == VideoCodec.None ? null : _services.Encoders.Resolve(s.Video.Codec, s.Video.Backend);
             var args = ArgumentBuilder.Build(new BuildRequest
             {
@@ -322,9 +396,63 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
             });
             CommandPreview = ArgSplitter.ToCommandLine("ffmpeg", args);
         }
-        else CommandPreview = Loc.T("Komut önizlemesi için kuyruğa bir dosya ekleyin.");
+        else
+        {
+            EstimateText = "—";
+            HasSizeDelta = false;
+            IsEstimateLarger = false;
+            SizeDeltaText = "";
+            TrimSummary = "";
+            CommandPreview = Loc.T("Komut önizlemesi için kuyruğa bir dosya ekleyin.");
+        }
     }
 
+    private void ReplaceTarget(EncodeSettings source)
+    {
+        var copy = source.Clone();
+        var dst = _target();
+        dst.Container = copy.Container;
+        dst.Video = copy.Video;
+        dst.Picture = copy.Picture;
+        dst.Color = copy.Color;
+        dst.Audio = copy.Audio;
+        dst.Subtitles = copy.Subtitles;
+        dst.Metadata = copy.Metadata;
+        dst.Custom = copy.Custom;
+        dst.TrimStart = copy.TrimStart;
+        dst.TrimEnd = copy.TrimEnd;
+        dst.Speed = copy.Speed;
+        dst.FadeIn = copy.FadeIn;
+        dst.FadeOut = copy.FadeOut;
+    }
+
+    [RelayCommand]
+    private void RevertChanges()
+    {
+        if (!HasChangesFromOpen) return;
+        ReplaceTarget(_initialSnapshot);
+        if (_job is not null) _job.Refresh();
+        else _onChanged();
+        foreach (var i in _items) i.Refresh();
+        ApplyFilter();
+        RefreshSummary();
+        _nav.ShowBanner(Loc.T("Bu ekrandaki değişiklikler geri alındı."), BannerKind.Info);
+    }
+
+    [RelayCommand]
+    private void ResetToPreset()
+    {
+        if (_job is null) return;
+        ReplaceTarget(_job.Job.Preset.Settings);
+        _job.Job.IsCustomized = false;
+        _job.Refresh();
+        foreach (var i in _items) i.Refresh();
+        ApplyFilter();
+        RefreshSummary();
+        _nav.ShowBanner(Loc.T("“{0}” ön ayarına sıfırlandı.", _job.Job.Preset.Name), BannerKind.Info);
+    }
+
+    [RelayCommand] private void OpenPreview() => _openPreview?.Invoke();
     [RelayCommand] private void Back() => _nav.GoBack();
 
     [RelayCommand]

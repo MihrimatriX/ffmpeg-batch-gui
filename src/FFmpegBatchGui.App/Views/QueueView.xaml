@@ -36,6 +36,9 @@
                     <Setter Property="Background" Value="{DynamicResource PauseSoftBrush}" />
                     <Setter Property="TextElement.Foreground" Value="{DynamicResource PauseTextBrush}" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter Property="Visibility" Value="Hidden" />
+                </DataTrigger>
             </Style.Triggers>
         </Style>
 
@@ -105,6 +108,51 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="FontSize" Value="14" />
         </Style>
+
+        <!-- Sütun başlığı sıralama düğmesi -->
+        <Style x:Key="SortHeaderButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Text3Brush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="False" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Satır üzerine gelince açılan hızlı işlem çubuğu -->
+        <Style x:Key="RowQuickActions" TargetType="Border">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="3,2" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SelectedRowBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <Grid>
@@ -159,14 +207,26 @@
                 </StackPanel>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock l:Tr.Text="Kuyruk" Style="{StaticResource TitleText}" />
-                    <TextBlock Text="{Binding SummaryText}" Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                        <TextBlock Text="{Binding SummaryText}" Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="NoWrap" Margin="6,0,0,0"
+                                   Visibility="{Binding HasBatchSizeSummary, Converter={StaticResource BoolToVis}}">
+                            <Run Text="· " /><Run Text="{Binding BatchSizeSummary, Mode=OneWay}" Foreground="{DynamicResource Text2Brush}" />
+                        </TextBlock>
+                    </StackPanel>
                 </StackPanel>
             </DockPanel>
 
             <!-- Süzgeçler; çalışırken toplam ilerleme -->
             <DockPanel Grid.Row="1" Margin="0,16,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" MinHeight="30" Margin="4,0,0,0" Command="{Binding ClearFinishedCommand}">
+                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" MinHeight="30" Margin="4,0,0,0"
+                        Command="{Binding ClearFinishedCommand}" IsEnabled="{Binding HasFinished}">
                     <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" /><TextBlock l:Tr.Text="Bitenleri temizle" FontSize="13" /></StackPanel>
+                </Button>
+                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" MinHeight="30" Margin="4,0,0,0"
+                        Command="{Binding RetryFailedCommand}" Visibility="{Binding HasRetryableFailed, Converter={StaticResource BoolToVis}}"
+                        Foreground="{DynamicResource WarningTextBrush}" l:Tr.ToolTip="Sorunlu dosyaları yeniden başlatır">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" /><TextBlock Text="{Binding RetryFailedLabel}" FontSize="13" /></StackPanel>
                 </Button>
                 <!-- Sıralama: liste işlem sırasıdır; sıralamak dönüştürme sırasını da değiştirir -->
                 <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" MinHeight="30" Click="OnSortClick"
@@ -207,8 +267,10 @@
             <Border Grid.Row="2" Margin="0,14,0,0" Padding="14,10" CornerRadius="8" Background="{DynamicResource WarningSoftBrush}"
                     Visibility="{Binding FFmpegMissing, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="15" Foreground="{DynamicResource WarningTextBrush}" Margin="0,0,10,0" VerticalAlignment="Top" />
-                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}" FontSize="13.5"
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" MinHeight="30" Margin="14,0,0,0" VerticalAlignment="Center"
+                            l:Tr.Content="Ayarlar'a git" Command="{Binding OpenAppSettingsCommand}" />
+                    <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="15" Foreground="{DynamicResource WarningTextBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}" FontSize="13.5" VerticalAlignment="Center"
                                l:Tr.Text="FFmpeg bulunamadı. Ayarlar ekranından tek tıkla indirebilir ya da bilgisayarınızdaki FFmpeg klasörünü seçebilirsiniz." />
                 </DockPanel>
             </Border>
@@ -228,12 +290,16 @@
                             <ColumnDefinition Width="3*" />
                             <ColumnDefinition Style="{StaticResource OutputColumn}" />
                             <ColumnDefinition Width="2*" />
-                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="146" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock l:Tr.Text="Dosya" Style="{StaticResource OverlineText}" />
+                        <Button Style="{StaticResource SortHeaderButton}" Command="{Binding SortCommand}" CommandParameter="name" l:Tr.ToolTip="Ada göre sırala">
+                            <TextBlock l:Tr.Text="Dosya" />
+                        </Button>
                         <Grid Grid.Column="1" Style="{StaticResource OutputCell}"><TextBlock l:Tr.Text="Çıktı" Style="{StaticResource OverlineText}" Margin="16,0,0,0" /></Grid>
                         <TextBlock Grid.Column="2" l:Tr.Text="İlerleme" Style="{StaticResource OverlineText}" Margin="16,0,0,0" />
-                        <TextBlock Grid.Column="3" l:Tr.Text="Durum" Style="{StaticResource OverlineText}" Margin="16,0,0,0" />
+                        <Button Grid.Column="3" Style="{StaticResource SortHeaderButton}" Margin="16,0,0,0" Command="{Binding SortCommand}" CommandParameter="status" l:Tr.ToolTip="Duruma göre sırala">
+                            <TextBlock l:Tr.Text="Durum" />
+                        </Button>
                     </Grid>
                     <!-- Kuyruk çalışırken: bütün işlerin toplam ilerlemesi, başlık satırının altında ince bir çizgi -->
                     <Border Grid.Row="1" Height="1" Background="{DynamicResource BorderBrush}" />
@@ -241,7 +307,7 @@
                                  Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" l:Tr.Name="İlerleme" />
 
                     <ListBox x:Name="JobList" Grid.Row="2" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedJob}"
-                             SelectionMode="Extended" SelectionChanged="OnSelectionChanged"
+                             SelectionMode="Extended" SelectionChanged="OnSelectionChanged" MouseDoubleClick="OnListDoubleClick"
                              AllowDrop="True" PreviewMouseLeftButtonDown="OnListPreviewMouseDown" PreviewMouseLeftButtonUp="OnListPreviewMouseUp"
                              PreviewMouseMove="OnListPreviewMouseMove" DragOver="OnListDragOver" DragLeave="OnListDragLeave" Drop="OnListDrop"
                              ItemContainerStyle="{StaticResource JobRow}" Background="Transparent" BorderThickness="0" Padding="0"
@@ -295,7 +361,7 @@
                                             <ColumnDefinition Width="3*" />
                                             <ColumnDefinition Style="{StaticResource OutputColumn}" />
                                             <ColumnDefinition Width="2*" />
-                                            <ColumnDefinition Width="140" />
+                                            <ColumnDefinition Width="146" />
                                         </Grid.ColumnDefinitions>
 
                                         <DockPanel>
@@ -331,12 +397,49 @@
                                             <ProgressBar Style="{StaticResource JobProgress}" Value="{Binding Progress, Mode=OneWay}" Margin="0,6,0,0" />
                                         </StackPanel>
 
-                                        <Border Grid.Column="3" Margin="16,0,0,0" Style="{StaticResource StatusChip}" VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <TextBlock Style="{StaticResource StatusGlyph}" />
-                                                <TextBlock Text="{Binding StatusLabel}" FontSize="12.5" VerticalAlignment="Center" />
-                                            </StackPanel>
-                                        </Border>
+                                        <Grid Grid.Column="3" Margin="16,0,0,0" VerticalAlignment="Center">
+                                            <Border Style="{StaticResource StatusChip}" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Style="{StaticResource StatusGlyph}" />
+                                                    <TextBlock Text="{Binding StatusLabel}" FontSize="12.5" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Border>
+
+                                            <!-- Satırın üstüne gelince görünen tek tıkla hızlı eylemler -->
+                                            <Border Style="{StaticResource RowQuickActions}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Button Style="{StaticResource CompactIconButton}" l:Tr.ToolTip="Çıktıyı klasörde göster" l:Tr.Name="Çıktıyı klasörde göster"
+                                                            Visibility="{Binding IsCompleted, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding DataContext.OpenRowOutputCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}">
+                                                        <TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource SuccessBrush}" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource CompactIconButton}" l:Tr.ToolTip="Şimdi dönüştür" l:Tr.Name="Şimdi dönüştür"
+                                                            Visibility="{Binding CanStartRow, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding DataContext.StartRowCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}">
+                                                        <TextBlock Text="&#xE768;" Style="{StaticResource Icon}" FontSize="11.5" Foreground="{DynamicResource AccentBrush}" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource CompactIconButton}" l:Tr.ToolTip="Durdur" l:Tr.Name="Durdur"
+                                                            Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding DataContext.StopRowCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}">
+                                                        <TextBlock Text="&#xE71A;" Style="{StaticResource Icon}" FontSize="11.5" Foreground="{DynamicResource WarningBrush}" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource CompactIconButton}" l:Tr.ToolTip="Önizle…" l:Tr.Name="Önizle"
+                                                            Visibility="{Binding CanPreviewRow, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding DataContext.OpenRowPreviewCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}">
+                                                        <TextBlock Text="&#xE7B3;" Style="{StaticResource Icon}" FontSize="13" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource CompactIconButton}" l:Tr.ToolTip="Tüm ayarlar…" l:Tr.Name="Tüm ayarlar"
+                                                            Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding DataContext.OpenRowSettingsCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}">
+                                                        <TextBlock Text="&#xE9E9;" Style="{StaticResource Icon}" FontSize="13" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource CompactIconButton}" l:Tr.ToolTip="Kuyruktan kaldır" l:Tr.Name="Kuyruktan kaldır"
+                                                            Command="{Binding DataContext.RemoveRowCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}">
+                                                        <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" FontSize="10.5" />
+                                                    </Button>
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
                                     </Grid>
 
                                     <!-- Satır içi hata ve önerilen düzeltme -->
@@ -356,17 +459,75 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+
+                    <!-- Süzgeç ya da arama eşleşmediğinde -->
+                    <StackPanel Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="32"
+                                Visibility="{Binding HasNoMatches, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource StrongTrackBrush}" HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding NoMatchesText}" Style="{StaticResource BodyText}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,12,0,14" />
+                        <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" l:Tr.Content="Süzgeci temizle" Command="{Binding ClearFiltersCommand}" />
+                    </StackPanel>
+
                     <!-- Satır sürüklenirken bırakılacağı yeri gösteren çizgi; konumu arka koddan verilir -->
                     <Border x:Name="DropLine" Grid.Row="2" Height="2" Margin="12,0" CornerRadius="1" VerticalAlignment="Top" Background="{DynamicResource AccentBrush}"
                             IsHitTestVisible="False" Visibility="Collapsed" />
 
-                    <!-- Alt şerit: boştayken ipucu, kuyruk çalışırken aynı anda kaç dosya dönüştürüleceği -->
+                    <!-- Alt şerit: çalışırken paralellik, çoklu seçimde toplu işlemler, boştayken ipucu -->
                     <Border Grid.Row="3" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,0" Height="40">
                         <Grid>
-                            <DockPanel VerticalAlignment="Center" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                            <!-- Boşta ve tek seçim: ipucu -->
+                            <DockPanel VerticalAlignment="Center">
+                                <DockPanel.Style>
+                                    <Style TargetType="DockPanel">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsRunning}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsMultiSelected}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DockPanel.Style>
                                 <TextBlock DockPanel.Dock="Left" Text="&#xE946;" Style="{StaticResource Icon}" Foreground="{DynamicResource Text3Brush}" FontSize="13" Margin="0,0,8,0" />
-                                <TextBlock l:Tr.Text="Daha fazla dosya ya da klasör sürükleyip bırakabilirsiniz. Sırayı değiştirmek için satırı sürükleyin; sağ tıklayınca diğer işlemler açılır."
+                                <TextBlock l:Tr.Text="Daha fazla dosya ya da klasör sürükleyip bırakabilirsiniz. Çift tıklayarak tüm ayarları açın; sırayı değiştirmek için satırı sürükleyin."
                                            Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </DockPanel>
+
+                            <!-- Boşta ve çoklu seçim: hızlı toplu işlem çubuğu -->
+                            <DockPanel VerticalAlignment="Center">
+                                <DockPanel.Style>
+                                    <Style TargetType="DockPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsRunning}" Value="False" />
+                                                    <Condition Binding="{Binding IsMultiSelected}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DockPanel.Style>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Style="{StaticResource GhostButton}" MinHeight="28" Padding="9,0" Command="{Binding MergeSelectedCommand}"
+                                            l:Tr.ToolTip="Seçili dosyaları listedeki sırayla uç uca ekler (Ctrl+M)">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE71B;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0" /><TextBlock l:Tr.Text="Birleştir" FontSize="12.5" /></StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource GhostButton}" MinHeight="28" Padding="9,0" Command="{Binding StartSelectedCommand}"
+                                            l:Tr.ToolTip="Yalnızca seçili dosyaları dönüştürür (Ctrl+Enter)">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE768;" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,0,6,0" /><TextBlock l:Tr.Text="Şimdi dönüştür" FontSize="12.5" /></StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource GhostButton}" MinHeight="28" Padding="9,0" Command="{Binding RemoveSelectedCommand}"
+                                            l:Tr.ToolTip="Seçili dosyaları kuyruktan kaldırır (Del)">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0" /><TextBlock l:Tr.Text="Kaldır" FontSize="12.5" /></StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource CompactIconButton}" Margin="4,0,-4,0" Command="{Binding ClearSelectionCommand}" l:Tr.ToolTip="Seçimi daralt" l:Tr.Name="Seçimi daralt">
+                                        <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" FontSize="10" />
+                                    </Button>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding SelectionText}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding MultiSelectionDetail}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
                             </DockPanel>
 
                             <DockPanel VerticalAlignment="Center" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">
@@ -405,7 +566,28 @@
                         <Button Style="{StaticResource PrimaryButton}" l:Tr.Content="Dosya seç" Command="{Binding AddFilesCommand}" Margin="0,0,8,0" MinWidth="110" />
                         <Button Style="{StaticResource SecondaryButton}" l:Tr.Content="Klasör seç" Command="{Binding AddFolderCommand}" MinWidth="110" />
                     </StackPanel>
-                    <TextBlock l:Tr.Text="Sürükle bırak · Ctrl+O dosya ekle · Ctrl+K ara" Style="{StaticResource CaptionText}" HorizontalAlignment="Center" Margin="0,18,0,0" />
+
+                    <!-- Şimdiki varsayılan kurulum: kullanıcı dosya bırakmadan ne olacağını bilir ve tek tıkla değiştirebilir -->
+                    <WrapPanel HorizontalAlignment="Center" Margin="0,22,0,0">
+                        <Button Style="{StaticResource GhostButton}" MinHeight="30" Padding="10,0" Margin="0,0,6,6" Command="{Binding OpenPresetsPageCommand}"
+                                l:Tr.ToolTip="Varsayılan ön ayarı değiştir">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE9E9;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Margin="0,0,7,0" />
+                                <TextBlock l:Tr.Text="Varsayılan: " Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding DefaultPresetName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButton}" MinHeight="30" Padding="10,0" Margin="0,0,0,6" Command="{Binding OpenExportPageCommand}"
+                                l:Tr.ToolTip="Çıktı klasörünü ve adlandırmayı değiştir">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Margin="0,0,7,0" />
+                                <TextBlock l:Tr.Text="Hedef: " Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding DestinationSummary}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+
+                    <TextBlock l:Tr.Text="MP4, MKV, MOV, WebM, AVI, MP3, FLAC, WAV ve diğerleri · Ctrl+O dosya ekle · Ctrl+K ara" Style="{StaticResource CaptionText}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,10,0,0" />
                 </StackPanel>
             </Grid>
         </Grid>
@@ -427,11 +609,20 @@
                     </Grid.RowDefinitions>
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="20,20,20,16" DataContext="{Binding}">
-                            <!-- Büyük küçük resim -->
-                            <Grid Height="150" Margin="0,0,0,14">
+                        <StackPanel Margin="20,16,20,14" DataContext="{Binding}">
+                            <!-- Büyük küçük resim: videoya tıklayınca Önizle açılır -->
+                            <Grid Height="124" Margin="0,0,0,12" MouseLeftButtonUp="OnHeroClick">
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedJob.CanPreviewRow}" Value="True">
+                                                <Setter Property="Cursor" Value="Hand" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
                                 <Border x:Name="HeroMask" CornerRadius="8" Background="{StaticResource ThumbFill}">
-                                    <TextBlock Text="&#xE714;" Style="{StaticResource Icon}" FontSize="30" Foreground="#80FFFFFF" HorizontalAlignment="Center" />
+                                    <TextBlock Text="&#xE714;" Style="{StaticResource Icon}" FontSize="28" Foreground="#80FFFFFF" HorizontalAlignment="Center" />
                                 </Border>
                                 <Image Source="{Binding SelectedJob.ThumbnailPath, TargetNullValue={x:Null}, FallbackValue={x:Null}}" Stretch="UniformToFill"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality">
@@ -439,83 +630,137 @@
                                         <VisualBrush Visual="{Binding ElementName=HeroMask}" Stretch="None" />
                                     </Image.OpacityMask>
                                 </Image>
-                                <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Padding="8,3" CornerRadius="5" Background="#B3000000">
+                                <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Padding="8,3" CornerRadius="5" Background="#B3000000" IsHitTestVisible="False">
                                     <TextBlock Text="{Binding SelectionText}" FontSize="12" Foreground="White" />
+                                </Border>
+                                <!-- Üstüne gelince "Önizle" ipucu -->
+                                <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8" Padding="8,3" CornerRadius="5" Background="#CC000000" IsHitTestVisible="False">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Grid}}" Value="True" />
+                                                        <Condition Binding="{Binding SelectedJob.CanPreviewRow}" Value="True" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE7B3;" Style="{StaticResource Icon}" FontSize="11.5" Foreground="White" Margin="0,0,5,0" />
+                                        <TextBlock l:Tr.Text="Önizle" FontSize="12" Foreground="White" />
+                                    </StackPanel>
                                 </Border>
                             </Grid>
 
-                            <TextBlock Text="{Binding SelectedJob.FileName}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="64" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Style="{StaticResource CaptionText}" FontSize="13" Margin="0,3,0,0">
-                                <Run Text="{Binding SelectedJob.FromText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding SelectedJob.DurationText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding SelectedJob.SourceSizeText, Mode=OneWay}" />
-                            </TextBlock>
+                            <!-- Çoklu seçim özeti -->
+                            <StackPanel Visibility="{Binding IsMultiSelected, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding SelectionText}" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding MultiSelectionDetail}" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,3,0,0"
+                                           Visibility="{Binding MultiSelectionDetail, Converter={StaticResource NullToVis}}" />
+                                <Border Style="{StaticResource Sunken}" Margin="0,10,0,0">
+                                    <TextBlock Text="{Binding MultiPresetHint}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource Text2Brush}" />
+                                </Border>
+                                <Button Style="{StaticResource SecondaryButton}" Margin="0,10,0,0" HorizontalAlignment="Stretch" Command="{Binding MergeSelectedCommand}"
+                                        l:Tr.ToolTip="Seçili dosyaları listedeki sırayla uç uca ekler (Ctrl+M)"
+                                        Visibility="{Binding CanMerge, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE71B;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding MergeLabel}" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
 
-                            <!-- Çıktının gideceği yer: başlatmadan önce görülür -->
-                            <DockPanel Margin="0,10,0,0" ToolTip="{Binding SelectedJob.OutputLocation}" Background="Transparent">
-                                <TextBlock DockPanel.Dock="Left" Text="&#xE72A;" Style="{StaticResource Icon}" Foreground="{DynamicResource Text3Brush}" FontSize="14" Margin="0,2,8,0" VerticalAlignment="Top" />
-                                <StackPanel>
-                                    <TextBlock Text="{Binding SelectedJob.OutputFileName}" FontSize="13" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding SelectedJob.OutputFolder}" Style="{StaticResource CaptionText}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
-                                    <TextBlock l:Tr.Text="Orijinalin yerine yazılacak" Style="{StaticResource CaptionText}" FontSize="12" Foreground="{DynamicResource WarningTextBrush}" Margin="0,2,0,0"
-                                               Visibility="{Binding SelectedJob.ReplacesSource, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
-                                </StackPanel>
-                            </DockPanel>
+                            <!-- Tekli seçim ayrıntıları -->
+                            <StackPanel Visibility="{Binding IsMultiSelected, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                <TextBlock Text="{Binding SelectedJob.FileName}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="52" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0">
+                                    <Run Text="{Binding SelectedJob.FromText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding SelectedJob.DurationText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding SelectedJob.SourceSizeText, Mode=OneWay}" />
+                                </TextBlock>
 
-                            <!-- Kaynağın ayrıntıları: dosya, video, her ses ve altyazı parçası ayrı satırda -->
-                            <Expander l:Tr.Header="Medya ayrıntıları" Margin="0,8,0,0" Foreground="{DynamicResource Text2Brush}" FontSize="13.5" IsExpanded="{Binding ShowDetails}"
-                                      l:Tr.Name="Medya ayrıntıları" l:Tr.ToolTip="Dosyadaki video, ses ve altyazı parçaları"
-                                      Visibility="{Binding SelectedJob.HasDetails, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
-                                <Border Style="{StaticResource Sunken}" Margin="0,4,0,0">
+                                <!-- Çıktının gideceği yer: başlatmadan önce görülür -->
+                                <DockPanel Margin="0,8,0,0" ToolTip="{Binding SelectedJob.OutputLocation}" Background="Transparent">
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE72A;" Style="{StaticResource Icon}" Foreground="{DynamicResource Text3Brush}" FontSize="14" Margin="0,2,8,0" VerticalAlignment="Top" />
                                     <StackPanel>
-                                        <ItemsControl ItemsSource="{Binding SelectedJob.Details}" Focusable="False" l:Tr.Name="Medya ayrıntıları listesi">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Grid Margin="0,0,0,8">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="86" />
-                                                            <ColumnDefinition Width="*" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <TextBlock Text="{Binding Label}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="12.5" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                        <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-8,0,0,-2" Command="{Binding CopyDetailsCommand}"
-                                                l:Tr.ToolTip="Ayrıntıları düz metin olarak panoya kopyalar">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" />
-                                                <TextBlock l:Tr.Text="Panoya kopyala" FontSize="12.5" />
-                                            </StackPanel>
-                                        </Button>
+                                        <TextBlock Text="{Binding SelectedJob.OutputFileName}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding SelectedJob.OutputFolder}" Style="{StaticResource CaptionText}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                                        <TextBlock l:Tr.Text="Orijinalin yerine yazılacak" Style="{StaticResource CaptionText}" FontSize="12" Foreground="{DynamicResource WarningTextBrush}" Margin="0,2,0,0"
+                                                   Visibility="{Binding SelectedJob.ReplacesSource, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <!-- Etkin dönüşüm / düzenleme rozetleri (kesim, kırpma, hız, filigran…) -->
+                                <ItemsControl ItemsSource="{Binding SelectedJob.ActiveBadges}" Margin="0,8,0,-2" Focusable="False"
+                                              Visibility="{Binding SelectedJob.HasActiveBadges, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="5" Padding="7,2" Margin="0,0,5,5">
+                                                <TextBlock Text="{Binding}" FontSize="11.5" Foreground="{DynamicResource AccentSoftTextBrush}" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- Kaynağın ayrıntıları: dosya, video, her ses ve altyazı parçası ayrı satırda -->
+                                <Expander l:Tr.Header="Medya ayrıntıları" Margin="0,6,0,0" Foreground="{DynamicResource Text2Brush}" FontSize="13.5" IsExpanded="{Binding ShowDetails}"
+                                          l:Tr.Name="Medya ayrıntıları" l:Tr.ToolTip="Dosyadaki video, ses ve altyazı parçaları"
+                                          Visibility="{Binding SelectedJob.HasDetails, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                    <Border Style="{StaticResource Sunken}" Margin="0,4,0,0">
+                                        <StackPanel>
+                                            <ItemsControl ItemsSource="{Binding SelectedJob.Details}" Focusable="False" l:Tr.Name="Medya ayrıntıları listesi">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="0,0,0,8">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="86" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding Label}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="12.5" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-8,0,0,-2" Command="{Binding CopyDetailsCommand}"
+                                                    l:Tr.ToolTip="Ayrıntıları düz metin olarak panoya kopyalar">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" />
+                                                    <TextBlock l:Tr.Text="Panoya kopyala" FontSize="12.5" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </Border>
+                                </Expander>
+
+                                <!-- Seçili satır birleştirilmiş bir işse: parçalar ve nasıl birleştirileceği -->
+                                <Border Style="{StaticResource Sunken}" Margin="0,10,0,0" Visibility="{Binding IsMergedSelected, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" l:Tr.Content="Ayır" Command="{Binding SplitSelectedCommand}"
+                                                    l:Tr.ToolTip="Birleştirmeyi geri alır; dosyalar yeniden ayrı satırlar olur" />
+                                            <TextBlock l:Tr.Text="Birleştirilecek dosyalar" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding SelectedJob.PartsText}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                        <TextBlock Text="{Binding SelectedJob.MergeNote}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,6,0,0" />
                                     </StackPanel>
                                 </Border>
-                            </Expander>
+                            </StackPanel>
 
-                            <!-- Birden çok satır seçiliyken: tek dosyada birleştir -->
-                            <Button Style="{StaticResource SecondaryButton}" Margin="0,12,0,0" HorizontalAlignment="Stretch" Command="{Binding MergeSelectedCommand}"
-                                    l:Tr.ToolTip="Seçili dosyaları listedeki sırayla uç uca ekler (Ctrl+M)"
-                                    Visibility="{Binding CanMerge, Converter={StaticResource BoolToVis}}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE71B;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" />
-                                    <TextBlock Text="{Binding MergeLabel}" />
-                                </StackPanel>
-                            </Button>
-
-                            <!-- Seçili satır birleştirilmiş bir işse: parçalar ve nasıl birleştirileceği -->
-                            <Border Style="{StaticResource Sunken}" Margin="0,12,0,0" Visibility="{Binding IsMergedSelected, Converter={StaticResource BoolToVis}}">
-                                <StackPanel>
-                                    <DockPanel>
-                                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" l:Tr.Content="Ayır" Command="{Binding SplitSelectedCommand}"
-                                                l:Tr.ToolTip="Birleştirmeyi geri alır; dosyalar yeniden ayrı satırlar olur" />
-                                        <TextBlock l:Tr.Text="Birleştirilecek dosyalar" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    </DockPanel>
-                                    <TextBlock Text="{Binding SelectedJob.PartsText}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                                    <TextBlock Text="{Binding SelectedJob.MergeNote}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                                </StackPanel>
-                            </Border>
-
-                            <TextBlock l:Tr.Text="Ön ayar" Style="{StaticResource OverlineText}" Margin="0,18,0,6" />
-                            <ComboBox ItemsSource="{Binding PresetsView}" SelectedItem="{Binding SelectedPreset}" MinHeight="50" Padding="11,6,30,6"
+                            <DockPanel Margin="0,14,0,6">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" MinHeight="22" Padding="6,0" Margin="0,-3,-6,-3"
+                                        Command="{Binding ResetToPresetCommand}" Visibility="{Binding ShowResetPreset, Converter={StaticResource BoolToVis}}"
+                                        l:Tr.ToolTip="Özel değişiklikleri kaldırır ve seçili ön ayara döner">
+                                    <TextBlock l:Tr.Text="Ön ayara sıfırla" FontSize="12" />
+                                </Button>
+                                <TextBlock l:Tr.Text="Ön ayar" Style="{StaticResource OverlineText}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ComboBox ItemsSource="{Binding PresetsView}" SelectedItem="{Binding SelectedPreset}" MinHeight="48" Padding="11,5,30,5"
                                       MaxDropDownHeight="460" l:Tr.Name="Ön ayar">
                                 <ComboBox.ItemTemplate>
                                     <DataTemplate DataType="{x:Type core:Preset}">
@@ -536,17 +781,17 @@
                                 </ComboBox.GroupStyle>
                             </ComboBox>
 
-                            <Border Style="{StaticResource Sunken}" Margin="0,12,0,0" Visibility="{Binding ShowTargetSizeNote, Converter={StaticResource BoolToVis}}">
+                            <Border Style="{StaticResource Sunken}" Margin="0,10,0,0" Visibility="{Binding ShowTargetSizeNote, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="{Binding TargetSizeNote}" Style="{StaticResource BodyText}" FontSize="13" />
                             </Border>
 
                             <StackPanel Visibility="{Binding ShowQuality, Converter={StaticResource BoolToVis}}">
-                                <TextBlock l:Tr.Text="Kalite" Style="{StaticResource OverlineText}" Margin="0,18,0,6" />
+                                <TextBlock l:Tr.Text="Kalite" Style="{StaticResource OverlineText}" Margin="0,14,0,6" />
                                 <ListBox Style="{StaticResource CardChoiceList}" ItemsSource="{Binding QualityLevels}" SelectedItem="{Binding SelectedQuality}" Margin="0,0,-8,-8"
                                          l:Tr.Name="Kalite">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate DataType="{x:Type vm:QualityLevel}">
-                                            <StackPanel>
+                                            <StackPanel ToolTip="{Binding ScaleHint}" Background="Transparent">
                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5" />
                                                 <TextBlock Text="{Binding Hint}" Style="{StaticResource CaptionText}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{Binding SizeText}" FontSize="12.5" Foreground="{DynamicResource Text2Brush}" Margin="0,3,0,0" />
@@ -556,70 +801,135 @@
                                 </ListBox>
                             </StackPanel>
 
-                            <!-- Boyut: şimdi ve dönüşümden sonra -->
-                            <TextBlock l:Tr.Text="Boyut karşılaştırması" Style="{StaticResource OverlineText}" Margin="0,18,0,8" />
-                            <Border Style="{StaticResource Sunken}">
-                                <StackPanel>
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding SelectedJob.SourceSizeText}" FontSize="12.5" Foreground="{DynamicResource Text2Brush}" />
-                                        <TextBlock l:Tr.Text="Şimdi" Style="{StaticResource CaptionText}" />
-                                    </DockPanel>
-                                    <Border Height="6" CornerRadius="3" Background="{DynamicResource StrongTrackBrush}" Margin="0,5,0,10" />
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding SelectedJob.EstimatedText}" FontSize="12.5" FontWeight="SemiBold" />
-                                        <TextBlock l:Tr.Text="Dönüşümden sonra" Style="{StaticResource CaptionText}" />
-                                    </DockPanel>
-                                    <ProgressBar Style="{StaticResource SlimProgress}" Height="6" Value="{Binding SelectedJob.SizeRatio, Mode=OneWay}" Margin="0,5,0,2" Background="{DynamicResource PillBrush}" />
-                                </StackPanel>
-                            </Border>
+                            <!-- Boyut: şimdi ve dönüşümden sonra (tekli seçimde) -->
+                            <StackPanel Visibility="{Binding IsMultiSelected, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                <TextBlock l:Tr.Text="Boyut karşılaştırması" Style="{StaticResource OverlineText}" Margin="0,14,0,6" />
+                                <Border Style="{StaticResource Sunken}">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding SelectedJob.SourceSizeText}" FontSize="12.5" Foreground="{DynamicResource Text2Brush}" />
+                                            <TextBlock l:Tr.Text="Şimdi" Style="{StaticResource CaptionText}" />
+                                        </DockPanel>
+                                        <Border Height="6" CornerRadius="3" Background="{DynamicResource StrongTrackBrush}" Margin="0,5,0,9" />
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding SelectedJob.EstimatedText}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <Border CornerRadius="4" Padding="5,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                        Visibility="{Binding SelectedJob.HasSizeDelta, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{DynamicResource SuccessSoftBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding SelectedJob.IsEstimateLarger}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="{Binding SelectedJob.SizeDeltaText}" FontSize="11" FontWeight="SemiBold">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding SelectedJob.IsEstimateLarger}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock l:Tr.Text="Dönüşümden sonra" Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <ProgressBar Height="6" Value="{Binding SelectedJob.SizeRatio, Mode=OneWay}" Margin="0,5,0,2" Background="{DynamicResource PillBrush}">
+                                            <ProgressBar.Style>
+                                                <Style TargetType="ProgressBar" BasedOn="{StaticResource SlimProgress}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedJob.IsEstimateLarger}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ProgressBar.Style>
+                                        </ProgressBar>
+                                    </StackPanel>
+                                </Border>
 
-                            <DockPanel Margin="0,14,0,0">
-                                <TextBlock DockPanel.Dock="Left" Text="&#xE950;" Style="{StaticResource Icon}" Foreground="{DynamicResource Text3Brush}" FontSize="14" Margin="0,0,8,0" />
-                                <TextBlock DockPanel.Dock="Left" l:Tr.Text="Kodlayıcı" Style="{StaticResource CaptionText}" FontSize="13" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding SelectedJob.EncoderText}" FontSize="13" TextAlignment="Right" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="12,0,0,0" />
-                            </DockPanel>
+                                <DockPanel Margin="0,12,0,0">
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE950;" Style="{StaticResource Icon}" Foreground="{DynamicResource Text3Brush}" FontSize="14" Margin="0,0,8,0" />
+                                    <TextBlock DockPanel.Dock="Left" l:Tr.Text="Kodlayıcı" Style="{StaticResource CaptionText}" FontSize="13" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding SelectedJob.EncoderText}" FontSize="13" TextAlignment="Right" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                </DockPanel>
 
-                            <Border Height="1" Background="{DynamicResource SeparatorBrush}" Margin="0,14,0,6" />
-                            <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" HorizontalContentAlignment="Left" Margin="-8,0,0,0" Padding="8,0" Command="{Binding ToggleCommandCommand}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE756;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" />
-                                    <TextBlock FontSize="13.5">
-                                        <TextBlock.Text>
-                                            <Binding Path="ShowCommand" Converter="{x:Static vm:Glyphs.CommandLabel}" />
-                                        </TextBlock.Text>
-                                    </TextBlock>
-                                </StackPanel>
-                            </Button>
-                            <TextBox Style="{StaticResource CodeBox}" Margin="0,6,0,0" MaxHeight="240" Text="{Binding SelectedJob.CommandText, Mode=OneWay}"
-                                     Visibility="{Binding ShowCommand, Converter={StaticResource BoolToVis}}" />
+                                <Border Height="1" Background="{DynamicResource SeparatorBrush}" Margin="0,12,0,6" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource CompactIconButton}" Command="{Binding CopyCommandCommand}"
+                                            Visibility="{Binding ShowCommand, Converter={StaticResource BoolToVis}}"
+                                            l:Tr.ToolTip="Komutu panoya kopyala" l:Tr.Name="Komutu kopyala">
+                                        <TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" />
+                                    </Button>
+                                    <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" HorizontalContentAlignment="Left" Margin="-8,0,0,0" Padding="8,0" Command="{Binding ToggleCommandCommand}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE756;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" />
+                                            <TextBlock FontSize="13.5">
+                                                <TextBlock.Text>
+                                                    <Binding Path="ShowCommand" Converter="{x:Static vm:Glyphs.CommandLabel}" />
+                                                </TextBlock.Text>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Button>
+                                </DockPanel>
+                                <TextBox Style="{StaticResource CodeBox}" Margin="0,6,0,0" MaxHeight="220" Text="{Binding SelectedJob.CommandText, Mode=OneWay}"
+                                         Visibility="{Binding ShowCommand, Converter={StaticResource BoolToVis}}" />
 
-                            <Expander l:Tr.Header="Günlük" Margin="0,2,0,0" Foreground="{DynamicResource Text2Brush}" FontSize="13.5">
-                                <TextBox Style="{StaticResource CodeBox}" Margin="0,6,0,0" Height="200" Text="{Binding SelectedJob.LogText, Mode=OneWay}" />
-                            </Expander>
+                                <Expander l:Tr.Header="Günlük" Margin="0,2,0,0" Foreground="{DynamicResource Text2Brush}" FontSize="13.5"
+                                          Visibility="{Binding SelectedJob.HasLog, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                    <StackPanel Margin="0,4,0,0">
+                                        <TextBox Style="{StaticResource CodeBox}" Height="180" Text="{Binding SelectedJob.LogText, Mode=OneWay}" />
+                                        <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-8,4,0,0" Command="{Binding CopyLogCommand}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" />
+                                                <TextBlock l:Tr.Text="Günlüğü kopyala" FontSize="12.5" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </Expander>
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
 
                     <!-- Eylemler: panel kaydırılsa da hep görünür -->
-                    <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,14,20,16">
+                    <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,12,20,14">
                         <StackPanel>
                             <UniformGrid Columns="2">
                                 <Button Style="{StaticResource SecondaryButton}" Margin="0,0,4,0" HorizontalAlignment="Stretch" Command="{Binding OpenSettingsCommand}">
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9E9;" Style="{StaticResource Icon}" FontSize="14" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Tüm ayarlar…" /></StackPanel>
                                 </Button>
                                 <Button Style="{StaticResource SecondaryButton}" Margin="4,0,0,0" HorizontalAlignment="Stretch" Command="{Binding OpenPreviewCommand}"
-                                        l:Tr.ToolTip="Videodan kısa bir örneği şimdiki ayarlarla kodlar; kaynak ile çıktıyı yan yana gösterir">
+                                        l:Tr.ToolTip="Videodan kısa bir örneği şimdiki ayarlarla kodlar; kaynak ile çıktıyı yan yana gösterir (Ctrl+P)">
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7B3;" Style="{StaticResource Icon}" FontSize="14" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Önizle…" /></StackPanel>
                                 </Button>
                             </UniformGrid>
                             <UniformGrid Columns="2" Margin="0,8,0,0">
                                 <Button Style="{StaticResource SecondaryButton}" Margin="0,0,4,0" HorizontalAlignment="Stretch" Command="{Binding StartSelectedCommand}"
+                                        IsEnabled="{Binding HasStartableSelection}"
                                         l:Tr.ToolTip="Yalnızca seçili dosyaları dönüştürür (Ctrl+Enter)">
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE768;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Şimdi dönüştür" /></StackPanel>
                                 </Button>
-                                <Button Style="{StaticResource SecondaryButton}" Margin="4,0,0,0" HorizontalAlignment="Stretch" Command="{Binding StopSelectedCommand}"
-                                        l:Tr.ToolTip="Seçili dosyaları durdurur; sırada bekleyenler “Hazır”a döner">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE71A;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Durdur" /></StackPanel>
-                                </Button>
+                                <Grid Margin="4,0,0,0">
+                                    <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Command="{Binding OpenOutputCommand}"
+                                            Visibility="{Binding ShowOpenOutputAction, Converter={StaticResource BoolToVis}}"
+                                            l:Tr.ToolTip="Oluşturulan çıktıyı Dosya Gezgini'nde gösterir">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="12.5" Foreground="{DynamicResource SuccessBrush}" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Çıktıyı göster" /></StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Command="{Binding StopSelectedCommand}"
+                                            IsEnabled="{Binding HasActiveSelection}"
+                                            Visibility="{Binding ShowOpenOutputAction, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                            l:Tr.ToolTip="Seçili dosyaları durdurur; sırada bekleyenler “Hazır”a döner">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE71A;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Durdur" /></StackPanel>
+                                    </Button>
+                                </Grid>
                             </UniformGrid>
                         </StackPanel>
                     </Border>

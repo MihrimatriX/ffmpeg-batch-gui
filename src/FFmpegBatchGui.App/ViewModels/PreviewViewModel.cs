@@ -22,34 +22,69 @@ public sealed partial class PreviewViewModel : ObservableObject
     private readonly AppServices _services;
     private readonly INavigator _nav;
     private readonly JobViewModel _row;
+    private readonly Action? _openSettings;
     private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private CancellationTokenSource? _cts;
     private int _generation;
     private CropRect? _crop;
     private bool _cropSearched;
 
-    public PreviewViewModel(AppServices services, INavigator nav, JobViewModel row)
+    public PreviewViewModel(AppServices services, INavigator nav, JobViewModel row, Action? openSettings = null)
     {
         _services = services;
         _nav = nav;
         _row = row;
+        _openSettings = openSettings;
 
-        var media = row.Job.Media;
-        var total = media?.Duration.TotalSeconds ?? 0;
-        var s = row.Job.Settings;
-        Minimum = Math.Clamp(s.TrimStart ?? 0, 0, Math.Max(0, total));
-        Maximum = Math.Max(Minimum, s.TrimEnd is > 0 ? Math.Min(s.TrimEnd.Value, total) : total);
-        _position = Math.Round(Minimum + (Maximum - Minimum) / 2, 1);
+        UpdateBounds(resetPosition: true);
         // Kaydırıcı sürüklenirken her adımda kodlama başlamasın: el durunca bir kez.
         _debounce.Tick += async (_, _) => await RenderAsync();
     }
 
+    private bool _suppressSeek;
+
+    private void UpdateBounds(bool resetPosition)
+    {
+        var media = _row.Job.Media;
+        var total = media?.Duration.TotalSeconds ?? 0;
+        var s = _row.Job.Settings;
+        var min = Math.Clamp(s.TrimStart ?? 0, 0, Math.Max(0, total));
+        var max = Math.Max(min, s.TrimEnd is > 0 ? Math.Min(s.TrimEnd.Value, total) : total);
+        Minimum = min;
+        Maximum = max;
+        _suppressSeek = true;
+        try
+        {
+            Position = resetPosition ? Math.Round(min + (max - min) / 2, 1) : Math.Clamp(Position, min, max);
+        }
+        finally { _suppressSeek = false; }
+        OnPropertyChanged(nameof(CanSeek));
+        OnPropertyChanged(nameof(PositionText));
+        OnPropertyChanged(nameof(StepBackLabel));
+        OnPropertyChanged(nameof(StepForwardLabel));
+    }
+
+    /// <summary>Ayarlar sayfasından geri dönüldüğünde yeni ayarlarla önizlemeyi yeniler.</summary>
+    public void RefreshFromJob()
+    {
+        _cropSearched = false;
+        _crop = null;
+        UpdateBounds(resetPosition: false);
+        OnPropertyChanged(nameof(Subtitle));
+        OnPropertyChanged(nameof(CanOpenSettings));
+        _ = RenderAsync();
+    }
+
     public string Title => Loc.T("{0} önizlemesi", _row.FileName);
     public string Subtitle => Loc.T("Ön ayar: {0} · {1}", _row.PresetName, _row.ToText);
+    public bool CanOpenSettings => _openSettings is not null && _row.CanEdit;
     /// <summary>Kaydırıcının uçları: dönüştürülecek aralık (kesim varsa o kadar).</summary>
-    public double Minimum { get; }
-    public double Maximum { get; }
+    [ObservableProperty] private double _minimum;
+    [ObservableProperty] private double _maximum;
     public bool CanSeek => Maximum - Minimum > 0.5;
+    private double StepSeconds => (Maximum - Minimum) switch { > 1800 => 30, > 300 => 10, _ => 5 };
+    public string StepBackLabel => Loc.T("−{0} sn", (int)StepSeconds);
+    public string StepForwardLabel => Loc.T("+{0} sn", (int)StepSeconds);
 
     /// <summary>Kaynaktaki an (sn).</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(PositionText))] private double _position;
@@ -67,8 +102,33 @@ public sealed partial class PreviewViewModel : ObservableObject
 
     partial void OnPositionChanged(double value)
     {
+        if (_suppressSeek) return;
         _debounce.Stop();
         _debounce.Start();
+    }
+
+    [RelayCommand]
+    private void StepBack()
+    {
+        if (!CanSeek) return;
+        Position = Math.Max(Minimum, Math.Round(Position - StepSeconds, 1));
+    }
+
+    [RelayCommand]
+    private void StepForward()
+    {
+        if (!CanSeek) return;
+        Position = Math.Min(Maximum, Math.Round(Position + StepSeconds, 1));
+    }
+
+    [RelayCommand]
+    private void OpenSettings() => _openSettings?.Invoke();
+
+    [RelayCommand]
+    private void CancelRender()
+    {
+        Cancel();
+        Status = "";
     }
 
     [RelayCommand]

@@ -144,3 +144,92 @@ public sealed class InverseBoolConverter : IValueConverter
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is not true;
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => value is not true;
 }
+
+/// <summary>İki değerin eşitliğini kontrol eder (ör. listede varsayılan ön ayarı işaretlemek için).</summary>
+public sealed class EqualsMultiConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object? parameter, CultureInfo culture)
+    {
+        var equal = values.Length >= 2 && Equals(values[0], values[1]);
+        if (parameter is "vis") return equal ? Visibility.Visible : Visibility.Collapsed;
+        if (parameter is "invert") return equal ? Visibility.Collapsed : Visibility.Visible;
+        return equal;
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
+/// Metin kutusu ergonomi yardımcıları: arama kutusunda tek tıkla temizleme (×), Escape ile temizleme,
+/// Enter ile LostFocus beklemeden anında onaylama.
+/// </summary>
+public static class TextBoxHelper
+{
+    public static readonly DependencyProperty ClearOnClickProperty = DependencyProperty.RegisterAttached(
+        "ClearOnClick", typeof(bool), typeof(TextBoxHelper), new PropertyMetadata(false, OnClearOnClickChanged));
+
+    public static bool GetClearOnClick(DependencyObject target) => (bool)target.GetValue(ClearOnClickProperty);
+    public static void SetClearOnClick(DependencyObject target, bool value) => target.SetValue(ClearOnClickProperty, value);
+
+    private static void OnClearOnClickChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not System.Windows.Controls.Primitives.ButtonBase btn) return;
+        btn.Click -= OnClearClick;
+        if (e.NewValue is true) btn.Click += OnClearClick;
+    }
+
+    private static void OnClearClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { TemplatedParent: System.Windows.Controls.TextBox box }) return;
+        box.Clear();
+        box.Focus();
+    }
+
+    public static readonly DependencyProperty CommitOnEnterProperty = DependencyProperty.RegisterAttached(
+        "CommitOnEnter", typeof(bool), typeof(TextBoxHelper), new PropertyMetadata(false, OnCommitOnEnterChanged));
+
+    public static bool GetCommitOnEnter(DependencyObject target) => (bool)target.GetValue(CommitOnEnterProperty);
+    public static void SetCommitOnEnter(DependencyObject target, bool value) => target.SetValue(CommitOnEnterProperty, value);
+
+    private static void OnCommitOnEnterChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not System.Windows.Controls.TextBox box) return;
+        box.KeyDown -= OnEnterKeyDown;
+        if (e.NewValue is true) box.KeyDown += OnEnterKeyDown;
+    }
+
+    private static void OnEnterKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter || sender is not System.Windows.Controls.TextBox box || box.AcceptsReturn) return;
+        box.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
+    }
+
+    public static readonly DependencyProperty ClearOnEscapeProperty = DependencyProperty.RegisterAttached(
+        "ClearOnEscape", typeof(bool), typeof(TextBoxHelper), new PropertyMetadata(false, OnClearOnEscapeChanged));
+
+    public static bool GetClearOnEscape(DependencyObject target) => (bool)target.GetValue(ClearOnEscapeProperty);
+    public static void SetClearOnEscape(DependencyObject target, bool value) => target.SetValue(ClearOnEscapeProperty, value);
+
+    private static void OnClearOnEscapeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not System.Windows.Controls.TextBox box) return;
+        box.PreviewKeyDown -= OnEscapeKeyDown;
+        if (e.NewValue is true) box.PreviewKeyDown += OnEscapeKeyDown;
+    }
+
+    private static void OnEscapeKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Escape || sender is not System.Windows.Controls.TextBox box) return;
+        if (box.Text.Length > 0)
+        {
+            box.Clear();
+            e.Handled = true;
+        }
+        else
+        {
+            System.Windows.Input.Keyboard.ClearFocus();
+            e.Handled = true;
+        }
+    }
+}

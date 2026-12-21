@@ -14,75 +14,242 @@ using Microsoft.Win32;
 
 namespace FFmpegBatchGui.App.ViewModels;
 
-/// <summary>Ön ayar kütüphanesi: listele, çoğalt, düzenle, sil, içe/dışa aktar.</summary>
-public sealed partial class PresetsViewModel : ObservableObject
+/// <summary>Ön ayar özet kartındaki etiket–değer satırı.</summary>
+public sealed record SpecRow(string Label, string Value);
+
+/// <summary>Ön ayar kütüphanesi: listele, ara, oluştur, çoğalt, düzenle, kuyruğa uygula, sil, içe/dışa aktar.</summary>
+public sealed partial class PresetsViewModel : ObservableObject, ISearchable
 {
     private readonly AppServices _services;
     private readonly INavigator _nav;
     private readonly Action _presetsChanged;
+    private readonly Func<Preset, int> _applyToQueue;
+    private readonly Func<int> _pendingQueueCount;
 
-    public PresetsViewModel(AppServices services, INavigator nav, Action presetsChanged)
+    public PresetsViewModel(AppServices services, INavigator nav, Action presetsChanged,
+        Func<Preset, int>? applyToQueue = null, Func<int>? pendingQueueCount = null)
     {
         _services = services;
         _nav = nav;
         _presetsChanged = presetsChanged;
+        _applyToQueue = applyToQueue ?? (_ => 0);
+        _pendingQueueCount = pendingQueueCount ?? (() => 0);
         PresetsView = Grouping.ByGroup(Presets);
+        PresetsView.Filter = o => o is Preset p && Matches(p);
         Reload();
     }
 
     public ObservableCollection<Preset> Presets { get; } = [];
-    /// <summary>Ön ayarlar, gruplarına ayrılmış halde (listenin kaynağı).</summary>
+    /// <summary>Ön ayarlar, gruplarına ayrılmış ve süzülmüş halde (listenin kaynağı).</summary>
     public System.ComponentModel.ICollectionView PresetsView { get; }
 
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsEditable), nameof(IsDefault), nameof(SummaryText))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(IsEditable), nameof(IsDefault), nameof(CanMakeDefault), nameof(CanApplyToQueue), nameof(SummaryText), nameof(SpecRows))]
     private Preset? _selected;
 
-    public bool IsEditable => Selected is { BuiltIn: false };
-    public bool IsDefault => Selected?.Id == _services.Settings.DefaultPresetId;
+    [ObservableProperty] private string _searchText = "";
 
-    public string SummaryText
+    public string SearchPlaceholder => Loc.T("Ön ayar ara");
+    public bool HasSelection => Selected is not null;
+    public bool IsEditable => Selected is { BuiltIn: false };
+    public string DefaultPresetId => _services.Settings.DefaultPresetId;
+    public bool IsDefault => Selected?.Id == _services.Settings.DefaultPresetId;
+    public bool CanMakeDefault => Selected is not null && !IsDefault;
+    public int PendingQueueCount => _pendingQueueCount();
+    public bool CanApplyToQueue => Selected is not null && PendingQueueCount > 0;
+    public string ApplyToQueueLabel => PendingQueueCount > 0
+        ? Loc.T("Kuyruğa uygula ({0})", PendingQueueCount)
+        : Loc.T("Kuyruğa uygula");
+    public bool HasNoMatches => Presets.Count > 0 && PresetsView.IsEmpty;
+    public string NoMatchesText => Loc.T("“{0}” ile eşleşen ön ayar bulunamadı.", SearchText.Trim());
+
+    public string SummaryText => Selected?.Settings is { } s ? Summarize(s) : "";
+    public IReadOnlyList<SpecRow> SpecRows => Selected?.Settings is { } s ? BuildSpecRows(s) : [];
+
+    partial void OnSearchTextChanged(string value)
     {
-        get
+        PresetsView.Refresh();
+        if (Selected is null || !Matches(Selected))
+            Selected = PresetsView.Cast<Preset>().FirstOrDefault();
+        OnPropertyChanged(nameof(HasNoMatches));
+        OnPropertyChanged(nameof(NoMatchesText));
+        _nav.SyncSearch();
+    }
+
+    [RelayCommand] private void ClearSearch() => SearchText = "";
+
+    /// <summary>Sayfaya dönüldüğünde kuyruk bekleyen sayısını ve seçili ön ayar özetini tazeler.</summary>
+    public void RefreshOnEnter()
+    {
+        OnPropertyChanged(nameof(DefaultPresetId));
+        OnPropertyChanged(nameof(IsDefault));
+        OnPropertyChanged(nameof(CanMakeDefault));
+        OnPropertyChanged(nameof(PendingQueueCount));
+        OnPropertyChanged(nameof(CanApplyToQueue));
+        OnPropertyChanged(nameof(ApplyToQueueLabel));
+        OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(SpecRows));
+    }
+
+    private bool Matches(Preset p)
+    {
+        if (string.IsNullOrWhiteSpace(SearchText)) return true;
+        var summary = Summarize(p.Settings);
+        foreach (var word in SearchText.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (Selected?.Settings is not { } s) return "";
-            if (s.Container == Container.Gif)
-                return Loc.T("GIF · 256 renk") + Size(s) + (s.Picture.MaxFps is double gifFps ? $", {gifFps:0} fps" : "") + Loc.T(" · ses yok");
+            var hit = p.Name.Contains(word, StringComparison.CurrentCultureIgnoreCase)
+                || p.Group.Contains(word, StringComparison.CurrentCultureIgnoreCase)
+                || p.Description.Contains(word, StringComparison.CurrentCultureIgnoreCase)
+                || p.Tag.Contains(word, StringComparison.CurrentCultureIgnoreCase)
+                || summary.Contains(word, StringComparison.CurrentCultureIgnoreCase);
+            if (!hit) return false;
+        }
+        return true;
+    }
+
+    private static string Summarize(EncodeSettings s)
+    {
+        if (s.Container == Container.Gif)
+            return Loc.T("GIF · 256 renk") + Size(s) + (s.Picture.MaxFps is double gifFps ? $", {gifFps:0} fps" : "") + Loc.T(" · ses yok");
+        var video = s.Video.Codec switch
+        {
+            VideoCodec.None => Loc.T("Video yok"),
+            VideoCodec.Copy => Loc.T("Video kopyalanır"),
+            // Kalite ayarı yalnızca kayıplı codec'lerde anlamlıdır; ProRes/DNxHR'de bit hızını profil belirler.
+            VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 => $"{s.Video.Codec}" + (s.Video.RateControl switch
+            {
+                RateControl.ConstantQuality => Loc.T(", kalite {0}", s.Video.Quality),
+                RateControl.AverageBitrate => $", {s.Video.BitrateKbps} kbps",
+                RateControl.TargetQuality => Loc.T(", hedef VMAF {0:0}", s.Video.TargetVmaf),
+                _ => Loc.T(", en fazla {0} MB", s.Video.TargetSizeMb)
+            }) + Size(s),
+            VideoCodec.ProRes => $"ProRes {s.Video.ProResProfile}" + Size(s),
+            VideoCodec.DnxHr => $"DNxHR {s.Video.DnxHrProfile.ToString().ToUpperInvariant()}" + Size(s),
+            _ => $"{s.Video.Codec}" + Size(s)
+        };
+        var audio = s.Audio.Codec switch
+        {
+            AudioCodec.None => Loc.T("ses yok"),
+            AudioCodec.Copy => Loc.T("ses kopyalanır"),
+            AudioCodec.Flac or AudioCodec.Alac or AudioCodec.Pcm => Loc.T("{0} kayıpsız", s.Audio.Codec.ToString().ToUpperInvariant()),
+            _ => $"{s.Audio.Codec} {s.Audio.BitrateKbps} kbps" + (s.Audio.Normalize ? $", {s.Audio.TargetLufs} LUFS" : "")
+        };
+        return $"{s.Container.ToString().ToUpperInvariant()} · {video} · {audio}";
+
+        static string Size(EncodeSettings e) =>
+            (e.Picture.CropAspect is { } aspect ? Loc.T(", {0} kırpma", aspect) : "") + (e.Picture.MaxHeight is int h ? Loc.T(", en fazla {0}p", h) : "");
+    }
+
+    private static IReadOnlyList<SpecRow> BuildSpecRows(EncodeSettings s)
+    {
+        var rows = new List<SpecRow>();
+        var container = s.Container.ToString().ToUpperInvariant();
+        if (s.Container is Container.Mp4 or Container.Mov && s.Metadata.FastStart)
+            container += " · " + Loc.T("Hızlı başlangıç");
+        rows.Add(new(Loc.T("Kapsayıcı"), container));
+
+        if (s.Container == Container.Gif)
+        {
+            var gifQuality = s.Video.GifQuality switch
+            {
+                GifQuality.Best => Loc.T("En iyi"),
+                GifQuality.Small => Loc.T("Küçük"),
+                _ => Loc.T("Dengeli")
+            };
+            rows.Add(new(Loc.T("Video"), Loc.T("GIF · 256 renk ({0})", gifQuality)));
+        }
+        else if (!EncodeSettings.IsAudioOnly(s.Container))
+        {
             var video = s.Video.Codec switch
             {
                 VideoCodec.None => Loc.T("Video yok"),
-                VideoCodec.Copy => Loc.T("Video kopyalanır"),
-                // Kalite ayarı yalnızca kayıplı codec'lerde anlamlıdır; ProRes/DNxHR'de bit hızını profil belirler.
-                VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 => $"{s.Video.Codec}" + (s.Video.RateControl switch
+                VideoCodec.Copy => Loc.T("Kaynak video kopyalanır"),
+                VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 => $"{s.Video.Codec} · " + (s.Video.RateControl switch
                 {
-                    RateControl.ConstantQuality => Loc.T(", kalite {0}", s.Video.Quality),
-                    RateControl.AverageBitrate => $", {s.Video.BitrateKbps} kbps",
-                    RateControl.TargetQuality => Loc.T(", hedef VMAF {0:0}", s.Video.TargetVmaf),
-                    _ => Loc.T(", en fazla {0} MB", s.Video.TargetSizeMb)
-                }) + Size(s),
-                VideoCodec.ProRes => $"ProRes {s.Video.ProResProfile}" + Size(s),
-                VideoCodec.DnxHr => $"DNxHR {s.Video.DnxHrProfile.ToString().ToUpperInvariant()}" + Size(s),
-                _ => $"{s.Video.Codec}" + Size(s)
+                    RateControl.ConstantQuality => Loc.T("kalite {0}", s.Video.Quality),
+                    RateControl.AverageBitrate => $"{s.Video.BitrateKbps} kbps",
+                    RateControl.TargetQuality => Loc.T("hedef VMAF {0:0}", s.Video.TargetVmaf),
+                    _ => Loc.T("en fazla {0} MB", s.Video.TargetSizeMb)
+                }) + (s.Video.TenBit ? " · 10-bit" : ""),
+                VideoCodec.ProRes => $"ProRes {s.Video.ProResProfile}",
+                VideoCodec.DnxHr => $"DNxHR {s.Video.DnxHrProfile.ToString().ToUpperInvariant()}",
+                _ => s.Video.Codec.ToString()
             };
-            var audio = s.Audio.Codec switch
-            {
-                AudioCodec.None => Loc.T("ses yok"),
-                AudioCodec.Copy => Loc.T("ses kopyalanır"),
-                AudioCodec.Flac or AudioCodec.Alac or AudioCodec.Pcm => Loc.T("{0} kayıpsız", s.Audio.Codec.ToString().ToUpperInvariant()),
-                _ => $"{s.Audio.Codec} {s.Audio.BitrateKbps} kbps" + (s.Audio.Normalize ? $", {s.Audio.TargetLufs} LUFS" : "")
-            };
-            return $"{s.Container.ToString().ToUpperInvariant()} · {video} · {audio}";
-
-            static string Size(EncodeSettings e) =>
-                (e.Picture.CropAspect is { } aspect ? Loc.T(", {0} kırpma", aspect) : "") + (e.Picture.MaxHeight is int h ? Loc.T(", en fazla {0}p", h) : "");
+            rows.Add(new(Loc.T("Video"), video));
         }
+
+        if (!EncodeSettings.IsAudioOnly(s.Container) && s.Video.Codec != VideoCodec.None)
+        {
+            var pic = new List<string>();
+            if (s.Picture.MaxHeight is int h) pic.Add(Loc.T("En fazla {0}p", h));
+            if (s.Picture.MaxFps is double fps) pic.Add($"{fps:0.##} fps");
+            if (s.Picture.CropAspect is { } aspect) pic.Add(Loc.T("{0} kırpma", aspect));
+            if (s.Picture.AutoCrop) pic.Add(Loc.T("Otomatik kırpma"));
+            if (s.Picture.Rotate != 0) pic.Add(Loc.T("{0}° döndür", s.Picture.Rotate));
+            if (s.Picture.FlipHorizontal || s.Picture.FlipVertical) pic.Add(Loc.T("Yansıt"));
+            if (s.Color.ToneMapToSdr) pic.Add("HDR → SDR");
+            if (s.Picture.Watermark.IsEnabled) pic.Add(Loc.T("Filigran"));
+            if (s.ChangesSpeed) pic.Add($"{s.Speed:0.##}×");
+            rows.Add(new(Loc.T("Görüntü"), pic.Count == 0 ? Loc.T("Kaynakla aynı") : string.Join(" · ", pic)));
+        }
+
+        var audio = s.Container == Container.Gif || s.Audio.Codec == AudioCodec.None
+            ? Loc.T("Ses yok")
+            : s.Audio.Codec switch
+            {
+                AudioCodec.Copy => Loc.T("Kaynak ses kopyalanır"),
+                AudioCodec.Flac or AudioCodec.Alac or AudioCodec.Pcm => Loc.T("{0} kayıpsız", s.Audio.Codec.ToString().ToUpperInvariant()),
+                _ => $"{s.Audio.Codec.ToString().ToUpperInvariant()} {s.Audio.BitrateKbps} kbps"
+                     + (s.Audio.Normalize ? $" · {s.Audio.TargetLufs:0.#} LUFS"
+                         : Math.Abs(s.Audio.GainDb) > 0.05 ? $" · {s.Audio.GainDb:+0.#;−0.#} dB" : "")
+            };
+        rows.Add(new(Loc.T("Ses"), audio));
+
+        if (!EncodeSettings.IsAudioOnly(s.Container) && s.Container != Container.Gif)
+        {
+            var subs = s.Subtitles.Mode switch
+            {
+                SubtitleMode.Drop => Loc.T("Kaldır"),
+                SubtitleMode.BurnIn => Loc.T("Görüntüye göm"),
+                _ => s.Subtitles.IncludeSidecar ? Loc.T("Koru (yan dosya dahil)") : Loc.T("Koru")
+            };
+            rows.Add(new(Loc.T("Altyazı"), subs));
+        }
+
+        var custom = string.Join("  ", new[] { s.Custom.InputArgs, s.Custom.ExtraVideoFilter, s.Custom.OutputArgs }
+            .Where(x => !string.IsNullOrWhiteSpace(x)));
+        if (custom.Length > 0) rows.Add(new(Loc.T("Özel bayraklar"), custom));
+
+        return rows;
     }
 
     private void Reload(string? selectId = null)
     {
         var keep = selectId ?? Selected?.Id;
         Grouping.Sync(Presets, _services.Presets.All, PresetsView);
-        Selected = Presets.FirstOrDefault(p => p.Id == keep) ?? Presets.FirstOrDefault();
+        if (selectId is not null && !string.IsNullOrWhiteSpace(SearchText) && !PresetsView.Cast<Preset>().Any(p => p.Id == selectId))
+            SearchText = "";
+        Selected = PresetsView.Cast<Preset>().FirstOrDefault(p => p.Id == keep)
+            ?? PresetsView.Cast<Preset>().FirstOrDefault();
+        OnPropertyChanged(nameof(DefaultPresetId));
+        OnPropertyChanged(nameof(HasNoMatches));
+        OnPropertyChanged(nameof(NoMatchesText));
+        OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(SpecRows));
         _presetsChanged();
+    }
+
+    [RelayCommand]
+    private void CreateNew()
+    {
+        var basePreset = _services.Presets.Default(_services.Settings.DefaultPresetId);
+        var created = basePreset.Clone(Loc.T("Yeni ön ayar"));
+        created.Group = Loc.T("Özel");
+        created.Description = "";
+        created.Tag = Loc.T("ozel");
+        _services.Presets.Add(created);
+        Reload(created.Id);
+        OpenEditor(created);
     }
 
     [RelayCommand]
@@ -97,18 +264,51 @@ public sealed partial class PresetsViewModel : ObservableObject
     private void Delete()
     {
         if (Selected is not { BuiltIn: false } p) return;
+        var wasDefault = _services.Settings.DefaultPresetId == p.Id;
         _services.Presets.Remove(p);
+        if (wasDefault)
+        {
+            _services.Settings.DefaultPresetId = _services.Presets.Default(null).Id;
+            _services.SaveSettings();
+        }
         Reload();
+        _nav.ShowBanner(Loc.T("“{0}” ön ayarı silindi.", p.Name), BannerKind.Info, Loc.T("Geri al"), () =>
+        {
+            _services.Presets.Add(p);
+            if (wasDefault)
+            {
+                _services.Settings.DefaultPresetId = p.Id;
+                _services.SaveSettings();
+            }
+            Reload(p.Id);
+        });
     }
 
     [RelayCommand]
     private void MakeDefault()
     {
-        if (Selected is null) return;
+        if (Selected is null || IsDefault) return;
         _services.Settings.DefaultPresetId = Selected.Id;
         _services.SaveSettings();
+        OnPropertyChanged(nameof(DefaultPresetId));
         OnPropertyChanged(nameof(IsDefault));
+        OnPropertyChanged(nameof(CanMakeDefault));
         _nav.ShowBanner(Loc.T("Yeni eklenen dosyalar artık “{0}” ile gelecek.", Selected.Name), BannerKind.Success);
+    }
+
+    [RelayCommand]
+    private void ApplyToQueue()
+    {
+        if (Selected is not { } p) return;
+        var count = _applyToQueue(p);
+        RefreshOnEnter();
+        if (count == 0)
+        {
+            _nav.ShowBanner(Loc.T("Kuyrukta bekleyen dosya yok."), BannerKind.Info);
+            return;
+        }
+        _nav.ShowBanner(Loc.T("“{0}” kuyruktaki {1} bekleyen dosyaya uygulandı.", p.Name, count),
+            BannerKind.Success, Loc.T("Kuyruğa git"), () => _nav.NavigateByKey("queue"));
     }
 
     [RelayCommand]
@@ -122,15 +322,31 @@ public sealed partial class PresetsViewModel : ObservableObject
             Reload(target.Id);
             _nav.ShowBanner(Loc.T("Yerleşik ön ayarlar değiştirilemez; düzenlemek için kopyası oluşturuldu."));
         }
+        OpenEditor(target);
+    }
+
+    private void OpenEditor(Preset target)
+    {
         var page = new SettingsViewModel(_services, _nav, Loc.T("Ön ayar: {0}", target.Name),
             Loc.T("Bu ön ayarı kullanan yeni dosyalara uygulanır"), () => target.Settings, null,
-            () => _services.Presets.Update(target), preset: target);
+            () =>
+            {
+                _services.Presets.Update(target);
+                OnPropertyChanged(nameof(SummaryText));
+                OnPropertyChanged(nameof(SpecRows));
+                _presetsChanged();
+            }, preset: target);
         _nav.Navigate(page);
     }
 
     public void SaveMeta()
     {
-        if (Selected is { BuiltIn: false } p) _services.Presets.Update(p);
+        if (Selected is not { BuiltIn: false } p) return;
+        if (string.IsNullOrWhiteSpace(p.Name)) p.Name = Loc.T("Adsız ön ayar");
+        if (string.IsNullOrWhiteSpace(p.Group)) p.Group = Loc.T("Özel");
+        _services.Presets.Update(p);
+        PresetsView.Refresh();
+        OnPropertyChanged(nameof(Selected));
         _presetsChanged();
     }
 
@@ -170,9 +386,15 @@ public sealed class HistoryItemViewModel(HistoryEntry entry)
     public HistoryEntry Entry { get; } = entry;
     public string FileName => Path.GetFileName(Entry.SourcePath) + (Entry.Parts is { Count: > 1 } parts ? Loc.T(" + {0} dosya", parts.Count - 1) : "");
     public string SourcePath => Entry.Parts is { Count: > 1 } parts ? string.Join(Environment.NewLine, parts) : Entry.SourcePath;
+    public string? OutputPath => Entry.OutputPath;
+    public bool HasOutputPath => !string.IsNullOrWhiteSpace(Entry.OutputPath);
     public string PresetName => Entry.PresetName;
+    public bool HasCommand => !string.IsNullOrEmpty(Entry.Command);
     public string Command => string.IsNullOrEmpty(Entry.Command) ? Loc.T("Bu dosya için FFmpeg çalıştırılmadı.") : Entry.Command;
+    public bool HasLog => !string.IsNullOrWhiteSpace(Entry.Log);
     public string LogText => Entry.Log;
+    public bool HasError => Entry.Status == JobStatus.Failed && !string.IsNullOrWhiteSpace(Entry.Error);
+    public string? ErrorText => Entry.Error;
 
     public string StatusKind => Entry.Status switch
     {
@@ -194,6 +416,22 @@ public sealed class HistoryItemViewModel(HistoryEntry entry)
         ? Loc.T("bugün ") + Entry.FinishedAt.ToString("HH:mm", Loc.Culture)
         : Entry.FinishedAt.ToString("d MMM HH:mm", Loc.Culture);
 
+    public string WhenFullText => Entry.FinishedAt.ToString("d MMMM yyyy, HH:mm", Loc.Culture);
+
+    public string? ElapsedText => Entry.ElapsedSeconds > 0
+        ? Format.Duration(TimeSpan.FromSeconds(Entry.ElapsedSeconds))
+        : null;
+
+    public string? SizeComparisonText
+    {
+        get
+        {
+            if (Entry.SourceBytes <= 0 || Entry.OutputBytes <= 0) return null;
+            var change = (Entry.OutputBytes / (double)Entry.SourceBytes - 1) * 100;
+            return $"{Format.Bytes(Entry.SourceBytes)} → {Format.Bytes(Entry.OutputBytes)} ({(change <= 0 ? "−" : "+")}{Math.Abs(change):0}%)";
+        }
+    }
+
     public string DetailText
     {
         get
@@ -206,8 +444,19 @@ public sealed class HistoryItemViewModel(HistoryEntry entry)
         }
     }
 
-    public bool Matches(string query) =>
-        FileName.Contains(query, StringComparison.CurrentCultureIgnoreCase) || PresetName.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+    public bool Matches(string query)
+    {
+        foreach (var word in query.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var hit = FileName.Contains(word, StringComparison.CurrentCultureIgnoreCase)
+                || PresetName.Contains(word, StringComparison.CurrentCultureIgnoreCase)
+                || SourcePath.Contains(word, StringComparison.CurrentCultureIgnoreCase)
+                || (OutputPath?.Contains(word, StringComparison.CurrentCultureIgnoreCase) ?? false)
+                || StatusLabel.Contains(word, StringComparison.CurrentCultureIgnoreCase);
+            if (!hit) return false;
+        }
+        return true;
+    }
 }
 
 /// <summary>
@@ -225,6 +474,14 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
         _services = services;
         _nav = nav;
         _requeue = requeue;
+        Filters =
+        [
+            new("all", Loc.T("Tümü")),
+            new("done", Loc.T("Bitti")),
+            new("err", Loc.T("Sorunlu")),
+            new("other", Loc.T("Diğer"))
+        ];
+        _selectedFilter = Filters[0];
         // Kayıtlar motorun iş parçacığından eklenir
         services.History.Changed += () =>
         {
@@ -235,17 +492,46 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
     }
 
     public ObservableCollection<HistoryItemViewModel> Items { get; } = [];
+    public IReadOnlyList<FilterOption> Filters { get; }
 
+    [ObservableProperty] private FilterOption _selectedFilter;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasSelection))]
     private HistoryItemViewModel? _selected;
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private string _summaryText = "";
     [ObservableProperty] private bool _isEmpty = true;
+    [ObservableProperty] private bool _hasHistory;
+    [ObservableProperty] private bool _hasNoHistory = true;
+    [ObservableProperty] private bool _hasNoMatches;
 
     public string SearchPlaceholder => Loc.T("Geçmişte ara");
     public bool HasSelection => Selected is not null;
+    public string NoMatchesText => !string.IsNullOrWhiteSpace(SearchText)
+        ? Loc.T("“{0}” ile eşleşen kayıt bulunamadı.", SearchText.Trim())
+        : Loc.T("Bu süzgeçte kayıt yok.");
 
-    partial void OnSearchTextChanged(string value) => Refresh();
+    partial void OnSelectedFilterChanged(FilterOption value) => Refresh();
+
+    partial void OnSearchTextChanged(string value)
+    {
+        Refresh();
+        _nav.SyncSearch();
+    }
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        SearchText = "";
+        SelectedFilter = Filters[0];
+    }
+
+    private bool PassesStatusFilter(HistoryEntry e) => SelectedFilter.Key switch
+    {
+        "done" => e.Status == JobStatus.Completed,
+        "err" => e.Status == JobStatus.Failed,
+        "other" => e.Status is JobStatus.Canceled or JobStatus.Skipped,
+        _ => true
+    };
 
     public void Refresh()
     {
@@ -253,20 +539,42 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
         var all = _services.History.Entries;
         var query = SearchText.Trim();
 
+        Filters[0].Count = all.Count;
+        Filters[1].Count = all.Count(e => e.Status == JobStatus.Completed);
+        Filters[2].Count = all.Count(e => e.Status == JobStatus.Failed);
+        Filters[3].Count = all.Count(e => e.Status is JobStatus.Canceled or JobStatus.Skipped);
+
         Items.Clear();
         foreach (var e in all)
         {
+            if (!PassesStatusFilter(e)) continue;
             var item = new HistoryItemViewModel(e);
             if (query.Length == 0 || item.Matches(query)) Items.Add(item);
         }
         Selected = Items.FirstOrDefault(i => i.Entry.Id == keep) ?? Items.FirstOrDefault();
         IsEmpty = Items.Count == 0;
+        HasHistory = all.Count > 0;
+        HasNoHistory = all.Count == 0;
+        HasNoMatches = all.Count > 0 && Items.Count == 0;
+        OnPropertyChanged(nameof(NoMatchesText));
 
         var done = all.Where(e => e.Status == JobStatus.Completed).ToList();
         var saved = done.Sum(e => e.SourceBytes > 0 && e.OutputBytes > 0 ? e.SourceBytes - e.OutputBytes : 0);
         SummaryText = all.Count == 0
             ? Loc.T("Biten, iptal edilen ve sorunlu dönüştürmeler burada birikir.")
             : Loc.T("{0} kayıt · {1} tanesi başarılı", all.Count, done.Count) + (saved > 0 ? Loc.T(" · toplam {0} yer kazanıldı", Format.Bytes(saved)) : "");
+    }
+
+    [RelayCommand]
+    private void CopyCommandOnly()
+    {
+        if (Selected is not { HasCommand: true } item) return;
+        try
+        {
+            Clipboard.SetText(item.Entry.Command);
+            _nav.ShowBanner(Loc.T("Komut panoya kopyalandı."), BannerKind.Success);
+        }
+        catch (System.Runtime.InteropServices.COMException) { }
     }
 
     [RelayCommand]
@@ -293,6 +601,18 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
             _nav.ShowBanner(Loc.T("Çıktı dosyası artık yerinde değil."), BannerKind.Info);
     }
 
+    [RelayCommand]
+    private void OpenSource()
+    {
+        var path = Selected?.Entry.SourcePath;
+        if (path is not null && File.Exists(path))
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+        else if (path is not null && Path.GetDirectoryName(path) is { } dir && Directory.Exists(dir))
+            Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
+        else
+            _nav.ShowBanner(Loc.T("Kaynak dosya artık yerinde değil."), BannerKind.Info);
+    }
+
     /// <summary>Kaynağı yeniden kuyruğa ekler (varsayılan ön ayarla; ayarlar kuyrukta değiştirilebilir).</summary>
     [RelayCommand]
     private async Task Requeue()
@@ -304,6 +624,8 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
             return;
         }
         await _requeue(item.Entry);
+        _nav.ShowBanner(Loc.T("“{0}” kuyruğa eklendi.", item.FileName),
+            BannerKind.Success, Loc.T("Kuyruğa git"), () => _nav.NavigateByKey("queue"));
     }
 
     [RelayCommand]
@@ -321,6 +643,9 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
             () => _services.History.Clear());
     }
 }
+
+/// <summary>Ayarlar sayfasındaki klavye kısayolu satırı.</summary>
+public sealed record ShortcutItem(string Keys, string Description);
 
 /// <summary>Uygulama ayarları: FFmpeg yeri, algılanan kodlayıcılar, varsayılan ön ayar.</summary>
 public sealed partial class AppSettingsViewModel : ObservableObject
@@ -347,10 +672,31 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     public IEnumerable<string> Encoders => _services.Encoders.Available
         .Where(e => e.Contains("nvenc") || e.Contains("qsv") || e.Contains("amf") || e is "libx264" or "libx265" or "libsvtav1" or "libvpx-vp9" or "prores_ks" or "ffv1")
         .OrderBy(e => e);
+    public bool HasEncoders => Encoders.Any();
+    public bool CanMeasureVmaf => _services.Encoders.CanMeasureVmaf;
+    public bool ShowVmafStatus => _services.EncodersDetected && !Missing;
+    public string VmafStatusText => CanMeasureVmaf
+        ? Loc.T("VMAF ölçümü (libvmaf) hazır")
+        : Loc.T("VMAF ölçümü (libvmaf) yok");
     public string DataFolder => _services.Store.Folder;
     /// <summary>Uygulama klasörüne yazılamadığında (salt okunur konum) verilerin neden başka yerde durduğunu söyler.</summary>
     public string? DataFolderNote => AppPaths.IsPortable ? null
         : Loc.T("Uygulamanın klasörüne yazılamıyor; veriler bu yüzden burada tutuluyor. Uygulamayı yazılabilir bir klasöre taşırsanız her şey kendi klasöründe durur.");
+
+    public IReadOnlyList<ShortcutItem> Shortcuts { get; } =
+    [
+        new("Ctrl+1 – 5", Loc.T("Sekmeler arasında geç")),
+        new("Ctrl+K / Ctrl+F", Loc.T("Arama kutusuna odaklan (Esc ile temizle)")),
+        new("Alt+← / Esc", Loc.T("Alt sayfalardan geri dön")),
+        new("Ctrl+O", Loc.T("Kuyruğa dosya ekle")),
+        new("Ctrl+Enter", Loc.T("Seçili dosyaları hemen dönüştür")),
+        new("Ctrl+P", Loc.T("Seçili dosya için Önizleme aç")),
+        new("Ctrl+M", Loc.T("Seçili dosyaları birleştir")),
+        new("Alt+↑ / ↓", Loc.T("Seçili dosyaları kuyrukta taşı")),
+        new("Del", Loc.T("Seçili satırı kuyruktan veya geçmişten kaldır")),
+        new(Loc.T("Boşluk (basılı)"), Loc.T("Önizlemede kaynak ve çıktıyı karşılaştır")),
+        new("← / →  ·  , / .", Loc.T("Önizlemede çizgiyi kaydır veya zamana atla"))
+    ];
 
     [ObservableProperty] private string _version = "";
 

@@ -21,511 +21,484 @@
     </UserControl.Resources>
 
     <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="364" />
-        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="24,18,12,32" MaxWidth="980" HorizontalAlignment="Left">
+        <!-- Sayfa başlığı: sol ayarlar ve sağ canlı önizleme tam aynı hizada başlar -->
+        <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="24,14,24,16">
+            <StackPanel>
                 <TextBlock l:Tr.Text="Dışa aktarma ve toplu işlem" Style="{StaticResource TitleText}" />
                 <TextBlock l:Tr.Text="Kuyruktaki tüm dosyalar için geçerli. Tek bir dosyanın ayarı, o dosyanın “Tüm ayarlar” ekranından değiştirilir. Değişiklikler kendiliğinden kaydedilir."
-                           Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,16" />
+                           Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
+            </StackPanel>
+        </Border>
 
-                <!-- Nereye -->
-                <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
-                    <StackPanel>
-                        <Border Style="{StaticResource CardHead}">
-                            <StackPanel>
-                                <TextBlock l:Tr.Text="Nereye kaydedilsin?" Style="{StaticResource SectionTitleText}" />
-                                <TextBlock l:Tr.Text="Çıktıların klasör düzeni" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
-                            </StackPanel>
-                        </Border>
-                        <ListBox Style="{StaticResource CardChoiceList}" ItemsSource="{Binding DestinationOptions}" SelectedItem="{Binding SelectedDestination}" Margin="20,0,12,6"
-                                 ItemTemplate="{StaticResource DestinationCard}" l:Tr.Name="Hedef klasör düzeni">
-                            <ListBox.ItemsPanel>
-                                <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
-                            </ListBox.ItemsPanel>
-                        </ListBox>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="364" />
+            </Grid.ColumnDefinitions>
 
-                        <Border Style="{StaticResource Row}" Visibility="{Binding NeedsRoot, Converter={StaticResource BoolToVis}}">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Left" l:Tr.Text="Hedef klasör" Style="{StaticResource RowLabelText}" VerticalAlignment="Center" Width="150" />
-                                <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" l:Tr.Content="Gözat…" Margin="8,0,0,0" Command="{Binding BrowseRootCommand}" />
-                                <TextBox Style="{StaticResource FieldBox}" FontFamily="{StaticResource MonoFont}" FontSize="13" Text="{Binding OutputRoot, UpdateSourceTrigger=LostFocus}" l:Tr.Name="Hedef klasör" />
-                            </DockPanel>
-                        </Border>
-                        <Border Style="{StaticResource Row}" Visibility="{Binding NeedsBesideFolder, Converter={StaticResource BoolToVis}}">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Left" l:Tr.Text="Alt klasör adı" Style="{StaticResource RowLabelText}" VerticalAlignment="Center" Width="150" />
-                                <TextBox Style="{StaticResource FieldBox}" MaxWidth="360" HorizontalAlignment="Right" MinWidth="280" Text="{Binding BesideFolder, UpdateSourceTrigger=LostFocus}" l:Tr.Name="Alt klasör adı" />
-                            </DockPanel>
-                        </Border>
-                        <Border Style="{StaticResource Row}" Visibility="{Binding UsesNaming, Converter={StaticResource BoolToVis}}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Ön ayar adıyla alt klasör aç" Style="{StaticResource RowLabelText}" />
-                                    <TextBlock l:Tr.Text="Örn. Export\YouTube 4K · AV1\…" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding PresetSubfolder}" l:Tr.Name="Ön ayar adıyla alt klasör aç" />
-                                </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}" Visibility="{Binding IsReplace, Converter={StaticResource BoolToVis}}">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Left" Text="&#xE946;" Style="{StaticResource Icon}" FontSize="15" Foreground="{DynamicResource AccentBrush}" Margin="0,1,12,0" VerticalAlignment="Top" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="24,16,12,32" MaxWidth="980" HorizontalAlignment="Left">
+
+                    <!-- Nereye -->
+                    <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
+                        <StackPanel>
+                            <Border Style="{StaticResource CardHead}">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource BodyText}" FontSize="13.5"
-                                               l:Tr.Text="Çıktı, kaynağın klasörüne kaynağın adıyla yazılır; ad şablonu kullanılmaz. Çıktı her zaman doğrulanır ve orijinal ancak ondan sonra kenara çekilir." />
-                                    <TextBlock Style="{StaticResource CaptionText}" Margin="0,4,0,0"
-                                               l:Tr.Text="Orijinalin nereye gideceğini aşağıdaki “Orijinaller” ayarı belirler: Geri Dönüşüm Kutusu ya da arşiv klasörü. “Olduğu gibi bırak” seçiliyse silinmez, aynı klasörde “ad.orijinal.uzantı” adıyla saklanır." />
+                                    <TextBlock l:Tr.Text="Nereye kaydedilsin?" Style="{StaticResource SectionTitleText}" />
+                                    <TextBlock l:Tr.Text="Çıktıların klasör düzeni" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
                                 </StackPanel>
-                            </DockPanel>
-                        </Border>
-                    </StackPanel>
-                </Border>
+                            </Border>
+                            <ListBox Style="{StaticResource CardChoiceList}" ItemsSource="{Binding DestinationOptions}" SelectedItem="{Binding SelectedDestination}" Margin="20,0,12,6"
+                                     ItemTemplate="{StaticResource DestinationCard}" l:Tr.Name="Hedef klasör düzeni">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                            </ListBox>
 
-                <!-- Arşiv küçültme -->
-                <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
-                    <StackPanel>
-                        <Border Style="{StaticResource CardHead}">
-                            <StackPanel>
-                                <TextBlock l:Tr.Text="Arşivi küçültme" Style="{StaticResource SectionTitleText}" />
-                                <TextBlock l:Tr.Text="Yeniden kodlamak her seferinde biraz kalite götürür; bu kayıp yalnızca karşılığında yer kazanılan dosyalarda ödensin" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="560" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Yeterince küçülmeyen dosyada orijinali koru" Style="{StaticResource RowLabelText}" />
-                                    <TextBlock l:Tr.Text="Çıktı kaynaktan yeterince küçük değilse silinir, kaynağa dokunulmaz ve dosya “Atlandı” olarak işaretlenir. Hedef kalite ön ayarlarında bu, ölçümden hemen sonra, uzun kodlama başlamadan anlaşılır." Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding KeepOnlyIfSmaller}" l:Tr.Name="Yeterince küçülmeyen dosyada orijinali koru" />
+                            <Border Style="{StaticResource Row}" Visibility="{Binding NeedsRoot, Converter={StaticResource BoolToVis}}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" l:Tr.Text="Hedef klasör" Style="{StaticResource RowLabelText}" VerticalAlignment="Center" Width="150" />
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" l:Tr.Content="Gözat…" Margin="8,0,0,0" Command="{Binding BrowseRootCommand}" />
+                                    <TextBox Style="{StaticResource FieldBox}" FontFamily="{StaticResource MonoFont}" FontSize="13" Text="{Binding OutputRoot, UpdateSourceTrigger=LostFocus}" l:Tr.Name="Hedef klasör" />
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource Row}" Visibility="{Binding NeedsBesideFolder, Converter={StaticResource BoolToVis}}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" l:Tr.Text="Alt klasör adı" Style="{StaticResource RowLabelText}" VerticalAlignment="Center" Width="150" />
+                                    <TextBox Style="{StaticResource FieldBox}" MaxWidth="360" HorizontalAlignment="Right" MinWidth="280" Text="{Binding BesideFolder, UpdateSourceTrigger=LostFocus}" l:Tr.Name="Alt klasör adı" />
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource Row}" Visibility="{Binding UsesNaming, Converter={StaticResource BoolToVis}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock l:Tr.Text="Ön ayar adıyla alt klasör aç" Style="{StaticResource RowLabelText}" />
+                                        <TextBlock l:Tr.Text="Örn. Export\YouTube 4K · AV1\…" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding PresetSubfolder}" VerticalAlignment="Center" l:Tr.Name="Ön ayar adıyla alt klasör aç" />
                                 </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}" Visibility="{Binding KeepOnlyIfSmaller, Converter={StaticResource BoolToVis}}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="560" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="En az kazanç" Style="{StaticResource RowLabelText}" />
-                                    <TextBlock l:Tr.Text="Çıktı kaynaktan en az bu kadar küçük olmalı" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <ListBox Style="{StaticResource SegmentedList}" ItemsSource="{Binding SavingOptions}" SelectedItem="{Binding SelectedSaving}" DisplayMemberPath="Label" HorizontalAlignment="Right" l:Tr.Name="En az kazanç" />
-                                </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="560" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Zaten verimli kodlanmış dosyaları atla" Style="{StaticResource RowLabelText}" />
-                                    <TextBlock l:Tr.Text="Kaynak hedefle aynı ya da daha yeni bir codec'teyse (HEVC → HEVC, AV1 → HEVC) yeniden kodlanmaz. Aynı klasörü ikinci kez eklediğinizde daha önce küçültülen dosyalar da böyle elenir." Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding SkipEfficientSources}" l:Tr.Name="Zaten verimli kodlanmış dosyaları atla" />
-                                </Grid>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
-                </Border>
-
-                <!-- Adlar -->
-                <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16" Visibility="{Binding UsesNaming, Converter={StaticResource BoolToVis}}">
-                    <StackPanel>
-                        <Border Style="{StaticResource CardHead}">
-                            <StackPanel>
-                                <TextBlock l:Tr.Text="Dosya adları" Style="{StaticResource SectionTitleText}" />
-                                <TextBlock l:Tr.Text="Etikete tıklayarak şablona ekleyin" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
-                            </StackPanel>
-                        </Border>
-                        <StackPanel Margin="20,0,20,8">
-                            <TextBox Style="{StaticResource FieldBox}" FontFamily="{StaticResource MonoFont}" FontSize="13.5" Text="{Binding NameTemplate, UpdateSourceTrigger=PropertyChanged, Delay=300}" l:Tr.Name="Ad şablonu" />
-                            <ItemsControl ItemsSource="{Binding Tokens}" Margin="0,10,0,0">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Style="{StaticResource SecondaryButton}" MinHeight="26" Padding="9,0" Margin="0,0,6,6" Content="{Binding}"
-                                                FontFamily="{StaticResource MonoFont}" FontSize="12"
-                                                Command="{Binding DataContext.InsertTokenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            </Border>
+                            <Border Style="{StaticResource Row}" Visibility="{Binding IsReplace, Converter={StaticResource BoolToVis}}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE946;" Style="{StaticResource Icon}" FontSize="15" Foreground="{DynamicResource AccentBrush}" Margin="0,1,12,0" VerticalAlignment="Top" />
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource BodyText}" FontSize="13.5"
+                                                   l:Tr.Text="Çıktı, kaynağın klasörüne kaynağın adıyla yazılır; ad şablonu kullanılmaz. Çıktı her zaman doğrulanır ve orijinal ancak ondan sonra kenara çekilir." />
+                                        <TextBlock Text="{Binding ReplaceOriginalsHint}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource Text2Brush}" Margin="0,5,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
                         </StackPanel>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Türkçe karakterleri çevir" Style="{StaticResource RowLabelText}" />
-                                    <TextBlock l:Tr.Text="ı→i, ş→s; web’e yüklemek için" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Transliterate}" l:Tr.Name="Türkçe karakterleri çevir" />
-                                </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Boşlukları _ yap" Style="{StaticResource RowLabelText}" />
-                                    <TextBlock l:Tr.Text="Komut satırı ve sunucular için" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Underscore}" l:Tr.Name="Boşlukları alt çizgi yap" />
-                                </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Aynı ad varsa" Style="{StaticResource RowLabelText}" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <ListBox Style="{StaticResource SegmentedList}" ItemsSource="{Binding ConflictOptions}" SelectedItem="{Binding SelectedConflict}" DisplayMemberPath="Label" HorizontalAlignment="Right" l:Tr.Name="Aynı ad varsa" />
-                                </Grid>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
-                </Border>
+                    </Border>
 
-                <!-- Toplu işlem -->
-                <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
-                    <StackPanel>
-                        <Border Style="{StaticResource CardHead}">
-                            <StackPanel>
-                                <TextBlock l:Tr.Text="Toplu işlem" Style="{StaticResource SectionTitleText}" />
-                                <TextBlock l:Tr.Text="Aynı anda kaç dosya, hangi sırayla" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Ekran kartında aynı anda" Style="{StaticResource RowLabelText}" />
-                                    <TextBlock l:Tr.Text="NVENC oturum sınırına göre" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                    <!-- Arşiv küçültme -->
+                    <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
+                        <StackPanel>
+                            <Border Style="{StaticResource CardHead}">
+                                <StackPanel>
+                                    <TextBlock l:Tr.Text="Arşivi küçültme" Style="{StaticResource SectionTitleText}" />
+                                    <TextBlock l:Tr.Text="Yeniden kodlamak her seferinde biraz kalite götürür; bu kayıp yalnızca karşılığında yer kazanılan dosyalarda ödensin" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
                                 </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal">
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock l:Tr.Text="Yeterince küçülmeyen dosyada orijinali koru" Style="{StaticResource RowLabelText}" />
+                                        <TextBlock l:Tr.Text="Çıktı kaynaktan yeterince küçük değilse silinir, kaynağa dokunulmaz ve dosya “Atlandı” olarak işaretlenir. Hedef kalite ön ayarlarında bu, ölçümden hemen sonra, uzun kodlama başlamadan anlaşılır." Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding KeepOnlyIfSmaller}" VerticalAlignment="Center" l:Tr.Name="Yeterince küçülmeyen dosyada orijinali koru" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Row}" Visibility="{Binding KeepOnlyIfSmaller, Converter={StaticResource BoolToVis}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock l:Tr.Text="En az kazanç" Style="{StaticResource RowLabelText}" />
+                                        <TextBlock l:Tr.Text="Çıktı kaynaktan en az bu kadar küçük olmalı" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <ListBox Grid.Column="1" Style="{StaticResource SegmentedList}" ItemsSource="{Binding SavingOptions}" SelectedItem="{Binding SelectedSaving}" DisplayMemberPath="Label" VerticalAlignment="Center" l:Tr.Name="En az kazanç" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock l:Tr.Text="Zaten verimli kodlanmış dosyaları atla" Style="{StaticResource RowLabelText}" />
+                                        <TextBlock l:Tr.Text="Kaynak hedefle aynı ya da daha yeni bir codec'teyse (HEVC → HEVC, AV1 → HEVC) yeniden kodlanmaz. Aynı klasörü ikinci kez eklediğinizde daha önce küçültülen dosyalar da böyle elenir." Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding SkipEfficientSources}" VerticalAlignment="Center" l:Tr.Name="Zaten verimli kodlanmış dosyaları atla" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Adlar -->
+                    <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16" Visibility="{Binding UsesNaming, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <Border Style="{StaticResource CardHead}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" VerticalAlignment="Center"
+                                            l:Tr.Content="Varsayılana sıfırla" Command="{Binding ResetTemplateCommand}"
+                                            Visibility="{Binding IsCustomTemplate, Converter={StaticResource BoolToVis}}" />
+                                    <StackPanel>
+                                        <TextBlock l:Tr.Text="Dosya adları" Style="{StaticResource SectionTitleText}" />
+                                        <TextBlock l:Tr.Text="Etikete tıklayarak şablona ekleyin" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <StackPanel Margin="20,0,20,8">
+                                <TextBox Style="{StaticResource FieldBox}" FontFamily="{StaticResource MonoFont}" FontSize="13.5" Text="{Binding NameTemplate, UpdateSourceTrigger=PropertyChanged, Delay=300}" l:Tr.Name="Ad şablonu" />
+                                <ItemsControl ItemsSource="{Binding Tokens}" Margin="0,10,0,0">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:TokenChoice}">
+                                            <Button Style="{StaticResource SecondaryButton}" MinHeight="26" Padding="9,0" Margin="0,0,6,6" Content="{Binding Token}" ToolTip="{Binding Hint}"
+                                                    FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                                    Command="{Binding DataContext.InsertTokenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Token}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock l:Tr.Text="Türkçe karakterleri çevir" Style="{StaticResource RowLabelText}" />
+                                        <TextBlock l:Tr.Text="ı→i, ş→s; web’e yüklemek için" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Transliterate}" VerticalAlignment="Center" l:Tr.Name="Türkçe karakterleri çevir" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock l:Tr.Text="Boşlukları _ yap" Style="{StaticResource RowLabelText}" />
+                                        <TextBlock l:Tr.Text="Komut satırı ve sunucular için" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Underscore}" VerticalAlignment="Center" l:Tr.Name="Boşlukları alt çizgi yap" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock l:Tr.Text="Aynı ad varsa" Style="{StaticResource RowLabelText}" VerticalAlignment="Center" Margin="0,0,20,0" />
+                                    <ListBox Grid.Column="1" Style="{StaticResource SegmentedList}" ItemsSource="{Binding ConflictOptions}" SelectedItem="{Binding SelectedConflict}" DisplayMemberPath="Label" VerticalAlignment="Center" l:Tr.Name="Aynı ad varsa" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Toplu işlem -->
+                    <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
+                        <StackPanel>
+                            <Border Style="{StaticResource CardHead}">
+                                <StackPanel>
+                                    <TextBlock l:Tr.Text="Toplu işlem" Style="{StaticResource SectionTitleText}" />
+                                    <TextBlock l:Tr.Text="Aynı anda kaç dosya, hangi sırayla" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock l:Tr.Text="Ekran kartında aynı anda" Style="{StaticResource RowLabelText}" />
+                                        <TextBlock l:Tr.Text="NVENC oturum sınırına göre" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                         <Button Style="{StaticResource StepButton}" Content="−" Command="{Binding GpuCommand}" CommandParameter="-" l:Tr.Name="Azalt" />
                                         <TextBlock Text="{Binding GpuParallel}" Width="32" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" />
                                         <Button Style="{StaticResource StepButton}" Content="+" Command="{Binding GpuCommand}" CommandParameter="+" l:Tr.Name="Artır" />
                                     </StackPanel>
                                 </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="İşlemcide aynı anda" Style="{StaticResource RowLabelText}" />
-                                    <TextBlock l:Tr.Text="x265 / SVT-AV1 zaten çok çekirdekli" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal">
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock l:Tr.Text="İşlemcide aynı anda" Style="{StaticResource RowLabelText}" />
+                                        <TextBlock l:Tr.Text="x265 / SVT-AV1 zaten çok çekirdekli" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                         <Button Style="{StaticResource StepButton}" Content="−" Command="{Binding CpuCommand}" CommandParameter="-" l:Tr.Name="Azalt" />
                                         <TextBlock Text="{Binding CpuParallel}" Width="32" TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" />
                                         <Button Style="{StaticResource StepButton}" Content="+" Command="{Binding CpuCommand}" CommandParameter="+" l:Tr.Name="Artır" />
                                     </StackPanel>
                                 </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Sıra" Style="{StaticResource RowLabelText}" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <ListBox Style="{StaticResource SegmentedList}" ItemsSource="{Binding OrderOptions}" SelectedItem="{Binding SelectedOrder}" DisplayMemberPath="Label" HorizontalAlignment="Right" l:Tr.Name="Sıra" />
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock l:Tr.Text="Sıra" Style="{StaticResource RowLabelText}" VerticalAlignment="Center" Margin="0,0,20,0" />
+                                    <ListBox Grid.Column="1" Style="{StaticResource SegmentedList}" ItemsSource="{Binding OrderOptions}" SelectedItem="{Binding SelectedOrder}" DisplayMemberPath="Label" VerticalAlignment="Center" l:Tr.Name="Sıra" />
                                 </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Hata olursa" Style="{StaticResource RowLabelText}" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <ListBox Style="{StaticResource SegmentedList}" ItemsSource="{Binding ErrorOptions}" SelectedItem="{Binding SelectedError}" DisplayMemberPath="Label" HorizontalAlignment="Right" l:Tr.Name="Hata olursa" />
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock l:Tr.Text="Hata olursa" Style="{StaticResource RowLabelText}" VerticalAlignment="Center" Margin="0,0,20,0" />
+                                    <ListBox Grid.Column="1" Style="{StaticResource SegmentedList}" ItemsSource="{Binding ErrorOptions}" SelectedItem="{Binding SelectedError}" DisplayMemberPath="Label" VerticalAlignment="Center" l:Tr.Name="Hata olursa" />
                                 </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Öncelik" Style="{StaticResource RowLabelText}" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <ListBox Style="{StaticResource SegmentedList}" ItemsSource="{Binding PriorityOptions}" SelectedItem="{Binding SelectedPriority}" DisplayMemberPath="Label" HorizontalAlignment="Right" l:Tr.Name="Öncelik" />
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock l:Tr.Text="Öncelik" Style="{StaticResource RowLabelText}" VerticalAlignment="Center" Margin="0,0,20,0" />
+                                    <ListBox Grid.Column="1" Style="{StaticResource SegmentedList}" ItemsSource="{Binding PriorityOptions}" SelectedItem="{Binding SelectedPriority}" DisplayMemberPath="Label" VerticalAlignment="Center" l:Tr.Name="Öncelik" />
                                 </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Disk alanını kontrol et" Style="{StaticResource RowLabelText}" />
-                                    <TextBlock l:Tr.Text="Yer yetmeyecekse başlamadan uyarır" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CheckDisk}" l:Tr.Name="Disk alanını kontrol et" />
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock l:Tr.Text="Disk alanını kontrol et" Style="{StaticResource RowLabelText}" />
+                                        <TextBlock l:Tr.Text="Yer yetmeyecekse başlamadan uyarır" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CheckDisk}" VerticalAlignment="Center" l:Tr.Name="Disk alanını kontrol et" />
                                 </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Bitince doğrula" Style="{StaticResource RowLabelText}" />
-                                    <TextBlock l:Tr.Text="ffprobe ile süre ve akış kontrolü" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Verify}" l:Tr.Name="Bitince doğrula" />
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock l:Tr.Text="Bitince doğrula" Style="{StaticResource RowLabelText}" />
+                                        <TextBlock l:Tr.Text="ffprobe ile süre ve akış kontrolü" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Verify}" VerticalAlignment="Center" l:Tr.Name="Bitince doğrula" />
                                 </Grid>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
-                </Border>
+                            </Border>
+                        </StackPanel>
+                    </Border>
 
-                <!-- Kaynak ve bitince -->
-                <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
-                    <StackPanel>
-                        <Border Style="{StaticResource CardHead}">
-                            <StackPanel>
-                                <TextBlock l:Tr.Text="Kaynak dosyalar ve bitince" Style="{StaticResource SectionTitleText}" />
-                                <TextBlock l:Tr.Text="Orijinallere ne olacak, iş bitince ne yapılacak" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Orijinaller" Style="{StaticResource RowLabelText}" />
-                                    <TextBlock l:Tr.Text="Taşıma ve silme yalnızca çıktı başarıyla oluştuktan (ve açıksa doğrulandıktan) sonra yapılır." Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <ListBox Style="{StaticResource SegmentedList}" ItemsSource="{Binding SourceOptions}" SelectedItem="{Binding SelectedSource}" DisplayMemberPath="Label" HorizontalAlignment="Right" l:Tr.Name="Orijinaller" />
-                                </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}" BorderThickness="0" Padding="20,0,20,12" MinHeight="0" Visibility="{Binding NeedsArchive, Converter={StaticResource BoolToVis}}">
-                            <DockPanel>
-                                <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" l:Tr.Content="Gözat…" Margin="8,0,0,0" Command="{Binding BrowseArchiveCommand}" />
-                                <TextBox Style="{StaticResource FieldBox}" FontFamily="{StaticResource MonoFont}" FontSize="13" Text="{Binding ArchiveFolder, UpdateSourceTrigger=LostFocus}" l:Tr.ToolTip="Boş bırakılırsa kaynak klasördeki “Arşiv” klasörü" />
-                            </DockPanel>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Bitince ses ve bildirim" Style="{StaticResource RowLabelText}" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Notify}" l:Tr.Name="Bildirim" />
-                                </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Çıktı klasörünü aç" Style="{StaticResource RowLabelText}" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding OpenFolder}" l:Tr.Name="Çıktı klasörünü aç" />
-                                </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Rapor kaydet (.csv)" Style="{StaticResource RowLabelText}" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding WriteReport}" l:Tr.Name="Rapor kaydet" />
-                                </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Dosya tarihlerini koru" Style="{StaticResource RowLabelText}" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding PreserveDates}" l:Tr.Name="Dosya tarihlerini koru" />
-                                </Grid>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource Row}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" MaxWidth="300" Margin="0,0,20,0">
-                                    <TextBlock l:Tr.Text="Bilgisayar" Style="{StaticResource RowLabelText}" />
-                                </StackPanel>
-                                <Grid Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <ListBox Style="{StaticResource SegmentedList}" ItemsSource="{Binding PowerOptions}" SelectedItem="{Binding SelectedPower}" DisplayMemberPath="Label" HorizontalAlignment="Right" l:Tr.Name="Bilgisayar" />
-                                </Grid>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
-                </Border>
-
-                <!-- İzlenen klasörler -->
-                <Border Style="{StaticResource GroupCard}">
-                    <StackPanel>
-                        <Border Style="{StaticResource CardHead}">
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                                    <Button Style="{StaticResource SecondaryButton}" l:Tr.Content="+ Klasör ekle" Command="{Binding AddWatchFolderCommand}" Margin="0,0,8,0" />
-                                    <Button Style="{StaticResource SecondaryButton}" l:Tr.Content="Uygula" Command="{Binding ApplyWatchCommand}" />
-                                </StackPanel>
+                    <!-- Kaynak ve bitince -->
+                    <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
+                        <StackPanel>
+                            <Border Style="{StaticResource CardHead}">
                                 <StackPanel>
-                                    <TextBlock l:Tr.Text="İzlenen klasörler" Style="{StaticResource SectionTitleText}" />
-                                    <TextBlock l:Tr.Text="Klasöre düşen her yeni video kendiliğinden kuyruğa eklenip dönüştürülür" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
+                                    <TextBlock l:Tr.Text="Kaynak dosyalar ve bitince" Style="{StaticResource SectionTitleText}" />
+                                    <TextBlock l:Tr.Text="Orijinallere ne olacak, iş bitince ne yapılacak" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
                                 </StackPanel>
-                            </DockPanel>
-                        </Border>
-                        <ItemsControl ItemsSource="{Binding WatchRules}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:WatchRuleViewModel}">
-                                    <Border Style="{StaticResource Row}">
-                                        <DockPanel>
-                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" l:Tr.ToolTip="Kaldır" Margin="8,0,-6,0"
-                                                    Command="{Binding DataContext.RemoveWatchFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
-                                                    l:Tr.Name="Klasörü kaldır">
-                                                <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" />
-                                            </Button>
-                                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Enabled}" Margin="12,0,0,0" l:Tr.Name="Etkin" />
-                                            <ComboBox DockPanel.Dock="Right" Width="230" ItemsSource="{Binding Presets}" SelectedItem="{Binding Preset}" DisplayMemberPath="Name" Margin="12,0,0,0" VerticalAlignment="Center" l:Tr.Name="Ön ayar" />
-                                            <TextBlock DockPanel.Dock="Left" Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="16" Foreground="{DynamicResource Text3Brush}" Margin="0,0,12,0" />
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Folder}" FontFamily="{StaticResource MonoFont}" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding Folder}" />
-                                                <TextBlock Style="{StaticResource CaptionText}" Margin="0,2,0,0"><Run l:Tr.Text="Çıktı: " /><Run Text="{Binding OutputText, Mode=OneWay}" /></TextBlock>
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Border Style="{StaticResource Row}" MinHeight="0">
-                            <TextBlock l:Tr.Text="Dosya hâlâ kopyalanıyorsa beklenir: boyutu 5 saniye değişmeyince işleme alınır." Style="{StaticResource CaptionText}" />
-                        </Border>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-        </ScrollViewer>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock l:Tr.Text="Orijinaller" Style="{StaticResource RowLabelText}" />
+                                        <TextBlock l:Tr.Text="Taşıma ve silme yalnızca çıktı başarıyla oluştuktan (ve açıksa doğrulandıktan) sonra yapılır." Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <ListBox Grid.Column="1" Style="{StaticResource SegmentedList}" ItemsSource="{Binding SourceOptions}" SelectedItem="{Binding SelectedSource}" DisplayMemberPath="Label" VerticalAlignment="Center" l:Tr.Name="Orijinaller" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Row}" BorderThickness="0" Padding="20,0,20,12" MinHeight="0" Visibility="{Binding NeedsArchive, Converter={StaticResource BoolToVis}}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" l:Tr.Content="Gözat…" Margin="8,0,0,0" Command="{Binding BrowseArchiveCommand}" />
+                                    <TextBox Style="{StaticResource FieldBox}" FontFamily="{StaticResource MonoFont}" FontSize="13" Text="{Binding ArchiveFolder, UpdateSourceTrigger=LostFocus}" l:Tr.ToolTip="Boş bırakılırsa kaynak klasördeki “Arşiv” klasörü" />
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock l:Tr.Text="Bitince ses ve bildirim" Style="{StaticResource RowLabelText}" VerticalAlignment="Center" Margin="0,0,20,0" />
+                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Notify}" VerticalAlignment="Center" l:Tr.Name="Bildirim" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock l:Tr.Text="Çıktı klasörünü aç" Style="{StaticResource RowLabelText}" VerticalAlignment="Center" Margin="0,0,20,0" />
+                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding OpenFolder}" VerticalAlignment="Center" l:Tr.Name="Çıktı klasörünü aç" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock l:Tr.Text="Rapor kaydet (.csv)" Style="{StaticResource RowLabelText}" VerticalAlignment="Center" Margin="0,0,20,0" />
+                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding WriteReport}" VerticalAlignment="Center" l:Tr.Name="Rapor kaydet" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock l:Tr.Text="Dosya tarihlerini koru" Style="{StaticResource RowLabelText}" VerticalAlignment="Center" Margin="0,0,20,0" />
+                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding PreserveDates}" VerticalAlignment="Center" l:Tr.Name="Dosya tarihlerini koru" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock l:Tr.Text="Bilgisayar" Style="{StaticResource RowLabelText}" VerticalAlignment="Center" Margin="0,0,20,0" />
+                                    <ListBox Grid.Column="1" Style="{StaticResource SegmentedList}" ItemsSource="{Binding PowerOptions}" SelectedItem="{Binding SelectedPower}" DisplayMemberPath="Label" VerticalAlignment="Center" l:Tr.Name="Bilgisayar" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
 
-        <!-- Önizleme -->
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="4,18,12,32">
-                <Border Style="{StaticResource Card}" Padding="18" Margin="0,69,0,0">
-                    <StackPanel>
-                        <TextBlock l:Tr.Text="Çıktılar nereye gidecek" Style="{StaticResource SectionTitleText}" />
-                        <TextBlock l:Tr.Text="Kuyruktaki ilk 3 dosya" Style="{StaticResource CaptionText}" Margin="0,2,0,12" />
-                        <ItemsControl ItemsSource="{Binding Preview}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:PathPreview}">
-                                    <Border Style="{StaticResource Sunken}" Background="{DynamicResource SunkenBrush}" Margin="0,0,0,8">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Source}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource Text3Brush}" TextWrapping="Wrap" />
-                                            <DockPanel Margin="0,5,0,0">
-                                                <TextBlock Text="&#xE72A;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,3,8,0" VerticalAlignment="Top" />
-                                                <TextBlock Text="{Binding Output}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
+                    <!-- İzlenen klasörler: değişiklikler anında uygulanır -->
+                    <Border Style="{StaticResource GroupCard}">
+                        <StackPanel>
+                            <Border Style="{StaticResource CardHead}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                        <Border Style="{StaticResource Tag}" VerticalAlignment="Center" Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding WatchStatusText}" FontSize="12" Foreground="{DynamicResource Text2Brush}" />
+                                        </Border>
+                                        <Button Style="{StaticResource SecondaryButton}" l:Tr.Content="+ Klasör ekle" Command="{Binding AddWatchFolderCommand}" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock l:Tr.Text="İzlenen klasörler" Style="{StaticResource SectionTitleText}" />
+                                        <TextBlock l:Tr.Text="Klasöre düşen her yeni video kendiliğinden kuyruğa eklenip dönüştürülür" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <ItemsControl ItemsSource="{Binding WatchRules}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:WatchRuleViewModel}">
+                                        <Border Style="{StaticResource Row}">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" l:Tr.ToolTip="Kaldır" Margin="8,0,-6,0"
+                                                        Command="{Binding DataContext.RemoveWatchFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                        l:Tr.Name="Klasörü kaldır">
+                                                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" />
+                                                </Button>
+                                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Enabled}" Margin="12,0,0,0" l:Tr.Name="Etkin" />
+                                                <ComboBox DockPanel.Dock="Right" Width="230" ItemsSource="{Binding Presets}" SelectedItem="{Binding Preset}" DisplayMemberPath="Name" Margin="12,0,0,0" VerticalAlignment="Center" l:Tr.Name="Ön ayar" />
+                                                <TextBlock DockPanel.Dock="Left" Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="16" Foreground="{DynamicResource Text3Brush}" Margin="0,0,12,0" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Folder}" FontFamily="{StaticResource MonoFont}" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding Folder}" />
+                                                    <TextBlock Style="{StaticResource CaptionText}" Margin="0,2,0,0"><Run l:Tr.Text="Çıktı: " /><Run Text="{Binding OutputText, Mode=OneWay}" /></TextBlock>
+                                                </StackPanel>
                                             </DockPanel>
-                                        </StackPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource Card}" Padding="18" Margin="0,16,0,0">
-                    <StackPanel TextElement.FontSize="13.5">
-                        <TextBlock l:Tr.Text="Özet" Style="{StaticResource SectionTitleText}" Margin="0,0,0,10" />
-                        <DockPanel Margin="0,0,0,8"><TextBlock DockPanel.Dock="Right" Text="{Binding SummaryFiles}" /><TextBlock l:Tr.Text="Dosya sayısı" Foreground="{DynamicResource Text3Brush}" /></DockPanel>
-                        <DockPanel Margin="0,0,0,8"><TextBlock DockPanel.Dock="Right" Text="{Binding SummarySpace}" /><TextBlock l:Tr.Text="Gereken alan (tahmini)" Foreground="{DynamicResource Text3Brush}" /></DockPanel>
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding SummaryDrive}" TextWrapping="Wrap" TextAlignment="Right" MaxWidth="230" />
-                            <TextBlock l:Tr.Text="Hedef" Foreground="{DynamicResource Text3Brush}" />
-                        </DockPanel>
-                        <Border CornerRadius="8" Background="{DynamicResource WarningSoftBrush}" Padding="10,7" Margin="0,12,0,0"
-                                Visibility="{Binding SpaceOk, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-                            <TextBlock l:Tr.Text="Hedef sürücüde yer yetmeyebilir." Foreground="{DynamicResource WarningTextBrush}" FontSize="12.5" />
-                        </Border>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-        </ScrollViewer>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border Style="{StaticResource Row}" MinHeight="0">
+                                <TextBlock l:Tr.Text="Dosya hâlâ kopyalanıyorsa beklenir: boyutu 5 saniye değişmeyince işleme alınır. Değişiklikler anında etkinleşir." Style="{StaticResource CaptionText}" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Önizleme -->
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="4,16,12,32">
+                    <Border Style="{StaticResource Card}" Padding="18">
+                        <StackPanel>
+                            <TextBlock l:Tr.Text="Çıktılar nereye gidecek" Style="{StaticResource SectionTitleText}" />
+                            <TextBlock Text="{Binding PreviewSubtitle}" Style="{StaticResource CaptionText}" Margin="0,2,0,12" />
+                            <ItemsControl ItemsSource="{Binding Preview}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:PathPreview}">
+                                        <Border Style="{StaticResource Sunken}" Background="{DynamicResource SunkenBrush}" Margin="0,0,0,8">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Source}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource Text3Brush}" TextWrapping="Wrap" />
+                                                <DockPanel Margin="0,5,0,0">
+                                                    <TextBlock Text="&#xE72A;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,3,8,0" VerticalAlignment="Top" />
+                                                    <TextBlock Text="{Binding Output}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
+                                                </DockPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Padding="18" Margin="0,16,0,0">
+                        <StackPanel TextElement.FontSize="13.5">
+                            <TextBlock l:Tr.Text="Özet" Style="{StaticResource SectionTitleText}" Margin="0,0,0,10" />
+                            <DockPanel Margin="0,0,0,8"><TextBlock DockPanel.Dock="Right" Text="{Binding SummaryFiles}" /><TextBlock l:Tr.Text="Dosya sayısı" Foreground="{DynamicResource Text3Brush}" /></DockPanel>
+                            <DockPanel Margin="0,0,0,8"><TextBlock DockPanel.Dock="Right" Text="{Binding SummarySpace}" /><TextBlock l:Tr.Text="Gereken alan (tahmini)" Foreground="{DynamicResource Text3Brush}" /></DockPanel>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding SummaryDrive}" TextWrapping="Wrap" TextAlignment="Right" MaxWidth="230" />
+                                <TextBlock l:Tr.Text="Hedef" Foreground="{DynamicResource Text3Brush}" />
+                            </DockPanel>
+
+                            <Border Height="1" Background="{DynamicResource SeparatorBrush}" Margin="0,12,0,10"
+                                    Visibility="{Binding HasSummaryArchive, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="{Binding SummaryArchiveNote}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource Text2Brush}"
+                                       Visibility="{Binding HasSummaryArchive, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="{Binding SummaryOriginalsNote}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource Text2Brush}" Margin="0,6,0,0"
+                                       Visibility="{Binding HasSummaryOriginals, Converter={StaticResource BoolToVis}}" />
+
+                            <Border CornerRadius="8" Background="{DynamicResource WarningSoftBrush}" Padding="10,7" Margin="0,12,0,0"
+                                    Visibility="{Binding HasPowerWarning, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding SummaryPowerWarning}" Foreground="{DynamicResource WarningTextBrush}" FontSize="12.5" TextWrapping="Wrap" />
+                            </Border>
+                            <Border CornerRadius="8" Background="{DynamicResource WarningSoftBrush}" Padding="10,7" Margin="0,12,0,0"
+                                    Visibility="{Binding SpaceOk, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                <TextBlock l:Tr.Text="Hedef sürücüde yer yetmeyebilir." Foreground="{DynamicResource WarningTextBrush}" FontSize="12.5" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </UserControl>

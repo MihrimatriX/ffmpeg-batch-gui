@@ -17,6 +17,19 @@ public partial class MainWindow : Window
         InitializeComponent();
         CommandBindings.Add(new CommandBinding(FocusSearch, (_, _) => { GlobalSearchBox.Focus(); GlobalSearchBox.SelectAll(); }));
         StateChanged += (_, _) => OnWindowStateChanged();
+        PreviewKeyDown += OnWindowPreviewKeyDown;
+    }
+
+    private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || DataContext is not MainViewModel vm) return;
+        // Metin kutusu ya da açık bir açılır liste kendi Escape davranışını kullanır.
+        if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase or ComboBox or ComboBoxItem) return;
+        if (vm.CanGoBack)
+        {
+            vm.GoBack();
+            e.Handled = true;
+        }
     }
 
     /// <summary>
@@ -27,6 +40,15 @@ public partial class MainWindow : Window
     {
         if (!ReferenceEquals(e.TargetObject, PageHost) || e.Property != ContentControl.ContentProperty) return;
         PageHost.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)));
+    }
+
+    private void OnBannerUpdated(object? sender, System.Windows.Data.DataTransferEventArgs e)
+    {
+        if (!ReferenceEquals(e.TargetObject, Banner) || e.Property != VisibilityProperty || Banner.Visibility != Visibility.Visible) return;
+        var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+        Banner.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease });
+        BannerShift.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
     }
 
     protected override void OnSourceInitialized(EventArgs e)

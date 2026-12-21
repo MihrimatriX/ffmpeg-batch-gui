@@ -90,7 +90,7 @@
                     </Border>
                     <Border Style="{StaticResource Row}" Padding="20,14">
                         <StackPanel>
-                            <ItemsControl ItemsSource="{Binding Encoders}">
+                            <ItemsControl ItemsSource="{Binding Encoders}" Visibility="{Binding HasEncoders, Converter={StaticResource BoolToVis}}">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -100,6 +100,49 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <TextBlock l:Tr.Text="Henüz algılanan kodlayıcı yok." Style="{StaticResource CaptionText}" Margin="0,0,0,6"
+                                       Visibility="{Binding HasEncoders, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            <Border HorizontalAlignment="Left" CornerRadius="6" Padding="9,4" Margin="0,2,0,4"
+                                    Visibility="{Binding ShowVmafStatus, Converter={StaticResource BoolToVis}}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CanMeasureVmaf}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource SuccessSoftBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontSize="12" Margin="0,0,7,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                                <Setter Property="Text" Value="&#xE7BA;" />
+                                                <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CanMeasureVmaf}" Value="True">
+                                                        <Setter Property="Text" Value="&#xE73E;" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding VmafStatusText}" FontSize="12.5" FontWeight="SemiBold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CanMeasureVmaf}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
                             <TextBlock l:Tr.Text="Donanım kodlayıcıları listede görünmekle kalmaz, açılışta tek karelik deneme kodlamasıyla doğrulanır. Doğrulanmayanlar (sürücü eksik, kart desteklemiyor) kullanılmaz; ön ayar otomatikse işlemciye geçilir."
                                        Style="{StaticResource CaptionText}" Margin="0,6,0,0" />
                         </StackPanel>
@@ -208,6 +251,34 @@
                                 </StackPanel>
                             </DockPanel>
                         </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Klavye kısayolları -->
+            <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
+                <StackPanel>
+                    <Border Style="{StaticResource CardHead}">
+                        <TextBlock l:Tr.Text="Klavye kısayolları" Style="{StaticResource SectionTitleText}" />
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding Shortcuts}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Row}" MinHeight="40" Padding="20,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="170" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                                CornerRadius="5" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Keys}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource Text2Brush}" />
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{Binding Description}" FontSize="13.5" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Border>
 

@@ -15,6 +15,7 @@ public partial class PreviewView : UserControl
 {
     private readonly bool _ready;
     private double _split = 0.5;
+    private double? _splitBeforeSpace;
 
     public PreviewView()
     {
@@ -42,12 +43,23 @@ public partial class PreviewView : UserControl
         AfterImage.Clip = new RectangleGeometry(new Rect(x, 0, Math.Max(0, width - x), height));
         // Tutamak çizginin ortasındadır; kenarlarda yarısı dışarıda kalır.
         Divider.Margin = new Thickness(x - Divider.Width / 2, 0, 0, 0);
+        // Çizgi ortadan belirgin biçimde uzaklaştıysa "50 / 50" sıfırlama düğmesi görünür.
+        CenterSplitBtn.Visibility = Math.Abs(_split - 0.5) > 0.04 && DataContext is ViewModels.PreviewViewModel { HasFrames: true }
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void OnStageSizeChanged(object sender, SizeChangedEventArgs e) => UpdateSplit();
 
     private void OnStageMouseDown(object sender, MouseButtonEventArgs e)
     {
+        Focus();
+        if (e.ClickCount == 2)
+        {
+            ActualSize.IsChecked = ActualSize.IsChecked != true;
+            e.Handled = true;
+            return;
+        }
         Stage.CaptureMouse();
         MoveSplitTo(e.GetPosition(Stage));
     }
@@ -62,6 +74,37 @@ public partial class PreviewView : UserControl
     private void MoveSplitTo(Point point)
     {
         if (Stage.ActualWidth > 0) Split = point.X / Stage.ActualWidth;
+    }
+
+    private void OnShowSourceClick(object sender, RoutedEventArgs e) => Split = 1.0;
+    private void OnCenterSplitClick(object sender, RoutedEventArgs e) => Split = 0.5;
+    private void OnShowOutputClick(object sender, RoutedEventArgs e) => Split = 0.0;
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase or Slider) return;
+        if (e.Key == Key.Space && !e.IsRepeat && _splitBeforeSpace is null)
+        {
+            _splitBeforeSpace = _split;
+            Split = 1.0;
+            e.Handled = true;
+        }
+        else if (e.Key is Key.Left or Key.Right)
+        {
+            var step = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 0.01 : 0.05;
+            Split += e.Key == Key.Right ? step : -step;
+            e.Handled = true;
+        }
+    }
+
+    private void OnPreviewKeyUp(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Space && _splitBeforeSpace is { } saved)
+        {
+            _splitBeforeSpace = null;
+            Split = saved;
+            e.Handled = true;
+        }
     }
 
     private void OnActualSizeChanged(object sender, RoutedEventArgs e) => ApplySizing();

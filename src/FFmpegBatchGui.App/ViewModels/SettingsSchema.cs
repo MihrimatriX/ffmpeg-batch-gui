@@ -369,19 +369,19 @@ public static class SettingsSchema
         },
         new()
         {
-            Section = "filigran", Label = Loc.T("Boyut"), Kind = SettingKind.Slider, Min = 3, Max = 60, LowLabel = Loc.T("Küçük"), HighLabel = Loc.T("Büyük"),
+            Section = "filigran", Label = Loc.T("Boyut"), Kind = SettingKind.Slider, Min = 3, Max = 60, Unit = "%", LowLabel = Loc.T("Küçük"), HighLabel = Loc.T("Büyük"),
             Help = Loc.T("Logonun genişliği, video genişliğinin yüzdesi olarak"), Flag = "scale=", Keywords = "watermark filigran boyut genişlik",
             Get = s => s.Picture.Watermark.WidthPercent, Set = (s, v) => s.Picture.Watermark.WidthPercent = (double)v!, VisibleWhen = HasWatermark
         },
         new()
         {
-            Section = "filigran", Label = Loc.T("Görünürlük"), Kind = SettingKind.Slider, Min = 10, Max = 100, LowLabel = Loc.T("Soluk"), HighLabel = Loc.T("Tam görünür"),
+            Section = "filigran", Label = Loc.T("Görünürlük"), Kind = SettingKind.Slider, Min = 10, Max = 100, Unit = "%", LowLabel = Loc.T("Soluk"), HighLabel = Loc.T("Tam görünür"),
             Help = Loc.T("Düşük değer logoyu saydamlaştırır"), Flag = "colorchannelmixer=aa=", Keywords = "watermark filigran opacity saydamlık",
             Get = s => s.Picture.Watermark.Opacity, Set = (s, v) => s.Picture.Watermark.Opacity = (double)v!, VisibleWhen = HasWatermark
         },
         new()
         {
-            Section = "filigran", Label = Loc.T("Kenar boşluğu"), Kind = SettingKind.Slider, Min = 0, Max = 15, LowLabel = Loc.T("Kenara yapışık"), HighLabel = Loc.T("İçeride"), Expert = true,
+            Section = "filigran", Label = Loc.T("Kenar boşluğu"), Kind = SettingKind.Slider, Min = 0, Max = 15, Unit = "%", LowLabel = Loc.T("Kenara yapışık"), HighLabel = Loc.T("İçeride"), Expert = true,
             Help = Loc.T("Kenardan uzaklık, video genişliğinin yüzdesi olarak"), Flag = "overlay=W-w-N", Keywords = "watermark filigran margin boşluk",
             Get = s => s.Picture.Watermark.MarginPercent, Set = (s, v) => s.Picture.Watermark.MarginPercent = (double)v!,
             VisibleWhen = s => HasWatermark(s) && s.Picture.Watermark.Position != WatermarkPosition.Center
