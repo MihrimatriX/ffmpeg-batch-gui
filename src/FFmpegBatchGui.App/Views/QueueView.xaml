@@ -207,14 +207,10 @@
                 </StackPanel>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock l:Tr.Text="Kuyruk" Style="{StaticResource TitleText}" />
-                    <DockPanel Margin="0,2,0,0">
-                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="NoWrap" Margin="6,0,0,0"
-                                   Visibility="{Binding HasBatchSizeSummary, Converter={StaticResource BoolToVis}}">
-                            <Run Text="· " /><Run Text="{Binding BatchSizeSummary, Mode=OneWay}" Foreground="{DynamicResource Text2Brush}" />
-                        </TextBlock>
-                        <TextBlock Text="{Binding SummaryText}" Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                   ToolTip="{Binding SummaryText}" />
-                    </DockPanel>
+                    <TextBlock Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"
+                               ToolTip="{Binding HeaderSubtitle}">
+                        <Run Text="{Binding SummaryText, Mode=OneWay}" /><Run Text="{Binding BatchSizeSuffix, Mode=OneWay}" Foreground="{DynamicResource Text2Brush}" />
+                    </TextBlock>
                 </StackPanel>
             </DockPanel>
 

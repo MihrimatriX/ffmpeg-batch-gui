@@ -1803,6 +1803,22 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             var window = Show(main);
             try
             {
+                // Windows Server CI ekranı 1024×768 olduğundan varsayılan WM_GETMINMAXINFO pencereyi bu boyuta kısıtlar;
+                // yalnızca ekran görüntüsü testinde üst sınırı kaldırıp gerçek 1440×900 pencere boyutuyla yakalıyoruz.
+                var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+                var source = System.Windows.Interop.HwndSource.FromHwnd(hwnd);
+                source?.AddHook((nint _, int msg, nint _, nint lParam, ref bool handled) =>
+                {
+                    if (msg != 0x0024) return 0; // WM_GETMINMAXINFO
+                    // MINMAXINFO: 5 adet POINT(int X, int Y); ptMaxSize = +8, ptMaxTrackSize = +32
+                    System.Runtime.InteropServices.Marshal.WriteInt32(lParam, 8, 2400);
+                    System.Runtime.InteropServices.Marshal.WriteInt32(lParam, 12, 1600);
+                    System.Runtime.InteropServices.Marshal.WriteInt32(lParam, 32, 2400);
+                    System.Runtime.InteropServices.Marshal.WriteInt32(lParam, 36, 1600);
+                    handled = true;
+                    return 0;
+                });
+
                 static void Settle()
                 {
                     WpfHost.Pump();
@@ -1812,28 +1828,23 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
 
                 void Snap(string fileName, bool jpeg = false, int width = 1440, int height = 900)
                 {
+                    if (Math.Abs(window.ActualWidth - width) > 1 || Math.Abs(window.ActualHeight - height) > 1)
+                    {
+                        window.Width = width + 1;
+                        window.Height = height + 1;
+                    }
+                    window.Width = width;
+                    window.Height = height;
                     Settle();
                     var root = (FrameworkElement)window.FindName("Root");
-                    // Windows CI ekranı 1024×768 olduğundan pencere kısıtlanabilir; tam 1440×900 yerleşimi
-                    // iki aşamalı Measure/Arrange ile kurulup çizilir (ActualWidth tetikleyicileri dahil).
-                    var size = new Size(width, height);
-                    var rect = new Rect(0, 0, width, height);
-                    root.Measure(size);
-                    root.Arrange(rect);
-                    root.UpdateLayout();
-                    root.Measure(size);
-                    root.Arrange(rect);
-                    root.UpdateLayout();
-
-                    var rtb = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+                    var w = Math.Max(1, (int)Math.Round(root.ActualWidth));
+                    var h = Math.Max(1, (int)Math.Round(root.ActualHeight));
+                    var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
                     rtb.Render(root);
                     BitmapEncoder enc = jpeg ? new JpegBitmapEncoder { QualityLevel = 92 } : new PngBitmapEncoder();
                     enc.Frames.Add(BitmapFrame.Create(rtb));
                     using var fs = File.Create(Path.Combine(outDir, fileName));
                     enc.Save(fs);
-
-                    root.InvalidateMeasure();
-                    root.UpdateLayout();
                 }
 
                 string MakeThumb(string name, byte r1, byte g1, byte b1, byte r2, byte g2, byte b2)

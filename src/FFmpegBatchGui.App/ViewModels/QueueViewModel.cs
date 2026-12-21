@@ -109,7 +109,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     [ObservableProperty] private bool _showCommand;
     /// <summary>"Medya ayrıntıları" açık mı? Seçim değişse de açık kalır: dosyaları sırayla incelemek için.</summary>
     [ObservableProperty] private bool _showDetails;
-    [ObservableProperty] private string _summaryText = Loc.T("Dosya ekleyerek başlayın.");
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HeaderSubtitle))]
+    private string _summaryText = Loc.T("Dosya ekleyerek başlayın.");
     [ObservableProperty] private double _overallProgress;
     [ObservableProperty] private string _runningPill = "";
     [ObservableProperty] private int _gpuParallel;
@@ -119,8 +120,11 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     [ObservableProperty] private bool _hasFinished;
     [ObservableProperty] private bool _hasRetryableFailed;
     [ObservableProperty] private string _retryFailedLabel = "";
-    [ObservableProperty] private string _batchSizeSummary = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasBatchSizeSummary), nameof(BatchSizeSuffix), nameof(HeaderSubtitle))]
+    private string _batchSizeSummary = "";
     public bool HasBatchSizeSummary => !IsRunning && BatchSizeSummary.Length > 0;
+    public string BatchSizeSuffix => HasBatchSizeSummary ? " · " + BatchSizeSummary : "";
+    public string HeaderSubtitle => SummaryText + BatchSizeSuffix;
 
     public string SearchPlaceholder => Loc.T("Kuyrukta ara");
     public bool HasSelection => SelectedJob is not null;
@@ -182,6 +186,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     partial void OnIsRunningChanged(bool value)
     {
         OnPropertyChanged(nameof(HasBatchSizeSummary));
+        OnPropertyChanged(nameof(BatchSizeSuffix));
+        OnPropertyChanged(nameof(HeaderSubtitle));
         NotifySelection();
     }
 
@@ -710,7 +716,13 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     [RelayCommand] private void OpenPresetsPage() => _nav.NavigateByKey("presets");
     [RelayCommand] private void OpenExportPage() => _nav.NavigateByKey("export");
     [RelayCommand] private void OpenAppSettings() => _nav.NavigateByKey("settings");
-    [RelayCommand] private void ClearSelection() { if (SelectedJob is { } j) Select([j]); }
+    [RelayCommand]
+    private void ClearSelection()
+    {
+        var keep = SelectedJob ?? _selection.FirstOrDefault();
+        if (keep is not null) Select([keep]);
+        else SetSelection([]);
+    }
 
     [RelayCommand]
     private void OpenSettings()
