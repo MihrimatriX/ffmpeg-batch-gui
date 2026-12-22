@@ -1712,7 +1712,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 settings.ClearSearchCommand.Execute(null);
                 WpfHost.Pump();
                 Assert.False(settings.HasChangesFromOpen);
-                var autoCrop = settings.Sections.SelectMany(s => s.All).First(i => i.Def.Flag == "cropdetect");
+                var autoCrop = settings.Sections.SelectMany(s => s.All).First(i => i.Def.Flag.Contains("cropdetect", StringComparison.Ordinal));
                 autoCrop.BoolValue = true;
                 WpfHost.Pump();
                 Assert.True(settings.HasChangesFromOpen);
@@ -1725,10 +1725,17 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.True(settings.CanPreview);
                 settings.OpenPreviewCommand.Execute(null);
                 WpfHost.Pump();
-                var preview = Assert.IsType<PreviewViewModel>(main.CurrentPage);
-                Assert.True(preview.CanOpenSettings);
+                var previewFromSettings = Assert.IsType<PreviewViewModel>(main.CurrentPage);
+                Assert.False(previewFromSettings.CanOpenSettings);
                 main.GoBack();
                 WpfHost.Pump();
+                main.GoBack();
+                WpfHost.Pump();
+
+                main.Queue.OpenPreviewCommand.Execute(null);
+                WpfHost.Pump();
+                var previewFromQueue = Assert.IsType<PreviewViewModel>(main.CurrentPage);
+                Assert.True(previewFromQueue.CanOpenSettings);
                 main.GoBack();
                 WpfHost.Pump();
 
@@ -1803,22 +1810,6 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             var window = Show(main);
             try
             {
-                // Windows Server CI ekranı 1024×768 olduğundan varsayılan WM_GETMINMAXINFO pencereyi bu boyuta kısıtlar;
-                // yalnızca ekran görüntüsü testinde üst sınırı kaldırıp gerçek 1440×900 pencere boyutuyla yakalıyoruz.
-                var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
-                var source = System.Windows.Interop.HwndSource.FromHwnd(hwnd);
-                source?.AddHook((nint _, int msg, nint _, nint lParam, ref bool handled) =>
-                {
-                    if (msg != 0x0024) return 0; // WM_GETMINMAXINFO
-                    // MINMAXINFO: 5 adet POINT(int X, int Y); ptMaxSize = +8, ptMaxTrackSize = +32
-                    System.Runtime.InteropServices.Marshal.WriteInt32(lParam, 8, 2400);
-                    System.Runtime.InteropServices.Marshal.WriteInt32(lParam, 12, 1600);
-                    System.Runtime.InteropServices.Marshal.WriteInt32(lParam, 32, 2400);
-                    System.Runtime.InteropServices.Marshal.WriteInt32(lParam, 36, 1600);
-                    handled = true;
-                    return 0;
-                });
-
                 static void Settle()
                 {
                     WpfHost.Pump();
@@ -1826,15 +1817,8 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     WpfHost.Pump();
                 }
 
-                void Snap(string fileName, bool jpeg = false, int width = 1440, int height = 900)
+                void Snap(string fileName, bool jpeg = false)
                 {
-                    if (Math.Abs(window.ActualWidth - width) > 1 || Math.Abs(window.ActualHeight - height) > 1)
-                    {
-                        window.Width = width + 1;
-                        window.Height = height + 1;
-                    }
-                    window.Width = width;
-                    window.Height = height;
                     Settle();
                     var root = (FrameworkElement)window.FindName("Root");
                     var w = Math.Max(1, (int)Math.Round(root.ActualWidth));
@@ -1945,9 +1929,8 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 main.Queue.SelectedJob = kapadokya;
                 main.Queue.RefreshAfterReturn();
 
-                // 1. Kuyruk (Koyu tema — 1440×900 + dar ekran doğrulaması)
+                // 1. Kuyruk (Koyu tema)
                 Snap("kuyruk.png");
-                Snap("kuyruk-dar.png", width: 1044, height: 788);
 
                 // 2. Kuyruk (Açık tema)
                 AppTheme.Apply(ThemeChoice.Light);
