@@ -1641,4 +1641,371 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             .ToList();
         Assert.True(leftovers.Count == 0, $"İngilizce arayüzde Türkçe kalan {leftovers.Count} yazı:\n" + string.Join("\n", leftovers.Select(t => "  " + t.ReplaceLineEndings(" ⏎ "))));
     }
+
+    [Fact]
+    public void Upgraded_ux_workflows_work_across_every_page_without_binding_errors()
+    {
+        using var services = NewServices("ux-workflows");
+        host.Run(() =>
+        {
+            var main = new MainViewModel(services);
+            var window = Show(main);
+            try
+            {
+                // 1. Dışa aktarma: kuyruk boşken bile örnek dosya önizlemesi üretilir; şablon sıfırlanır; orijinal ipucu dinamiktir
+                main.NavigateByKey("export");
+                WpfHost.Pump();
+                Assert.Single(main.Export.Preview);
+                Assert.False(main.Export.IsCustomTemplate);
+                main.Export.NameTemplate = "{ad}_custom";
+                Assert.True(main.Export.IsCustomTemplate);
+                main.Export.ResetTemplateCommand.Execute(null);
+                Assert.False(main.Export.IsCustomTemplate);
+                var keepHint = main.Export.ReplaceOriginalsHint;
+                main.Export.SelectedSource = main.Export.SourceOptions.First(o => Equals(o.Value, SourceAction.RecycleBin));
+                Assert.NotEqual(keepHint, main.Export.ReplaceOriginalsHint);
+                WpfHost.Pump();
+
+                // 2. Kuyruk: aktif değişiklik rozetleri, süzgeç eşleşmeme durumu, çoklu seçim ve ön ayara sıfırlama
+                main.NavigateByKey("queue");
+                var rows = Fill(main.Queue, services);
+                WpfHost.Pump();
+
+                var ready = rows[0];
+                ready.Job.Settings.TrimStart = 5;
+                ready.Job.Settings.TrimEnd = 30;
+                ready.Job.Settings.Picture.AutoCrop = true;
+                ready.MarkEdited();
+                main.Queue.SelectedJob = ready;
+                WpfHost.Pump();
+                Assert.True(ready.HasActiveBadges);
+                Assert.True(ready.IsCustomized);
+                Assert.True(main.Queue.ShowResetPreset);
+                Assert.True(main.Queue.HasRetryableFailed);
+
+                main.Queue.SearchText = "bulunmayan-dosya-xyz";
+                WpfHost.Pump();
+                Assert.True(main.Queue.HasNoMatches);
+                main.Queue.ClearFiltersCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.False(main.Queue.HasNoMatches);
+
+                main.Queue.SetSelection([rows[0], rows[1]]);
+                WpfHost.Pump();
+                Assert.True(main.Queue.IsMultiSelected);
+                main.Queue.ClearSelectionCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.False(main.Queue.IsMultiSelected);
+
+                main.Queue.SelectedJob = ready;
+                main.Queue.ResetToPresetCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.False(ready.IsCustomized);
+
+                // 3. Tüm ayarlar: seçenek etiketiyle arama, değişiklik noktası, değişiklikleri geri alma ve önizleme geçişi
+                main.Queue.OpenSettingsCommand.Execute(null);
+                WpfHost.Pump();
+                var settings = Assert.IsType<SettingsViewModel>(main.CurrentPage);
+                settings.SearchText = "Opus";
+                WpfHost.Pump();
+                Assert.False(settings.NoResults);
+                settings.ClearSearchCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.False(settings.HasChangesFromOpen);
+                var autoCrop = settings.Sections.SelectMany(s => s.All).First(i => i.Def.Flag.Contains("cropdetect", StringComparison.Ordinal));
+                autoCrop.BoolValue = true;
+                WpfHost.Pump();
+                Assert.True(settings.HasChangesFromOpen);
+                Assert.Contains(settings.Sections, s => s.HasChanges);
+                settings.RevertChangesCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.False(ready.Job.Settings.Picture.AutoCrop);
+                Assert.False(settings.HasChangesFromOpen);
+
+                Assert.True(settings.CanPreview);
+                settings.OpenPreviewCommand.Execute(null);
+                WpfHost.Pump();
+                var previewFromSettings = Assert.IsType<PreviewViewModel>(main.CurrentPage);
+                Assert.False(previewFromSettings.CanOpenSettings);
+                main.GoBack();
+                WpfHost.Pump();
+                main.GoBack();
+                WpfHost.Pump();
+
+                main.Queue.OpenPreviewCommand.Execute(null);
+                WpfHost.Pump();
+                var previewFromQueue = Assert.IsType<PreviewViewModel>(main.CurrentPage);
+                Assert.True(previewFromQueue.CanOpenSettings);
+                main.GoBack();
+                WpfHost.Pump();
+
+                // 4. Ön ayarlar: arama, teknik özet, kuyruğa uygulama ve silmede geri al
+                main.NavigateByKey("presets");
+                WpfHost.Pump();
+                Assert.NotEmpty(main.Presets.SpecRows);
+                Assert.True(main.Presets.CanApplyToQueue);
+                main.Presets.SearchText = "MP4";
+                WpfHost.Pump();
+                Assert.False(main.Presets.HasNoMatches);
+                main.Presets.SearchText = "olmayan-on-ayar-xyz";
+                WpfHost.Pump();
+                Assert.True(main.Presets.HasNoMatches);
+                main.Presets.ClearSearchCommand.Execute(null);
+                WpfHost.Pump();
+
+                var beforeCount = main.Presets.Presets.Count;
+                main.Presets.DuplicateCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Equal(beforeCount + 1, main.Presets.Presets.Count);
+                main.Presets.ApplyToQueueCommand.Execute(null);
+                WpfHost.Pump();
+                main.Presets.DeleteCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Equal(beforeCount, main.Presets.Presets.Count);
+                Assert.NotNull(main.BannerActionLabel);
+                main.BannerActionCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Equal(beforeCount + 1, main.Presets.Presets.Count);
+
+                // 5. Geçmiş: durum süzgeçleri ve sıfır eşleşme durumu
+                foreach (var row in rows.Where(r => r.Job.IsFinished)) services.History.Add(row.Job);
+                main.NavigateByKey("history");
+                WpfHost.Pump();
+                Assert.True(main.History.HasHistory);
+                Assert.Equal(3, main.History.Filters[0].Count);
+                Assert.Equal(1, main.History.Filters[1].Count);
+                Assert.Equal(2, main.History.Filters[2].Count);
+                main.History.SelectedFilter = main.History.Filters[3];
+                WpfHost.Pump();
+                Assert.True(main.History.HasNoMatches);
+                main.History.ClearFiltersCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Equal(3, main.History.Items.Count);
+
+                // 6. Ayarlar: klavye kısayolları listesi ve VMAF durum metni
+                main.NavigateByKey("settings");
+                WpfHost.Pump();
+                Assert.NotEmpty(main.AppSettings.Shortcuts);
+                Assert.False(string.IsNullOrWhiteSpace(main.AppSettings.VmafStatusText));
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Yeni UX akışları");
+    }
+
+    [Fact]
+    public void Capture_screenshots_when_requested()
+    {
+        var outDir = Environment.GetEnvironmentVariable("FFMPEG_BATCH_GUI_SCREENSHOT_DIR");
+        if (string.IsNullOrWhiteSpace(outDir)) return;
+
+        Directory.CreateDirectory(outDir);
+        using var services = NewServices("ekran-goruntuleri");
+        host.Run(() =>
+        {
+            if (services.Locator.IsAvailable)
+                Task.Run(services.DetectEncodersAsync).GetAwaiter().GetResult();
+
+            var main = new MainViewModel(services);
+            var window = Show(main);
+            try
+            {
+                static void Settle()
+                {
+                    WpfHost.Pump();
+                    Thread.Sleep(240);
+                    WpfHost.Pump();
+                }
+
+                void Snap(string fileName, bool jpeg = false)
+                {
+                    Settle();
+                    var root = (FrameworkElement)window.FindName("Root");
+                    var w = Math.Max(1, (int)Math.Round(root.ActualWidth));
+                    var h = Math.Max(1, (int)Math.Round(root.ActualHeight));
+                    var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+                    rtb.Render(root);
+                    BitmapEncoder enc = jpeg ? new JpegBitmapEncoder { QualityLevel = 92 } : new PngBitmapEncoder();
+                    enc.Frames.Add(BitmapFrame.Create(rtb));
+                    using var fs = File.Create(Path.Combine(outDir, fileName));
+                    enc.Save(fs);
+                }
+
+                string MakeThumb(string name, byte r1, byte g1, byte b1, byte r2, byte g2, byte b2)
+                {
+                    const int w = 320, h = 180;
+                    var pixels = new byte[w * h * 4];
+                    for (var y = 0; y < h; y++)
+                    {
+                        var ty = y / (double)(h - 1);
+                        for (var x = 0; x < w; x++)
+                        {
+                            var tx = x / (double)(w - 1);
+                            var wave = 0.5 + 0.5 * Math.Sin((tx * 3.2 + ty * 2.1) * Math.PI);
+                            var t = Math.Clamp(0.55 * tx + 0.25 * ty + 0.2 * wave, 0, 1);
+                            var idx = (y * w + x) * 4;
+                            pixels[idx + 0] = (byte)(b1 + (b2 - b1) * t);
+                            pixels[idx + 1] = (byte)(g1 + (g2 - g1) * t);
+                            pixels[idx + 2] = (byte)(r1 + (r2 - r1) * t);
+                            pixels[idx + 3] = 255;
+                        }
+                    }
+                    var bmp = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, pixels, w * 4);
+                    var path = Path.Combine(host.DataFolder, name + ".png");
+                    var png = new PngBitmapEncoder();
+                    png.Frames.Add(BitmapFrame.Create(bmp));
+                    using var fs = File.Create(path);
+                    png.Save(fs);
+                    return path;
+                }
+
+                var av1 = services.Presets.Find("youtube-4k-av1") ?? services.Presets.Default(null);
+                var reels = services.Presets.Find("instagram-reels") ?? av1;
+                var steam = services.Presets.Find("steam-h264") ?? av1;
+
+                JobViewModel AddRow(string file, Preset preset, string? thumb, Action<ConversionJob> setup, bool probed = true)
+                {
+                    var job = new ConversionJob(Path.Combine("C:\\Videolar", file), preset);
+                    if (probed) job.Media = FFprobeParser.Parse(job.SourcePath, VideoJson);
+                    job.ThumbnailPath = thumb;
+                    setup(job);
+                    var row = new JobViewModel(job, services);
+                    main.Queue.Jobs.Add(row);
+                    return row;
+                }
+
+                var t1 = MakeThumb("t1", 28, 175, 245, 196, 65, 225);
+                var t2 = MakeThumb("t2", 34, 197, 94, 245, 158, 11);
+                var t3 = MakeThumb("t3", 99, 102, 241, 236, 72, 153);
+                var t4 = MakeThumb("t4", 20, 184, 166, 250, 204, 21);
+                var t5 = MakeThumb("t5", 14, 165, 233, 56, 189, 248);
+                var t6 = MakeThumb("t6", 249, 115, 22, 168, 85, 247);
+
+                var kapadokya = AddRow("Tatil 2024 - Kapadokya balon turu.mp4", av1, t1, j =>
+                {
+                    j.Status = JobStatus.Ready;
+                    j.Settings.TrimStart = 12;
+                    j.Settings.TrimEnd = 195;
+                    j.Settings.Picture.AutoCrop = true;
+                    j.Settings.Audio.Normalize = true;
+                });
+                kapadokya.MarkEdited();
+                AddRow("Düğün klibi (son kurgu).mov", av1, t2, j =>
+                {
+                    j.Status = JobStatus.Running;
+                    j.Progress = 0.42; j.Fps = 87; j.Speed = 2.9; j.Remaining = TimeSpan.FromMinutes(3); j.Phase = "2. geçiş";
+                    j.StartedAt = DateTime.Now.AddMinutes(-2);
+                    j.Command = "ffmpeg -i \"C:\\Videolar\\Düğün klibi (son kurgu).mov\" -c:v libsvtav1 -crf 28 cikti.mp4";
+                    j.AppendLog("frame= 4820 fps= 87.2 q=28.0 size= 94208kB time=00:02:40.66 bitrate=4802.1kbits/s speed=2.9x");
+                });
+                var failed = AddRow("Ekran kaydı 2024-11-03.mkv", av1, t3, j =>
+                {
+                    j.Status = JobStatus.Failed;
+                    j.Error = "Ekran kartı kodlayıcısı açılamadı.";
+                    j.SuggestedFix = "İşlemci kodlayıcıyı seçin.";
+                    j.FixAction = FixAction.UseCpuEncoder;
+                    j.StartedAt = DateTime.Now.AddMinutes(-6); j.FinishedAt = DateTime.Now.AddMinutes(-5);
+                    j.Command = "ffmpeg -i \"C:\\Videolar\\Ekran kaydı 2024-11-03.mkv\" -c:v av1_nvenc cikti.mp4";
+                    j.AppendLog("[av1_nvenc @ 0x000001] OpenEncodeSessionEx failed: unsupported device (2)");
+                });
+                var done = AddRow("Röportaj_ham.mp4", av1, t4, j =>
+                {
+                    j.Status = JobStatus.Completed;
+                    j.Progress = 1; j.OutputPath = "C:\\Videolar\\Dönüştürülenler\\Röportaj_ham_youtube.mp4";
+                    j.OutputSize = 412_000_000; j.EncoderUsed = "libsvtav1";
+                    j.StartedAt = DateTime.Now.AddMinutes(-9); j.FinishedAt = DateTime.Now.AddMinutes(-1);
+                    j.Command = "ffmpeg -i \"C:\\Videolar\\Röportaj_ham.mp4\" -c:v libsvtav1 -crf 28 -c:a libopus -b:a 192k \"C:\\Videolar\\Dönüştürülenler\\Röportaj_ham_youtube.mp4\"";
+                    j.AppendLog("video:398421kB audio:13112kB subtitle:0kB muxing overhead: 0.14%");
+                });
+                AddRow("GoPro GX010042.mp4", reels, t5, j => j.Status = JobStatus.Queued);
+                AddRow("Konser - 4K HDR.mkv", steam, t6, j => j.Status = JobStatus.Ready);
+                var broken = AddRow("okunamadi.mkv", av1, null, j =>
+                {
+                    j.Status = JobStatus.Failed;
+                    j.Error = "Dosya okunamadı: moov atom not found";
+                    j.SuggestedFix = "Dosya bozuk olabilir ya da desteklenmeyen bir türde.";
+                }, probed: false);
+
+                main.Queue.SelectedJob = kapadokya;
+                main.Queue.RefreshAfterReturn();
+
+                // 1. Kuyruk (Koyu tema)
+                Snap("kuyruk.png");
+
+                // 2. Kuyruk (Açık tema)
+                AppTheme.Apply(ThemeChoice.Light);
+                Snap("kuyruk-acik-tema.png");
+                AppTheme.Apply(ThemeChoice.Dark);
+
+                // 3. Tüm ayarlar
+                main.Queue.OpenSettingsCommand.Execute(null);
+                Snap("tum-ayarlar.png");
+                main.GoBack();
+
+                // 4. Dışa aktarma
+                main.NavigateByKey("export");
+                Snap("disa-aktarma.png");
+
+                // 5. Ön ayarlar (hem ★ varsayılan hem Özel rozeti görünür)
+                main.NavigateByKey("presets");
+                main.Presets.Selected = av1;
+                main.Presets.DuplicateCommand.Execute(null);
+                main.Presets.Selected = av1;
+                Snap("on-ayarlar.png");
+
+                // 6. Geçmiş (tamamlanan kayıt seçili: boyut karşılaştırması, süre, komut ve günlük)
+                services.History.Add(broken.Job);
+                services.History.Add(failed.Job);
+                services.History.Add(done.Job);
+                main.NavigateByKey("history");
+                main.History.Selected = main.History.Items.FirstOrDefault(i => i.Entry.Status == JobStatus.Completed) ?? main.History.Items.FirstOrDefault();
+                Snap("gecmis.png");
+
+                // 7. Ayarlar (üst + klavye kısayolları)
+                main.NavigateByKey("settings");
+                Snap("ayarlar.png");
+                if (Find<AppSettingsView>(window) is { } appView && Find<ScrollViewer>(appView) is { } sv)
+                {
+                    sv.ScrollToEnd();
+                    Snap("ayarlar-kisayollar.png");
+                }
+
+                // 8. Önizleme (gerçek FFmpeg Mandelbrot klibi ile)
+                if (services.Locator.FFmpeg is { } ffmpeg)
+                {
+                    var clip = Path.Combine(host.DataFolder, "clip.mp4");
+                    var made = Task.Run(() => ProcessRunner.CaptureAsync(ffmpeg,
+                        ["-hide_banner", "-y", "-f", "lavfi", "-i", "mandelbrot=s=1280x720:r=30:maxiter=100", "-t", "6",
+                         "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", clip],
+                        CancellationToken.None, TimeSpan.FromMinutes(2))).GetAwaiter().GetResult();
+                    if (made.ExitCode == 0 && File.Exists(clip))
+                    {
+                        main.NavigateByKey("queue");
+                        var adding = main.Queue.AddPathsAsync([clip], services.Presets.Find("youtube-1080-h264") ?? av1);
+                        PumpUntil(() => adding.IsCompleted, 90, "Önizleme klibi analizi");
+                        var clipRow = adding.GetAwaiter().GetResult().FirstOrDefault();
+                        if (clipRow is not null)
+                        {
+                            main.Queue.SelectedJob = clipRow;
+                            main.Queue.OpenPreviewCommand.Execute(null);
+                            var preview = Assert.IsType<PreviewViewModel>(main.CurrentPage);
+                            PumpUntil(() => !preview.IsBusy, 180, "Önizleme karesi");
+                            if (preview.HasFrames)
+                            {
+                                if (Find<PreviewView>(window) is { } pv) pv.Split = 0.5;
+                                Snap("onizleme.jpg", jpeg: true);
+                            }
+                            preview.BackCommand.Execute(null);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                AppTheme.Apply(ThemeChoice.Dark);
+                window.Close();
+            }
+        });
+        AssertNoErrors("Ekran görüntüleri");
+    }
 }

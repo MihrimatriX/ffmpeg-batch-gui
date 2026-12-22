@@ -2,7 +2,37 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:FFmpegBatchGui.App.Infrastructure"
-             UseLayoutRounding="True">
+             UseLayoutRounding="True" Focusable="True"
+             PreviewKeyDown="OnPreviewKeyDown" PreviewKeyUp="OnPreviewKeyUp">
+    <UserControl.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding RenderCommand}" />
+        <KeyBinding Key="OemComma" Command="{Binding StepBackCommand}" />
+        <KeyBinding Key="OemPeriod" Command="{Binding StepForwardCommand}" />
+    </UserControl.InputBindings>
+    <UserControl.Resources>
+        <!-- Karenin üstündeki koyu, tıklanabilir karşılaştırma rozeti -->
+        <Style x:Key="OverlayChipButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
+            <Setter Property="Background" Value="#B3000000" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Padding" Value="9,4" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#E6000000" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -17,7 +47,15 @@
                     <CheckBox x:Name="ActualSize" Style="{StaticResource ToggleSwitch}" l:Tr.Content="Gerçek boyut (1:1)" Margin="0,0,16,0" VerticalAlignment="Center"
                               Checked="OnActualSizeChanged" Unchecked="OnActualSizeChanged" l:Tr.Name="Gerçek boyut"
                               l:Tr.ToolTip="Kareyi pencereye sığdırmak yerine piksel piksel gösterir; kodlama kusurları ancak böyle seçilir" />
-                    <Button Style="{StaticResource SecondaryButton}" Command="{Binding RenderCommand}" l:Tr.ToolTip="Önizlemeyi şimdiki ayarlarla yeniden oluşturur">
+                    <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding OpenSettingsCommand}"
+                            Visibility="{Binding CanOpenSettings, Converter={StaticResource BoolToVis}}"
+                            l:Tr.ToolTip="Ayarları düzenle; geri dönünce önizleme kendiliğinden yenilenir">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE9E9;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" />
+                            <TextBlock l:Tr.Text="Ayarlar…" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}" Command="{Binding RenderCommand}" l:Tr.ToolTip="Önizlemeyi şimdiki ayarlarla yeniden oluşturur (F5)">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" />
                             <TextBlock l:Tr.Text="Yenile" />
@@ -59,15 +97,16 @@
                     </Grid>
                 </ScrollViewer>
 
-                <!-- Hangi yarının ne olduğu -->
-                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" Padding="9,4" CornerRadius="6" Background="#B3000000" IsHitTestVisible="False"
-                        Visibility="{Binding HasFrames, Converter={StaticResource BoolToVis}}">
-                    <TextBlock l:Tr.Text="Kaynak" FontSize="12.5" Foreground="White" />
-                </Border>
-                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" Padding="9,4" CornerRadius="6" Background="#B3000000" IsHitTestVisible="False"
-                        Visibility="{Binding HasFrames, Converter={StaticResource BoolToVis}}">
-                    <TextBlock l:Tr.Text="Çıktı" FontSize="12.5" Foreground="White" />
-                </Border>
+                <!-- Hangi yarının ne olduğu (tıklanabilir: tam kaynak / 50-50 / tam çıktı) -->
+                <Button Style="{StaticResource OverlayChipButton}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12"
+                        Click="OnShowSourceClick" l:Tr.Content="Kaynak" l:Tr.ToolTip="Tamamen kaynağı göster (ya da Boşluk tuşunu basılı tutun)"
+                        Visibility="{Binding HasFrames, Converter={StaticResource BoolToVis}}" />
+                <Button x:Name="CenterSplitBtn" Style="{StaticResource OverlayChipButton}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12"
+                        Click="OnCenterSplitClick" Content="50 / 50" l:Tr.ToolTip="Bölme çizgisini ortaya al"
+                        Visibility="Collapsed" />
+                <Button Style="{StaticResource OverlayChipButton}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12"
+                        Click="OnShowOutputClick" l:Tr.Content="Çıktı" l:Tr.ToolTip="Tamamen çıktıyı göster"
+                        Visibility="{Binding HasFrames, Converter={StaticResource BoolToVis}}" />
 
                 <!-- Çalışırken ya da olmadığında ortadaki açıklama -->
                 <Border HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520" Padding="20,14" CornerRadius="10" Background="#E61A1A1D"
@@ -77,6 +116,9 @@
                         <TextBlock Text="{Binding Status}" Style="{StaticResource BodyText}" FontSize="13.5" TextAlignment="Center" Foreground="#FFE4E4E8" />
                         <ProgressBar Style="{StaticResource SlimProgress}" Margin="0,12,0,0" MinWidth="220" IsIndeterminate="{Binding IsBusy}"
                                      Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Center" Margin="0,8,0,-4" Foreground="#FF8AD6FF"
+                                l:Tr.Content="İptal" Command="{Binding CancelRenderCommand}"
+                                Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
                     </StackPanel>
                 </Border>
             </Grid>
@@ -85,15 +127,19 @@
         <!-- Hangi an ve örneğin ölçüleri -->
         <StackPanel Grid.Row="2" Margin="24,14,24,18">
             <DockPanel IsEnabled="{Binding CanSeek}">
-                <TextBlock DockPanel.Dock="Left" l:Tr.Text="Videonun neresi" Style="{StaticResource LabelText}" VerticalAlignment="Center" Margin="0,0,16,0" />
-                <TextBlock DockPanel.Dock="Right" Text="{Binding PositionText}" Style="{StaticResource MonoText}" VerticalAlignment="Center" Margin="16,0,0,0" MinWidth="110" TextAlignment="Right" />
-                <Slider Minimum="{Binding Minimum, Mode=OneTime}" Maximum="{Binding Maximum, Mode=OneTime}" Value="{Binding Position}" VerticalAlignment="Center"
+                <TextBlock DockPanel.Dock="Left" l:Tr.Text="Videonun neresi" Style="{StaticResource LabelText}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}" MinHeight="28" Padding="8,0" Margin="0,0,10,0"
+                        Content="{Binding StepBackLabel}" Command="{Binding StepBackCommand}" l:Tr.ToolTip="Geri atla (,)" />
+                <TextBlock DockPanel.Dock="Right" Text="{Binding PositionText}" Style="{StaticResource MonoText}" VerticalAlignment="Center" Margin="12,0,0,0" MinWidth="110" TextAlignment="Right" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" MinHeight="28" Padding="8,0" Margin="10,0,0,0"
+                        Content="{Binding StepForwardLabel}" Command="{Binding StepForwardCommand}" l:Tr.ToolTip="İleri atla (.)" />
+                <Slider Minimum="{Binding Minimum, Mode=OneWay}" Maximum="{Binding Maximum, Mode=OneWay}" Value="{Binding Position}" VerticalAlignment="Center"
                         SmallChange="1" LargeChange="10" IsMoveToPointEnabled="True" l:Tr.Name="Videonun neresi"
                         l:Tr.ToolTip="Önizlenecek an; bırakınca o andan iki saniyelik bir örnek kodlanır" />
             </DockPanel>
             <TextBlock Text="{Binding Info}" Style="{StaticResource CaptionText}" Margin="0,10,0,0" />
             <TextBlock Style="{StaticResource CaptionText}" Margin="0,4,0,0"
-                       l:Tr.Text="Kaynak karesi çıktının kadrajına getirilir (kırpma, ölçek, döndürme); gürültü azaltma, filigran, altyazı ve kodlamanın etkisi yalnızca sağ yarıda görünür. Çizgiyi sürükleyerek karşılaştırın." />
+                       l:Tr.Text="Kaynak karesi çıktının kadrajına getirilir (kırpma, ölçek, döndürme); gürültü azaltma, filigran, altyazı ve kodlamanın etkisi yalnızca sağ yarıda görünür. Çizgiyi sürükleyin, Boşluk tuşunu basılı tutarak kaynağı görün ya da çift tıklayarak 1:1 görünüme geçin." />
         </StackPanel>
     </Grid>
 </UserControl>

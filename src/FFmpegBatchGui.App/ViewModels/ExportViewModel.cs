@@ -12,13 +12,17 @@ using Microsoft.Win32;
 namespace FFmpegBatchGui.App.ViewModels;
 
 public sealed record PathPreview(string Source, string Output);
+public sealed record TokenChoice(string Token, string Hint);
 
 public sealed partial class WatchRuleViewModel : ObservableObject
 {
-    public WatchRuleViewModel(WatchFolderRule rule, IReadOnlyList<Preset> presets)
+    private readonly Action _onChanged;
+
+    public WatchRuleViewModel(WatchFolderRule rule, IReadOnlyList<Preset> presets, Action onChanged)
     {
         Rule = rule;
         Presets = presets;
+        _onChanged = onChanged;
         _preset = presets.FirstOrDefault(p => p.Id == rule.PresetId) ?? presets.FirstOrDefault();
         _enabled = rule.Enabled;
     }
@@ -31,8 +35,8 @@ public sealed partial class WatchRuleViewModel : ObservableObject
     [ObservableProperty] private Preset? _preset;
     [ObservableProperty] private bool _enabled;
 
-    partial void OnPresetChanged(Preset? value) { if (value is not null) Rule.PresetId = value.Id; }
-    partial void OnEnabledChanged(bool value) => Rule.Enabled = value;
+    partial void OnPresetChanged(Preset? value) { if (value is not null) { Rule.PresetId = value.Id; _onChanged(); } }
+    partial void OnEnabledChanged(bool value) { Rule.Enabled = value; _onChanged(); }
 }
 
 /// <summary>Kuyruğun tamamı için dışa aktarma ve toplu işlem ayarları, canlı yol önizlemesiyle.</summary>
@@ -41,13 +45,14 @@ public sealed partial class ExportViewModel : ObservableObject
     private readonly AppServices _services;
     private readonly INavigator _nav;
     private readonly Func<IReadOnlyList<JobViewModel>> _jobs;
+    private static readonly string DefaultTemplate = Loc.IsTurkish ? "{ad}_{önayar}" : "{name}_{preset}";
 
     public ExportViewModel(AppServices services, INavigator nav, Func<IReadOnlyList<JobViewModel>> jobs)
     {
         _services = services;
         _nav = nav;
         _jobs = jobs;
-        foreach (var r in services.Settings.WatchFolders) WatchRules.Add(new WatchRuleViewModel(r, services.Presets.All));
+        foreach (var r in services.Settings.WatchFolders) WatchRules.Add(new WatchRuleViewModel(r, services.Presets.All, ApplyWatchSilent));
     }
 
     public BatchOptions O => _services.Settings.Batch;
@@ -71,10 +76,16 @@ public sealed partial class ExportViewModel : ObservableObject
         [new(Loc.T("Hiçbir şey yapma"), PowerAction.None), new(Loc.T("Uyku moduna al"), PowerAction.Sleep), new(Loc.T("Kapat (60 sn sonra)"), PowerAction.Shutdown)];
     public IReadOnlyList<OptionItem> PriorityOptions { get; } =
         [new(Loc.T("Düşük (bilgisayar rahat kullanılır)"), ProcessPriorityMode.Low), new("Normal", ProcessPriorityMode.Normal)];
-    /// <summary>Ad şablonuna eklenebilecek etiketler. Her iki dildeki adlar da tanınır; gösterilenler arayüz dilindekilerdir.</summary>
-    public IReadOnlyList<string> Tokens { get; } = Loc.IsTurkish
-        ? ["{ad}", "{önayar}", "{codec}", "{çözünürlük}", "{tarih}", "{sayaç:000}"]
-        : ["{name}", "{preset}", "{codec}", "{resolution}", "{date}", "{counter:000}"];
+    /// <summary>Ad şablonuna eklenebilecek etiketler ve açıklamaları. Her iki dildeki adlar da tanınır.</summary>
+    public IReadOnlyList<TokenChoice> Tokens { get; } =
+    [
+        new(Loc.IsTurkish ? "{ad}" : "{name}", Loc.T("Kaynak dosya adı (ör. Tatil)")),
+        new(Loc.IsTurkish ? "{önayar}" : "{preset}", Loc.T("Ön ayar etiketi (ör. youtube)")),
+        new("{codec}", Loc.T("Video ya da ses codec'i (ör. av1)")),
+        new(Loc.IsTurkish ? "{çözünürlük}" : "{resolution}", Loc.T("Çıktı yüksekliği (ör. 1080p)")),
+        new(Loc.IsTurkish ? "{tarih}" : "{date}", Loc.T("Bugünün tarihi (ör. 2026-12-21)")),
+        new(Loc.IsTurkish ? "{sayaç:000}" : "{counter:000}", Loc.T("Üç haneli sıra numarası (001, 002…)"))
+    ];
 
     private static OptionItem Pick(IReadOnlyList<OptionItem> options, object value) => options.First(o => Equals(o.Value, value));
 
@@ -107,6 +118,52 @@ public sealed partial class ExportViewModel : ObservableObject
     public bool IsReplace => O.Destination == DestinationMode.ReplaceSource;
     public bool UsesNaming => !IsReplace;
     public bool NeedsArchive => O.Source == SourceAction.MoveToArchive;
+    public bool IsCustomTemplate => !string.Equals(O.NameTemplate.Trim(), DefaultTemplate, StringComparison.Ordinal);
+
+    public string ReplaceOriginalsHint => O.Source switch
+    {
+        SourceAction.RecycleBin => Loc.T("Şu anki “Orijinaller” seçimi: Geri Dönüşüm Kutusu’na gönder. Çıktı doğrulandıktan sonra orijinal Geri Dönüşüm Kutusu’na taşınır."),
+        SourceAction.MoveToArchive => Loc.T("Şu anki “Orijinaller” seçimi: Arşiv klasörüne taşı. Çıktı doğrulandıktan sonra orijinal arşiv klasörüne alınır."),
+        _ => Loc.T("Şu anki “Orijinaller” seçimi: Olduğu gibi bırak. Orijinal silinmez, aynı klasörde “ad.orijinal.uzantı” adıyla saklanır.")
+    };
+
+    public string SummaryArchiveNote
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (O.KeepOnlyIfSmaller) parts.Add(Loc.T("En az %{0} kazanç", O.MinSavingPercent));
+            if (O.SkipEfficientSources) parts.Add(Loc.T("Verimli kaynak atlanır"));
+            return string.Join(" · ", parts);
+        }
+    }
+    public bool HasSummaryArchive => SummaryArchiveNote.Length > 0;
+
+    public string SummaryOriginalsNote => O.Source switch
+    {
+        SourceAction.RecycleBin => Loc.T("Orijinaller: Geri Dönüşüm Kutusu’na gönder"),
+        SourceAction.MoveToArchive => Loc.T("Orijinaller: Arşiv klasörüne taşı"),
+        _ => IsReplace ? Loc.T("Orijinaller: “ad.orijinal” olarak saklanır") : ""
+    };
+    public bool HasSummaryOriginals => SummaryOriginalsNote.Length > 0;
+
+    public string SummaryPowerWarning => O.Power switch
+    {
+        PowerAction.Shutdown => Loc.T("Bitince bilgisayar kapatılacak (60 sn sonra)."),
+        PowerAction.Sleep => Loc.T("Bitince bilgisayar uyku moduna alınacak."),
+        _ => ""
+    };
+    public bool HasPowerWarning => SummaryPowerWarning.Length > 0;
+
+    public bool HasWatchRules => WatchRules.Count > 0;
+    public string WatchStatusText
+    {
+        get
+        {
+            var active = WatchRules.Count(r => r.Enabled);
+            return active == 0 ? Loc.T("İzleme kapalı") : Loc.T("{0} klasör izleniyor", active);
+        }
+    }
 
     public string OutputRoot { get => O.OutputRoot; set { O.OutputRoot = value; Changed(); } }
     public string BesideFolder { get => O.BesideSourceFolderName; set { O.BesideSourceFolderName = value; Changed(); } }
@@ -126,6 +183,7 @@ public sealed partial class ExportViewModel : ObservableObject
 
     public ObservableCollection<PathPreview> Preview { get; } = [];
     public ObservableCollection<WatchRuleViewModel> WatchRules { get; } = [];
+    [ObservableProperty] private string _previewSubtitle = Loc.T("Kuyruktaki ilk 3 dosya");
     [ObservableProperty] private string _summaryFiles = "";
     [ObservableProperty] private string _summarySpace = "";
     [ObservableProperty] private string _summaryDrive = "";
@@ -160,7 +218,39 @@ public sealed partial class ExportViewModel : ObservableObject
             Preview.Add(new PathPreview(j.SourcePath, output ?? Loc.T("(atlanacak: aynı adlı dosya var)")));
         }
         if (Preview.Count == 0)
-            Preview.Add(new PathPreview(@"C:\Videolar\Drone\Klip.mov", Loc.T("Kuyruğa dosya ekleyince gerçek çıktı yolları burada görünür.")));
+        {
+            PreviewSubtitle = Loc.T("Örnek dosya (kuyruk boş)");
+            const string samplePath = @"C:\Videolar\Drone\Tatil Klip 01.mov";
+            var preset = _services.Presets.Default(_services.Settings.DefaultPresetId);
+            var sampleSettings = SettingsNormalizer.Normalize(preset.Settings, null).Settings;
+            var sampleMedia = new MediaInfo
+            {
+                Path = samplePath,
+                Video = [new VideoStreamInfo { Codec = "h264", Width = 1920, Height = 1080 }]
+            };
+            string resolved;
+            try
+            {
+                resolved = OutputPathResolver.Resolve(new OutputRequest
+                {
+                    SourcePath = samplePath,
+                    SourceRoot = @"C:\Videolar",
+                    Preset = preset,
+                    Settings = sampleSettings,
+                    Media = sampleMedia,
+                    Counter = 1
+                }, O, exists: _ => false) ?? samplePath;
+            }
+            catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
+            {
+                resolved = Loc.T("Kuyruğa dosya ekleyince gerçek çıktı yolları burada görünür.");
+            }
+            Preview.Add(new PathPreview(samplePath, resolved));
+        }
+        else
+        {
+            PreviewSubtitle = Loc.T("Kuyruktaki ilk 3 dosya");
+        }
 
         var pending = jobs.Where(j => j.Job.CanStart && j.Job.Media is not null).ToList();
         var failed = jobs.Count(j => j.Job.Status == JobStatus.Failed && j.Job.Media is null);
@@ -197,6 +287,7 @@ public sealed partial class ExportViewModel : ObservableObject
     }
 
     [RelayCommand] private void InsertToken(string token) => NameTemplate = (NameTemplate.TrimEnd('_') + "_" + token).TrimStart('_');
+    [RelayCommand] private void ResetTemplate() => NameTemplate = DefaultTemplate;
     [RelayCommand] private void Gpu(string d) => GpuParallel += d == "+" ? 1 : -1;
     [RelayCommand] private void Cpu(string d) => CpuParallel += d == "+" ? 1 : -1;
 
@@ -207,7 +298,8 @@ public sealed partial class ExportViewModel : ObservableObject
         if (dlg.ShowDialog() != true) return;
         var rule = new WatchFolderRule { Folder = dlg.FolderName, PresetId = _services.Settings.DefaultPresetId };
         _services.Settings.WatchFolders.Add(rule);
-        WatchRules.Add(new WatchRuleViewModel(rule, _services.Presets.All));
+        WatchRules.Add(new WatchRuleViewModel(rule, _services.Presets.All, ApplyWatchSilent));
+        OnPropertyChanged(nameof(HasWatchRules));
         ApplyWatch();
     }
 
@@ -217,14 +309,21 @@ public sealed partial class ExportViewModel : ObservableObject
         if (rule is null) return;
         _services.Settings.WatchFolders.Remove(rule.Rule);
         WatchRules.Remove(rule);
+        OnPropertyChanged(nameof(HasWatchRules));
         ApplyWatch();
+    }
+
+    private void ApplyWatchSilent()
+    {
+        _services.Watch.Apply(_services.Settings.WatchFolders);
+        _services.SaveSettings();
+        OnPropertyChanged(nameof(WatchStatusText));
     }
 
     [RelayCommand]
     private void ApplyWatch()
     {
-        _services.Watch.Apply(_services.Settings.WatchFolders);
-        _services.SaveSettings();
+        ApplyWatchSilent();
         var active = _services.Settings.WatchFolders.Count(r => r.Enabled);
         _nav.ShowBanner(active == 0 ? Loc.T("Klasör izleme kapalı.") : Loc.T("{0} klasör izleniyor.", active), BannerKind.Success);
     }

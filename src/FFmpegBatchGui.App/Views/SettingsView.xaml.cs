@@ -8,15 +8,41 @@ public partial class SettingsView : UserControl
 {
     public SettingsView() => InitializeComponent();
 
-    /// <summary>Soldaki bölüm adına tıklayınca o bölüme kaydır.</summary>
+    /// <summary>Soldaki bölüm adına tıklayınca o bölüme kaydır ve etkin işaretle.</summary>
     private void OnSectionClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: SettingSectionViewModel section }) return;
+        (DataContext as SettingsViewModel)?.SetActiveSection(section);
         if (SectionList.ItemContainerGenerator.ContainerFromItem(section) is FrameworkElement container)
         {
             var offset = container.TransformToAncestor(Scroller).Transform(new Point(0, 0)).Y + Scroller.VerticalOffset - 20;
             Scroller.ScrollToVerticalOffset(Math.Max(0, offset));
         }
+    }
+
+    /// <summary>Kaydırıldıkça ekranda en üstte duran bölümü sol menüde vurgular.</summary>
+    private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (DataContext is not SettingsViewModel vm || Scroller.ActualHeight <= 0) return;
+        var visible = vm.Sections.Where(s => s.IsVisible).ToList();
+        if (visible.Count == 0) return;
+
+        // En alta ulaşıldıysa son bölümü vurgula (kısa son bölümde tepesi 60px'in üstüne hiç çıkmayabilir).
+        if (Scroller.ScrollableHeight > 0 && Scroller.VerticalOffset >= Scroller.ScrollableHeight - 4)
+        {
+            vm.SetActiveSection(visible[^1]);
+            return;
+        }
+
+        SettingSectionViewModel? active = visible[0];
+        foreach (var section in visible)
+        {
+            if (SectionList.ItemContainerGenerator.ContainerFromItem(section) is not FrameworkElement { IsVisible: true } container) continue;
+            var y = container.TransformToAncestor(Scroller).Transform(new Point(0, 0)).Y;
+            if (y <= 64) active = section;
+            else break;
+        }
+        vm.SetActiveSection(active);
     }
 }
 

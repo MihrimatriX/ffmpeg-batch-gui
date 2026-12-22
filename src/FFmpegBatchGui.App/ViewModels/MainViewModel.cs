@@ -25,17 +25,18 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         _services = services;
         Queue = new QueueViewModel(services, this);
         Export = new ExportViewModel(services, this, () => Queue.Jobs.ToList());
-        Presets = new PresetsViewModel(services, this, Queue.ReloadPresets);
+        Presets = new PresetsViewModel(services, this, Queue.ReloadPresets,
+            Queue.ApplyPresetToPending, () => Queue.Jobs.Count(j => j.CanEdit && !j.Job.IsFinished));
         History = new HistoryViewModel(services, this, entry => Queue.RequeueAsync(entry));
         AppSettings = new AppSettingsViewModel(services, this, Queue.NotifyFFmpegChanged, NotifyTraySettingsChanged);
 
         NavItems =
         [
-            new("queue", Loc.T("Kuyruk"), ""),
-            new("export", Loc.T("Dışa aktarma"), ""),
-            new("presets", Loc.T("Ön ayarlar"), ""),
-            new("history", Loc.T("Geçmiş"), ""),
-            new("settings", Loc.T("Ayarlar"), "")
+            new("queue", Loc.T("Kuyruk"), "", Loc.T("Kuyruk (Ctrl+1)")),
+            new("export", Loc.T("Dışa aktarma"), "", Loc.T("Dışa aktarma (Ctrl+2)")),
+            new("presets", Loc.T("Ön ayarlar"), "", Loc.T("Ön ayarlar (Ctrl+3)")),
+            new("history", Loc.T("Geçmiş"), "", Loc.T("Geçmiş (Ctrl+4)")),
+            new("settings", Loc.T("Ayarlar"), "", Loc.T("Ayarlar (Ctrl+5)"))
         ];
         _selectedNav = NavItems[0];
         _currentPage = Queue;
@@ -49,6 +50,8 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
                 OnPropertyChanged(nameof(OverallProgress));
                 OnPropertyChanged(nameof(TaskbarState));
             }
+            if (e.PropertyName is nameof(QueueViewModel.FFmpegMissing))
+                OnPropertyChanged(nameof(FFmpegMissing));
             if (e.PropertyName is nameof(QueueViewModel.SummaryText) or nameof(QueueViewModel.RunningPill) or nameof(QueueViewModel.IsPaused))
                 OnPropertyChanged(nameof(TrayText));
         };
@@ -75,6 +78,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
     public int QueueCount => Queue.Jobs.Count;
     /// <summary>Gezinme şeridindeki sayı rozeti yalnızca kuyrukta dosya varken görünür.</summary>
     public bool HasQueue => Queue.Jobs.Count > 0;
+    public bool FFmpegMissing => Queue.FFmpegMissing;
     public string RunningPill => Queue.RunningPill;
     public bool HasRunningPill => !string.IsNullOrEmpty(Queue.RunningPill);
     public double OverallProgress => Queue.OverallProgress;
@@ -120,9 +124,10 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         };
         _back.Clear();
         if (page == Export) Export.RefreshPreview();
+        if (page == Presets) Presets.RefreshOnEnter();
         if (page == History) History.Refresh();
-        // Dışa aktarma ayarları değişmiş olabilir: yan paneldeki "çıktının gideceği yer" yeniden hesaplanır.
-        if (page == Queue) Queue.SelectedJob?.Refresh();
+        // Dışa aktarma ayarları değişmiş olabilir: yan paneldeki "çıktının gideceği yer" ve boş ekran özeti yenilenir.
+        if (page == Queue) Queue.RefreshAfterReturn();
         CurrentPage = page;
     }
 
@@ -145,12 +150,26 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
             if (!ReferenceEquals(CurrentPage, page)) CurrentPage = page;
             return;
         }
-        // Menüde olmayan alt sayfa (Tüm ayarlar): menü seçimini kaldır ki menüye tıklayınca geri dönülebilsin
+        // Menüde olmayan alt sayfa (Tüm ayarlar, Önizleme): menü seçimini kaldır ki menüye tıklayınca geri dönülebilsin
         _back.Push(CurrentPage);
         CurrentPage = page;
         SelectedNav = null;
         OnPropertyChanged(nameof(CanGoBack));
     }
+
+    public void NavigateByKey(string key)
+    {
+        if (NavItems.FirstOrDefault(n => n.Key == key) is { } item) SelectedNav = item;
+    }
+
+    public void SyncSearch() => OnPropertyChanged(nameof(GlobalSearch));
+
+    [RelayCommand]
+    private void SelectNavByKey(string key) => NavigateByKey(key);
+
+    [RelayCommand] private void GoToQueue() => Navigate(Queue);
+    [RelayCommand] private void GoToSettings() => Navigate(AppSettings);
+    [RelayCommand] private void NavigateBack() { if (CanGoBack) GoBack(); }
 
     [RelayCommand]
     public void GoBack()
@@ -158,8 +177,11 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         var target = _back.Count > 0 ? _back.Pop() : Queue;
         foreach (var j in Queue.Jobs) j.Refresh();
         Queue.ReloadPresets();
+        Queue.RefreshAfterReturn();
         if (KeyOf(target) is { } key) SelectedNav = NavItems.First(n => n.Key == key);
         CurrentPage = target;
+        if (target is PreviewViewModel preview) preview.RefreshFromJob();
+        if (target is PresetsViewModel presets) presets.RefreshOnEnter();
         OnPropertyChanged(nameof(CanGoBack));
     }
 

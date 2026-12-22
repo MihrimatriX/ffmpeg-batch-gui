@@ -1,4 +1,4 @@
-﻿<Application x:Class="FFmpegBatchGui.App.App"
+<Application x:Class="FFmpegBatchGui.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:inf="clr-namespace:FFmpegBatchGui.App.Infrastructure"
@@ -16,6 +16,7 @@
             <inf:InverseBoolConverter x:Key="Not" />
             <inf:BytesConverter x:Key="Bytes" />
             <inf:LessThanConverter x:Key="LessThan" />
+            <inf:EqualsMultiConverter x:Key="MultiEquals" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

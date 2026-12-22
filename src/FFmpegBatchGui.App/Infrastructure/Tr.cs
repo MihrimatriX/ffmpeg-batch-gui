@@ -49,6 +49,12 @@ public static class Tr
     /// <summary>Ekran okuyucunun okuduğu ad (AutomationProperties.Name).</summary>
     public static readonly DependencyProperty NameProperty = Register("Name", static (target, text) => AutomationProperties.SetName(target, text));
 
+    /// <summary>Yer tutucu metin (FieldBox ve SearchBox bunu Tag özelliğinden okur).</summary>
+    public static readonly DependencyProperty TagProperty = Register("Tag", static (target, text) =>
+    {
+        if (target is FrameworkElement element) element.Tag = text;
+    });
+
     public static string? GetText(DependencyObject target) => (string?)target.GetValue(TextProperty);
     public static void SetText(DependencyObject target, string? value) => target.SetValue(TextProperty, value);
     public static string? GetContent(DependencyObject target) => (string?)target.GetValue(ContentProperty);
@@ -59,6 +65,8 @@ public static class Tr
     public static void SetToolTip(DependencyObject target, string? value) => target.SetValue(ToolTipProperty, value);
     public static string? GetName(DependencyObject target) => (string?)target.GetValue(NameProperty);
     public static void SetName(DependencyObject target, string? value) => target.SetValue(NameProperty, value);
+    public static string? GetTag(DependencyObject target) => (string?)target.GetValue(TagProperty);
+    public static void SetTag(DependencyObject target, string? value) => target.SetValue(TagProperty, value);
 
     private static DependencyProperty Register(string name, Action<DependencyObject, string> apply) =>
         DependencyProperty.RegisterAttached(name, typeof(string), typeof(Tr), new PropertyMetadata(null, (target, e) =>

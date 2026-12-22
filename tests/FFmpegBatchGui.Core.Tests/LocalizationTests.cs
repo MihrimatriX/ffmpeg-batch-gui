@@ -35,7 +35,7 @@ public partial class LocalizationTests
     [GeneratedRegex("""Loc\.T\(\s*"((?:[^"\\]|\\.)*)"(\s*\))?""")]
     private static partial Regex CodeCall();
 
-    [GeneratedRegex("l:Tr\\.(?:Text|Content|Header|ToolTip|Name)(?:=\"|\" Value=\")([^\"]*)\"")]
+    [GeneratedRegex("l:Tr\\.(?:Text|Content|Header|ToolTip|Name|Tag)(?:=\"|\" Value=\")([^\"]*)\"")]
     private static partial Regex XamlText();
 
     [GeneratedRegex("""Loc\.C\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)""")]

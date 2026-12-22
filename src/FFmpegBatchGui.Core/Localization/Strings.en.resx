@@ -734,10 +734,6 @@
     <value>For DaVinci Resolve and Avid; more widely supported on Windows than ProRes.</value>
     <comment>DaVinci Resolve ve Avid için; Windows'ta ProRes'ten daha yaygın desteklenir.</comment>
   </data>
-  <data name="s702E40386588C2CD" xml:space="preserve">
-    <value>You can drag and drop more files or folders. Drag a row to change the order; right-click for more actions.</value>
-    <comment>Daha fazla dosya ya da klasör sürükleyip bırakabilirsiniz. Sırayı değiştirmek için satırı sürükleyin; sağ tıklayınca diğer işlemler açılır.</comment>
-  </data>
   <data name="s874366C7EEF2D141" xml:space="preserve">
     <value>Better picture</value>
     <comment>Daha iyi görüntü</comment>
@@ -837,10 +833,6 @@
   <data name="sEB332F26440DDE9D" xml:space="preserve">
     <value>The file has not been analyzed yet.</value>
     <comment>Dosya henüz analiz edilmedi.</comment>
-  </data>
-  <data name="s5449AAC171A8C30E" xml:space="preserve">
-    <value>A file that is still being copied is waited for: it is processed once its size has not changed for 5 seconds.</value>
-    <comment>Dosya hâlâ kopyalanıyorsa beklenir: boyutu 5 saniye değişmeyince işleme alınır.</comment>
   </data>
   <data name="s27C734778CFFA6BB" xml:space="preserve">
     <value>The file could not be read.</value>
@@ -1734,10 +1726,6 @@ Yine de çıkılsın mı?</comment>
     <value>Adds the source file back to the queue with the default preset</value>
     <comment>Kaynak dosyayı varsayılan ön ayarla kuyruğa geri ekler</comment>
   </data>
-  <data name="s6ADB4BA19AF0BE51" xml:space="preserve">
-    <value>The source frame is brought to the output's framing (crop, scale, rotation); noise reduction, watermark, subtitles and the effect of encoding show only in the right half. Drag the line to compare.</value>
-    <comment>Kaynak karesi çıktının kadrajına getirilir (kırpma, ölçek, döndürme); gürültü azaltma, filigran, altyazı ve kodlamanın etkisi yalnızca sağ yarıda görünür. Çizgiyi sürükleyerek karşılaştırın.</comment>
-  </data>
   <data name="sD704E48447FCC76E" xml:space="preserve">
     <value>Source and output comparison</value>
     <comment>Kaynak ve çıktı karşılaştırması</comment>
@@ -2534,10 +2522,6 @@ Yine de çıkılsın mı?</comment>
     <value>Update the driver or choose the CPU encoder.</value>
     <comment>Sürücüyü güncelleyin ya da işlemci kodlayıcıyı seçin.</comment>
   </data>
-  <data name="sF5BBAA0B6FF06234" xml:space="preserve">
-    <value>Drag and drop · Ctrl+O add files · Ctrl+K search</value>
-    <comment>Sürükle bırak · Ctrl+O dosya ekle · Ctrl+K ara</comment>
-  </data>
   <data name="s02FEAC9851456CBE" xml:space="preserve">
     <value>Compression method and quality</value>
     <comment>Sıkıştırma yöntemi ve kalite</comment>
@@ -2694,10 +2678,6 @@ Yine de çıkılsın mı?</comment>
     <value>Warning: Target quality cannot be searched because the video's duration is unknown. </value>
     <comment>Uyarı: Videonun süresi bilinmediği için hedef kalite aranamıyor. </comment>
   </data>
-  <data name="s08A24723D591DB14" xml:space="preserve">
-    <value>Apply</value>
-    <comment>Uygula</comment>
-  </data>
   <data name="s60E272511715F033" xml:space="preserve">
     <value>If you send a file with “Open with” or from the right-click menu while the app is open, no second window opens; the file is added to the queue of the open window.</value>
     <comment>Uygulama açıkken bir dosyayı “Birlikte aç” ile ya da sağ tık menüsünden gönderirseniz ikinci bir pencere açılmaz; dosya açık pencerenin kuyruğuna eklenir.</comment>
@@ -2781,10 +2761,6 @@ Yine de çıkılsın mı?</comment>
   <data name="sC060604D24997472" xml:space="preserve">
     <value>The video is too short to preview, or its duration is unknown.</value>
     <comment>Video önizleme için çok kısa ya da süresi bilinmiyor.</comment>
-  </data>
-  <data name="s8224BB748A0183D0" xml:space="preserve">
-    <value>Encodes a short sample of the video with the current settings and shows source and output side by side</value>
-    <comment>Videodan kısa bir örneği şimdiki ayarlarla kodlar; kaynak ile çıktıyı yan yana gösterir</comment>
   </data>
   <data name="s509E1729A9525D28" xml:space="preserve">
     <value>Short samples of the video are tried to find the smallest file that reaches this score. 93 is indistinguishable from the source for most viewers; 95 and above is for archiving. Measuring takes a few minutes before encoding</value>
@@ -3506,10 +3482,6 @@ Yine de çıkılsın mı?</comment>
     <value>The preview could not be created: </value>
     <comment>Önizleme oluşturulamadı: </comment>
   </data>
-  <data name="s91CFDC2DB4878B4F" xml:space="preserve">
-    <value>Rebuilds the preview with the current settings</value>
-    <comment>Önizlemeyi şimdiki ayarlarla yeniden oluşturur</comment>
-  </data>
   <data name="s074BC62DAACF2BD5" xml:space="preserve">
     <value>The moment to preview; on release, a two-second sample from there is encoded</value>
     <comment>Önizlenecek an; bırakınca o andan iki saniyelik bir örnek kodlanır</comment>
@@ -3758,10 +3730,6 @@ Yine de çıkılsın mı?</comment>
     <value>The output is written to the source's folder under the source's name; the name template is not used. The output is always verified, and only then is the original set aside.</value>
     <comment>Çıktı, kaynağın klasörüne kaynağın adıyla yazılır; ad şablonu kullanılmaz. Çıktı her zaman doğrulanır ve orijinal ancak ondan sonra kenara çekilir.</comment>
   </data>
-  <data name="s3BCDACCE38C84979" xml:space="preserve">
-    <value>The “Originals” setting below decides where the original goes: the Recycle Bin or the archive folder. With “Leave as is” it is not deleted; it is kept in the same folder as “name.original.ext”.</value>
-    <comment>Orijinalin nereye gideceğini aşağıdaki “Orijinaller” ayarı belirler: Geri Dönüşüm Kutusu ya da arşiv klasörü. “Olduğu gibi bırak” seçiliyse silinmez, aynı klasörde “ad.orijinal.uzantı” adıyla saklanır.</comment>
-  </data>
   <data name="s1F0B077A4C98377B" xml:space="preserve">
     <value>Shrinking an archive</value>
     <comment>Arşivi küçültme</comment>
@@ -3905,5 +3873,617 @@ Yine de çıkılsın mı?</comment>
   <data name="s61B3D2C8D4BAC8B0" xml:space="preserve">
     <value>The app writes only to its own folder: settings, presets, the queue, history and thumbnails are here, and temporary files go in the temp folder inside it. Deleting or moving the folder is all it takes; nothing is left anywhere else.</value>
     <comment>Uygulama yalnızca kendi klasörüne yazar: ayarlar, ön ayarlar, kuyruk, geçmiş ve küçük resimler burada, geçici dosyalar bunun içindeki temp klasöründe durur. Klasörü silmek ya da taşımak yeterlidir; başka yerde bir şey kalmaz.</comment>
+  </data>
+  <data name="s5A3F99C5C09D607B" xml:space="preserve">
+    <value>Clear search</value>
+    <comment>Aramayı temizle</comment>
+  </data>
+  <data name="sCE376080F7667D29" xml:space="preserve">
+    <value>Source file name (e.g. Vacation)</value>
+    <comment>Kaynak dosya adı (ör. Tatil)</comment>
+  </data>
+  <data name="sBCA27F6FB82F7FA0" xml:space="preserve">
+    <value>Preset tag (e.g. youtube)</value>
+    <comment>Ön ayar etiketi (ör. youtube)</comment>
+  </data>
+  <data name="s432FBBE5CA8698AD" xml:space="preserve">
+    <value>Video or audio codec (e.g. av1)</value>
+    <comment>Video ya da ses codec'i (ör. av1)</comment>
+  </data>
+  <data name="sCF17BDAD93FE0F2E" xml:space="preserve">
+    <value>Output height (e.g. 1080p)</value>
+    <comment>Çıktı yüksekliği (ör. 1080p)</comment>
+  </data>
+  <data name="sAD9B8E3A81CE3615" xml:space="preserve">
+    <value>Today's date (e.g. 2026-12-21)</value>
+    <comment>Bugünün tarihi (ör. 2026-12-21)</comment>
+  </data>
+  <data name="s144193B466F4EC41" xml:space="preserve">
+    <value>Three-digit sequence number (001, 002…)</value>
+    <comment>Üç haneli sıra numarası (001, 002…)</comment>
+  </data>
+  <data name="s7AA489EF774AE49C" xml:space="preserve">
+    <value>Current “Originals” setting: Send to the Recycle Bin. Once the output is verified, the original is moved to the Recycle Bin.</value>
+    <comment>Şu anki “Orijinaller” seçimi: Geri Dönüşüm Kutusu’na gönder. Çıktı doğrulandıktan sonra orijinal Geri Dönüşüm Kutusu’na taşınır.</comment>
+  </data>
+  <data name="s0EE3EE4EC87170E6" xml:space="preserve">
+    <value>Current “Originals” setting: Move to the archive folder. Once the output is verified, the original is moved to the archive folder.</value>
+    <comment>Şu anki “Orijinaller” seçimi: Arşiv klasörüne taşı. Çıktı doğrulandıktan sonra orijinal arşiv klasörüne alınır.</comment>
+  </data>
+  <data name="sC8DD7CBBB622CF7A" xml:space="preserve">
+    <value>Current “Originals” setting: Leave as is. The original is not deleted; it is kept in the same folder as “name.original.ext”.</value>
+    <comment>Şu anki “Orijinaller” seçimi: Olduğu gibi bırak. Orijinal silinmez, aynı klasörde “ad.orijinal.uzantı” adıyla saklanır.</comment>
+  </data>
+  <data name="s7D830BDBE7B0FA2D" xml:space="preserve">
+    <value>At least {0}% smaller</value>
+    <comment>En az %{0} kazanç</comment>
+  </data>
+  <data name="sDE2020E1AC59A0FC" xml:space="preserve">
+    <value>Skip efficient sources</value>
+    <comment>Verimli kaynak atlanır</comment>
+  </data>
+  <data name="s9AAEDA1E31B273C9" xml:space="preserve">
+    <value>Originals: Send to the Recycle Bin</value>
+    <comment>Orijinaller: Geri Dönüşüm Kutusu’na gönder</comment>
+  </data>
+  <data name="s1845139851A46DA0" xml:space="preserve">
+    <value>Originals: Move to the archive folder</value>
+    <comment>Orijinaller: Arşiv klasörüne taşı</comment>
+  </data>
+  <data name="s4EBE6EF05B431237" xml:space="preserve">
+    <value>Originals: Kept as “name.original”</value>
+    <comment>Orijinaller: “ad.orijinal” olarak saklanır</comment>
+  </data>
+  <data name="s52EAEA21CE24073A" xml:space="preserve">
+    <value>The computer will shut down when done (after 60 s).</value>
+    <comment>Bitince bilgisayar kapatılacak (60 sn sonra).</comment>
+  </data>
+  <data name="sA28C3E8F26120EE8" xml:space="preserve">
+    <value>The computer will go to sleep when done.</value>
+    <comment>Bitince bilgisayar uyku moduna alınacak.</comment>
+  </data>
+  <data name="s05D603A7A7123D1A" xml:space="preserve">
+    <value>Watching off</value>
+    <comment>İzleme kapalı</comment>
+  </data>
+  <data name="s3081A23A48AC3D44" xml:space="preserve">
+    <value>{0} watched folders</value>
+    <comment>{0} klasör izleniyor</comment>
+  </data>
+  <data name="s2868ACDA81C34354" xml:space="preserve">
+    <value>Sample file (queue is empty)</value>
+    <comment>Örnek dosya (kuyruk boş)</comment>
+  </data>
+  <data name="s98AA667548255288" xml:space="preserve">
+    <value>end</value>
+    <comment>son</comment>
+  </data>
+  <data name="s2A91CEA325E635F8" xml:space="preserve">
+    <value>Trim {0}–{1}</value>
+    <comment>Kesim {0}–{1}</comment>
+  </data>
+  <data name="sC47EB3FE008A470C" xml:space="preserve">
+    <value>{0}× speed</value>
+    <comment>{0}× hız</comment>
+  </data>
+  <data name="s5C1D917D440BDFE0" xml:space="preserve">
+    <value>Fade</value>
+    <comment>Karartma</comment>
+  </data>
+  <data name="s73295F743F9FAA4B" xml:space="preserve">
+    <value>≤ {0} MB</value>
+    <comment>≤ {0} MB</comment>
+  </data>
+  <data name="s4D3F04B0744F5D52" xml:space="preserve">
+    <value>Auto-crop bars</value>
+    <comment>Siyah bant kırp</comment>
+  </data>
+  <data name="s31BD604BD291AA1C" xml:space="preserve">
+    <value>Crop {0}</value>
+    <comment>{0} kırp</comment>
+  </data>
+  <data name="s3AAA8632C329C8D8" xml:space="preserve">
+    <value>Manual crop</value>
+    <comment>Elle kırpma</comment>
+  </data>
+  <data name="s2171F28B645A4C0F" xml:space="preserve">
+    <value>Flip</value>
+    <comment>Ayna</comment>
+  </data>
+  <data name="s0E381A976B7F17EF" xml:space="preserve">
+    <value>Normalize audio</value>
+    <comment>Ses eşitle</comment>
+  </data>
+  <data name="s423031C84CB5E350" xml:space="preserve">
+    <value>Burn subtitles</value>
+    <comment>Altyazı yak</comment>
+  </data>
+  <data name="s5A217EC9AF27D89E" xml:space="preserve">
+    <value>Custom args</value>
+    <comment>Özel argüman</comment>
+  </data>
+  <data name="s6053CF0051C5AFF5" xml:space="preserve">
+    <value>Queue (Ctrl+1)</value>
+    <comment>Kuyruk (Ctrl+1)</comment>
+  </data>
+  <data name="sD10E1462F33ABFBF" xml:space="preserve">
+    <value>Export (Ctrl+2)</value>
+    <comment>Dışa aktarma (Ctrl+2)</comment>
+  </data>
+  <data name="s6DB1BFCE16F077C4" xml:space="preserve">
+    <value>Presets (Ctrl+3)</value>
+    <comment>Ön ayarlar (Ctrl+3)</comment>
+  </data>
+  <data name="s51D4A82B1063B2FB" xml:space="preserve">
+    <value>History (Ctrl+4)</value>
+    <comment>Geçmiş (Ctrl+4)</comment>
+  </data>
+  <data name="s0E0A561E6FD53C6D" xml:space="preserve">
+    <value>Settings (Ctrl+5)</value>
+    <comment>Ayarlar (Ctrl+5)</comment>
+  </data>
+  <data name="sE33E2CF6E343AA3A" xml:space="preserve">
+    <value>Search presets</value>
+    <comment>Ön ayar ara</comment>
+  </data>
+  <data name="s34E79268AAD0BFA8" xml:space="preserve">
+    <value>Apply to queue ({0})</value>
+    <comment>Kuyruğa uygula ({0})</comment>
+  </data>
+  <data name="s3070E8ED94256214" xml:space="preserve">
+    <value>Apply to queue</value>
+    <comment>Kuyruğa uygula</comment>
+  </data>
+  <data name="sA9C1831431F57A75" xml:space="preserve">
+    <value>No presets match “{0}”.</value>
+    <comment>“{0}” ile eşleşen ön ayar bulunamadı.</comment>
+  </data>
+  <data name="s7AFAA68447CD865E" xml:space="preserve">
+    <value>Fast start</value>
+    <comment>Hızlı başlangıç</comment>
+  </data>
+  <data name="sDB861010E4B90CA0" xml:space="preserve">
+    <value>Container</value>
+    <comment>Kapsayıcı</comment>
+  </data>
+  <data name="sD534BE829E32196B" xml:space="preserve">
+    <value>Video</value>
+    <comment>Video</comment>
+  </data>
+  <data name="s920B7F643E38CCA2" xml:space="preserve">
+    <value>GIF · 256 colors ({0})</value>
+    <comment>GIF · 256 renk ({0})</comment>
+  </data>
+  <data name="s064D7CA6EAA737A5" xml:space="preserve">
+    <value>Source video copied</value>
+    <comment>Kaynak video kopyalanır</comment>
+  </data>
+  <data name="s272BA9EC8470D26B" xml:space="preserve">
+    <value>quality {0}</value>
+    <comment>kalite {0}</comment>
+  </data>
+  <data name="sA4E691757FE90FE9" xml:space="preserve">
+    <value>target VMAF {0:0}</value>
+    <comment>hedef VMAF {0:0}</comment>
+  </data>
+  <data name="sAC111E867166C82E" xml:space="preserve">
+    <value>max {0} MB</value>
+    <comment>en fazla {0} MB</comment>
+  </data>
+  <data name="s422A44FCC8C81270" xml:space="preserve">
+    <value>Max {0}p</value>
+    <comment>En fazla {0}p</comment>
+  </data>
+  <data name="sE755BA1347B946C4" xml:space="preserve">
+    <value>{0} crop</value>
+    <comment>{0} kırpma</comment>
+  </data>
+  <data name="sDD809459BB5D86F5" xml:space="preserve">
+    <value>Auto-crop</value>
+    <comment>Otomatik kırpma</comment>
+  </data>
+  <data name="sD3F8A2AC641C5610" xml:space="preserve">
+    <value>Rotate {0}°</value>
+    <comment>{0}° döndür</comment>
+  </data>
+  <data name="sC5918E9B3DBFE272" xml:space="preserve">
+    <value>Flip</value>
+    <comment>Yansıt</comment>
+  </data>
+  <data name="sEA742DF7C4F6ECC1" xml:space="preserve">
+    <value>Source audio copied</value>
+    <comment>Kaynak ses kopyalanır</comment>
+  </data>
+  <data name="s6EA58593E663AE1E" xml:space="preserve">
+    <value>Burn into video</value>
+    <comment>Görüntüye göm</comment>
+  </data>
+  <data name="s99DB23317561471B" xml:space="preserve">
+    <value>Keep (with sidecar)</value>
+    <comment>Koru (yan dosya dahil)</comment>
+  </data>
+  <data name="s6CEE157C2D0085AC" xml:space="preserve">
+    <value>Custom flags</value>
+    <comment>Özel bayraklar</comment>
+  </data>
+  <data name="s7BD8B8264C4EBD69" xml:space="preserve">
+    <value>Custom</value>
+    <comment>Özel</comment>
+  </data>
+  <data name="s43DB008DAFB44427" xml:space="preserve">
+    <value>custom</value>
+    <comment>ozel</comment>
+  </data>
+  <data name="sEB17ABF7C9D99EBB" xml:space="preserve">
+    <value>Deleted preset “{0}”.</value>
+    <comment>“{0}” ön ayarı silindi.</comment>
+  </data>
+  <data name="s6B65F1920BB281E7" xml:space="preserve">
+    <value>Undo</value>
+    <comment>Geri al</comment>
+  </data>
+  <data name="s00D4770E18945582" xml:space="preserve">
+    <value>No pending files in the queue.</value>
+    <comment>Kuyrukta bekleyen dosya yok.</comment>
+  </data>
+  <data name="s05C3F890773926F0" xml:space="preserve">
+    <value>Applied “{0}” to {1} pending files in the queue.</value>
+    <comment>“{0}” kuyruktaki {1} bekleyen dosyaya uygulandı.</comment>
+  </data>
+  <data name="s5249C91C4D28AAFC" xml:space="preserve">
+    <value>Go to queue</value>
+    <comment>Kuyruğa git</comment>
+  </data>
+  <data name="s648F78DB2673B8D1" xml:space="preserve">
+    <value>Untitled preset</value>
+    <comment>Adsız ön ayar</comment>
+  </data>
+  <data name="s6CCEB67979626064" xml:space="preserve">
+    <value>Other</value>
+    <comment>Diğer</comment>
+  </data>
+  <data name="sBDAFE5258CF400C8" xml:space="preserve">
+    <value>No entries match “{0}”.</value>
+    <comment>“{0}” ile eşleşen kayıt bulunamadı.</comment>
+  </data>
+  <data name="s54F643ECC9DBEFD2" xml:space="preserve">
+    <value>No entries in this filter.</value>
+    <comment>Bu süzgeçte kayıt yok.</comment>
+  </data>
+  <data name="s2AAD058A6B72CA99" xml:space="preserve">
+    <value>Added “{0}” to the queue.</value>
+    <comment>“{0}” kuyruğa eklendi.</comment>
+  </data>
+  <data name="sF32AD69B4263EB28" xml:space="preserve">
+    <value>VMAF measurement (libvmaf) ready</value>
+    <comment>VMAF ölçümü (libvmaf) hazır</comment>
+  </data>
+  <data name="s4D4C42A6B49B3F8E" xml:space="preserve">
+    <value>VMAF measurement (libvmaf) unavailable</value>
+    <comment>VMAF ölçümü (libvmaf) yok</comment>
+  </data>
+  <data name="s95661AE543F0E8B9" xml:space="preserve">
+    <value>Switch between tabs</value>
+    <comment>Sekmeler arasında geç</comment>
+  </data>
+  <data name="sD36AFCBF19640F42" xml:space="preserve">
+    <value>Focus the search box (Esc to clear)</value>
+    <comment>Arama kutusuna odaklan (Esc ile temizle)</comment>
+  </data>
+  <data name="s4F12B7DFF4679FA3" xml:space="preserve">
+    <value>Go back from subpages</value>
+    <comment>Alt sayfalardan geri dön</comment>
+  </data>
+  <data name="s77835552E12F4F27" xml:space="preserve">
+    <value>Add files to the queue</value>
+    <comment>Kuyruğa dosya ekle</comment>
+  </data>
+  <data name="s0968846EF6F03D96" xml:space="preserve">
+    <value>Convert selected files now</value>
+    <comment>Seçili dosyaları hemen dönüştür</comment>
+  </data>
+  <data name="s7DA90D65FE622D86" xml:space="preserve">
+    <value>Open Preview for the selected file</value>
+    <comment>Seçili dosya için Önizleme aç</comment>
+  </data>
+  <data name="s4098B841F24C5E98" xml:space="preserve">
+    <value>Join selected files</value>
+    <comment>Seçili dosyaları birleştir</comment>
+  </data>
+  <data name="sDD3150E4921A03B5" xml:space="preserve">
+    <value>Move selected files in the queue</value>
+    <comment>Seçili dosyaları kuyrukta taşı</comment>
+  </data>
+  <data name="s28D8BCF8EAC8333B" xml:space="preserve">
+    <value>Remove selected item from queue or history</value>
+    <comment>Seçili satırı kuyruktan veya geçmişten kaldır</comment>
+  </data>
+  <data name="s40FAC86AA0137330" xml:space="preserve">
+    <value>Space (hold)</value>
+    <comment>Boşluk (basılı)</comment>
+  </data>
+  <data name="sBDDDB0B04C8E574C" xml:space="preserve">
+    <value>Compare source and output in Preview</value>
+    <comment>Önizlemede kaynak ve çıktıyı karşılaştır</comment>
+  </data>
+  <data name="s86B7F07608A4175E" xml:space="preserve">
+    <value>Nudge split line or seek time in Preview</value>
+    <comment>Önizlemede çizgiyi kaydır veya zamana atla</comment>
+  </data>
+  <data name="s21026EADD2BAC78B" xml:space="preserve">
+    <value>−{0} s</value>
+    <comment>−{0} sn</comment>
+  </data>
+  <data name="s75527A1DA253E07E" xml:space="preserve">
+    <value>+{0} s</value>
+    <comment>+{0} sn</comment>
+  </data>
+  <data name="s151ADC24D96A2064" xml:space="preserve">
+    <value>No files match “{0}”.</value>
+    <comment>“{0}” ile eşleşen dosya yok.</comment>
+  </data>
+  <data name="sE386BB4A10484578" xml:space="preserve">
+    <value>No files in the “{0}” filter.</value>
+    <comment>“{0}” süzgecinde dosya yok.</comment>
+  </data>
+  <data name="s8EA323E5DCDEE362" xml:space="preserve">
+    <value>Single folder: {0}</value>
+    <comment>Tek klasör: {0}</comment>
+  </data>
+  <data name="s6F2D803F3E8F8217" xml:space="preserve">
+    <value>Next to source ({0})</value>
+    <comment>Kaynağın yanına ({0})</comment>
+  </data>
+  <data name="s312AC008A9E10DC7" xml:space="preserve">
+    <value>Selected files use different presets · changes apply to all {0} selected files</value>
+    <comment>Seçili dosyalarda farklı ön ayarlar var · değişiklik seçili {0} dosyaya uygulanır</comment>
+  </data>
+  <data name="sC97073CEF3B0D16E" xml:space="preserve">
+    <value>Changes apply to all {0} selected files</value>
+    <comment>Değişiklik seçili {0} dosyaya uygulanır</comment>
+  </data>
+  <data name="s295BF6EFC15CA600" xml:space="preserve">
+    <value>Retry failed</value>
+    <comment>Sorunluyu yeniden dene</comment>
+  </data>
+  <data name="s9AA5E6B3CADC0B23" xml:space="preserve">
+    <value>Retry failed ({0})</value>
+    <comment>Sorunluları yeniden dene ({0})</comment>
+  </data>
+  <data name="sA1F8F0B0E92E8CE8" xml:space="preserve">
+    <value>Reset to preset “{0}”.</value>
+    <comment>“{0}” ön ayarına sıfırlandı.</comment>
+  </data>
+  <data name="s8DE9860459D9A5E2" xml:space="preserve">
+    <value>Reset {0} files to their preset.</value>
+    <comment>{0} dosya ön ayarına sıfırlandı.</comment>
+  </data>
+  <data name="sC2C57B92D40B44A4" xml:space="preserve">
+    <value>Quality value: {0} (lower numbers look better)</value>
+    <comment>Kalite değeri: {0} (düşük sayı daha iyi görüntü verir)</comment>
+  </data>
+  <data name="sFBE6C24CF28BEC65" xml:space="preserve">
+    <value>Log copied to the clipboard.</value>
+    <comment>Günlük panoya kopyalandı.</comment>
+  </data>
+  <data name="s55079DDD2016F527" xml:space="preserve">
+    <value>“{0}” is hidden with the current file type or settings ({1}).</value>
+    <comment>“{0}” şu anki dosya türü ya da ayarlarla gizli ({1}).</comment>
+  </data>
+  <data name="s1F89E6D73E34E7E7" xml:space="preserve">
+    <value>Trim: {0} – {1} ({2})</value>
+    <comment>Kesim: {0} – {1} ({2})</comment>
+  </data>
+  <data name="sCF63CF9116F59EE6" xml:space="preserve">
+    <value>Reverted changes made on this page.</value>
+    <comment>Bu ekrandaki değişiklikler geri alındı.</comment>
+  </data>
+  <data name="s4E8790F6DB705440" xml:space="preserve">
+    <value>No encoders detected yet.</value>
+    <comment>Henüz algılanan kodlayıcı yok.</comment>
+  </data>
+  <data name="sDAE232AB03CD509C" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+    <comment>Klavye kısayolları</comment>
+  </data>
+  <data name="s2FD37BE26FCAEFC7" xml:space="preserve">
+    <value>Reset to default</value>
+    <comment>Varsayılana sıfırla</comment>
+  </data>
+  <data name="sAC959D575C94954D" xml:space="preserve">
+    <value>A file that is still being copied is waited for: it is processed once its size has not changed for 5 seconds. Changes take effect immediately.</value>
+    <comment>Dosya hâlâ kopyalanıyorsa beklenir: boyutu 5 saniye değişmeyince işleme alınır. Değişiklikler anında etkinleşir.</comment>
+  </data>
+  <data name="s0C77149411455650" xml:space="preserve">
+    <value>Filter history by status</value>
+    <comment>Geçmişi duruma göre süz</comment>
+  </data>
+  <data name="s48ACC07BF3719DE8" xml:space="preserve">
+    <value>Copy command</value>
+    <comment>Komutu kopyala</comment>
+  </data>
+  <data name="sB42996CA89ADD002" xml:space="preserve">
+    <value>Clear filter</value>
+    <comment>Süzgeci temizle</comment>
+  </data>
+  <data name="sFBFCECCD03C04D42" xml:space="preserve">
+    <value>Duration</value>
+    <comment>Süre</comment>
+  </data>
+  <data name="s06B680B5A509BC6B" xml:space="preserve">
+    <value>Show source</value>
+    <comment>Kaynağı göster</comment>
+  </data>
+  <data name="sC4C512295E2EE1AF" xml:space="preserve">
+    <value>No log recorded for this entry.</value>
+    <comment>Bu kayıt için günlük yok.</comment>
+  </data>
+  <data name="sB0D970452B903816" xml:space="preserve">
+    <value>Back (Alt+←)</value>
+    <comment>Geri (Alt+←)</comment>
+  </data>
+  <data name="sCE6ADB47DC638AA5" xml:space="preserve">
+    <value>Open FFmpeg and encoder settings</value>
+    <comment>FFmpeg ve kodlayıcı ayarlarını aç</comment>
+  </data>
+  <data name="sE9035D1C37A07002" xml:space="preserve">
+    <value>Create a new custom preset</value>
+    <comment>Yeni özel ön ayar oluşturur</comment>
+  </data>
+  <data name="sE17CCB1E9466019C" xml:space="preserve">
+    <value>New</value>
+    <comment>Yeni</comment>
+  </data>
+  <data name="sA07BBF44820D664A" xml:space="preserve">
+    <value>Import a preset from a JSON file</value>
+    <comment>JSON dosyasından ön ayar içe aktarır</comment>
+  </data>
+  <data name="sB82B33CD80329CE7" xml:space="preserve">
+    <value>Default preset</value>
+    <comment>Varsayılan ön ayar</comment>
+  </data>
+  <data name="sE73C2A08B007E1C5" xml:space="preserve">
+    <value>Select a preset on the left to see its details.</value>
+    <comment>Ayrıntılarını görmek için soldan bir ön ayar seçin.</comment>
+  </data>
+  <data name="sF2555F3AB71A5C2F" xml:space="preserve">
+    <value>Apply this preset to pending files in the queue</value>
+    <comment>Kuyrukta henüz başlamamış dosyalara bu ön ayarı uygular</comment>
+  </data>
+  <data name="sE26CD7DB7F4E2D32" xml:space="preserve">
+    <value>Technical summary</value>
+    <comment>Teknik özet</comment>
+  </data>
+  <data name="sF13FD6B198A6AE4F" xml:space="preserve">
+    <value>Edit settings; returning updates the preview automatically</value>
+    <comment>Ayarları düzenle; geri dönünce önizleme kendiliğinden yenilenir</comment>
+  </data>
+  <data name="sBE2E1A247597D3C2" xml:space="preserve">
+    <value>Settings…</value>
+    <comment>Ayarlar…</comment>
+  </data>
+  <data name="sC60842616C61F2AB" xml:space="preserve">
+    <value>Rebuilds the preview with the current settings (F5)</value>
+    <comment>Önizlemeyi şimdiki ayarlarla yeniden oluşturur (F5)</comment>
+  </data>
+  <data name="sADDC70CA1663253B" xml:space="preserve">
+    <value>Show source only (or hold Space)</value>
+    <comment>Tamamen kaynağı göster (ya da Boşluk tuşunu basılı tutun)</comment>
+  </data>
+  <data name="sAE82710664CC26D4" xml:space="preserve">
+    <value>Center the split line</value>
+    <comment>Bölme çizgisini ortaya al</comment>
+  </data>
+  <data name="sE401364FC3A8587B" xml:space="preserve">
+    <value>Show output only</value>
+    <comment>Tamamen çıktıyı göster</comment>
+  </data>
+  <data name="s7F781E2FB91EA718" xml:space="preserve">
+    <value>Step back (,)</value>
+    <comment>Geri atla (,)</comment>
+  </data>
+  <data name="sF1D74BB85220E8FB" xml:space="preserve">
+    <value>Step forward (.)</value>
+    <comment>İleri atla (.)</comment>
+  </data>
+  <data name="s4CF5E7B4CE22DB2F" xml:space="preserve">
+    <value>The source frame is brought to the output's framing (crop, scale, rotation); noise reduction, watermark, subtitles and the effect of encoding show only in the right half. Drag the line, hold Space to view the source, or double-click for 1:1 view.</value>
+    <comment>Kaynak karesi çıktının kadrajına getirilir (kırpma, ölçek, döndürme); gürültü azaltma, filigran, altyazı ve kodlamanın etkisi yalnızca sağ yarıda görünür. Çizgiyi sürükleyin, Boşluk tuşunu basılı tutarak kaynağı görün ya da çift tıklayarak 1:1 görünüme geçin.</comment>
+  </data>
+  <data name="s9CA96D98E33C50CA" xml:space="preserve">
+    <value>Restart failed files</value>
+    <comment>Sorunlu dosyaları yeniden başlatır</comment>
+  </data>
+  <data name="s73BD2F088F8F5D54" xml:space="preserve">
+    <value>Sort by name</value>
+    <comment>Ada göre sırala</comment>
+  </data>
+  <data name="s5D2200AAA0C28790" xml:space="preserve">
+    <value>Sort by status</value>
+    <comment>Duruma göre sırala</comment>
+  </data>
+  <data name="sEB0101C871C424B4" xml:space="preserve">
+    <value>Preview</value>
+    <comment>Önizle</comment>
+  </data>
+  <data name="sD85A4C14B64569FE" xml:space="preserve">
+    <value>All settings</value>
+    <comment>Tüm ayarlar</comment>
+  </data>
+  <data name="sE5B5A48B2D6CA4B3" xml:space="preserve">
+    <value>You can drag and drop more files or folders. Double-click to open all settings; drag a row to change the order.</value>
+    <comment>Daha fazla dosya ya da klasör sürükleyip bırakabilirsiniz. Çift tıklayarak tüm ayarları açın; sırayı değiştirmek için satırı sürükleyin.</comment>
+  </data>
+  <data name="s6AB6D7FABC0DC9B0" xml:space="preserve">
+    <value>Join</value>
+    <comment>Birleştir</comment>
+  </data>
+  <data name="sD00C1A81EF8F0CBC" xml:space="preserve">
+    <value>Remove selected files from the queue (Del)</value>
+    <comment>Seçili dosyaları kuyruktan kaldırır (Del)</comment>
+  </data>
+  <data name="s237FF49F54227F38" xml:space="preserve">
+    <value>Single selection</value>
+    <comment>Seçimi daralt</comment>
+  </data>
+  <data name="s2D8DC7D7306DE97F" xml:space="preserve">
+    <value>Change the default preset</value>
+    <comment>Varsayılan ön ayarı değiştir</comment>
+  </data>
+  <data name="sD6A8055A044DE1C2" xml:space="preserve">
+    <value>Default: </value>
+    <comment>Varsayılan: </comment>
+  </data>
+  <data name="sB6861A322E68B14A" xml:space="preserve">
+    <value>Change output folder and naming</value>
+    <comment>Çıktı klasörünü ve adlandırmayı değiştir</comment>
+  </data>
+  <data name="s56F9EC991356CE31" xml:space="preserve">
+    <value>Destination: </value>
+    <comment>Hedef: </comment>
+  </data>
+  <data name="sD43994E85CF98D62" xml:space="preserve">
+    <value>MP4, MKV, MOV, WebM, AVI, MP3, FLAC, WAV and more · Ctrl+O add files · Ctrl+K search</value>
+    <comment>MP4, MKV, MOV, WebM, AVI, MP3, FLAC, WAV ve diğerleri · Ctrl+O dosya ekle · Ctrl+K ara</comment>
+  </data>
+  <data name="s9A40D0E71F1EB0AD" xml:space="preserve">
+    <value>Discard custom changes and revert to the selected preset</value>
+    <comment>Özel değişiklikleri kaldırır ve seçili ön ayara döner</comment>
+  </data>
+  <data name="s27C9E1E88456A2C4" xml:space="preserve">
+    <value>Copy command to clipboard</value>
+    <comment>Komutu panoya kopyala</comment>
+  </data>
+  <data name="s7FE5EB86C06FDB83" xml:space="preserve">
+    <value>Copy log</value>
+    <comment>Günlüğü kopyala</comment>
+  </data>
+  <data name="sCF146C16DBF81B07" xml:space="preserve">
+    <value>Encodes a short sample of the video with the current settings and shows source and output side by side (Ctrl+P)</value>
+    <comment>Videodan kısa bir örneği şimdiki ayarlarla kodlar; kaynak ile çıktıyı yan yana gösterir (Ctrl+P)</comment>
+  </data>
+  <data name="sF851CBE579634FAE" xml:space="preserve">
+    <value>Show the output file in File Explorer</value>
+    <comment>Oluşturulan çıktıyı Dosya Gezgini'nde gösterir</comment>
+  </data>
+  <data name="sA0E95CD302CCD7DD" xml:space="preserve">
+    <value>This section has modified settings</value>
+    <comment>Bu bölümde değiştirilmiş ayarlar var</comment>
+  </data>
+  <data name="s0CE9C4A0D3A6709F" xml:space="preserve">
+    <value>Compare the result of these settings with the source</value>
+    <comment>Ayarların sonucunu kaynakla yan yana gör</comment>
+  </data>
+  <data name="s50748233EDE51CFC" xml:space="preserve">
+    <value>Revert changes</value>
+    <comment>Değişiklikleri geri al</comment>
+  </data>
+  <data name="s9E94EFEE304BAA89" xml:space="preserve">
+    <value>Reset to preset</value>
+    <comment>Ön ayara sıfırla</comment>
+  </data>
+  <data name="sE200AE11F09DFC59" xml:space="preserve">
+    <value>e.g. Archive 1080p</value>
+    <comment>Örn. Arşiv 1080p</comment>
   </data>
 </root>

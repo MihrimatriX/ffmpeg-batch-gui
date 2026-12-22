@@ -58,7 +58,9 @@ public interface ISearchable
 public interface INavigator
 {
     void Navigate(object page);
+    void NavigateByKey(string key);
     void GoBack();
+    void SyncSearch();
     void ShowBanner(string message, BannerKind kind = BannerKind.Info, string? actionLabel = null, Action? action = null);
 }
 
@@ -83,4 +85,4 @@ public sealed partial class FilterOption(string key, string label) : ObservableO
     [ObservableProperty] private int _count;
 }
 
-public sealed record NavItem(string Key, string Label, string Glyph);
+public sealed record NavItem(string Key, string Label, string Glyph, string? ToolTip = null);

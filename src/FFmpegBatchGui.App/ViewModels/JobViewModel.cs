@@ -14,6 +14,7 @@ public sealed class JobViewModel : ObservableObject
     private readonly AppServices _services;
     private Plan? _plan;
     private IReadOnlyList<MediaDetailRow>? _details;
+    private IReadOnlyList<string>? _badges;
 
     /// <summary>Ayarların bu dosyaya uyarlanmış hali ve seçilecek kodlayıcı. Hesabı pahalıdır (derin kopya), bu yüzden saklanır.</summary>
     private sealed record Plan(EncodeSettings Settings, ResolvedEncoder? Encoder);
@@ -35,6 +36,7 @@ public sealed class JobViewModel : ObservableObject
             // tüm satırı ve yan paneli (komut önizlemesi, boyut tahmini) baştan hesaplatır.
             case nameof(ConversionJob.LogText):
                 OnPropertyChanged(nameof(LogText));
+                OnPropertyChanged(nameof(HasLog));
                 break;
             case nameof(ConversionJob.Progress):
             case nameof(ConversionJob.Fps):
@@ -57,6 +59,7 @@ public sealed class JobViewModel : ObservableObject
             case nameof(ConversionJob.Preset):
                 if (e.PropertyName == nameof(ConversionJob.Media)) _details = null;
                 _plan = null;
+                _badges = null;
                 OnPropertyChanged(string.Empty);
                 break;
             default:
@@ -69,6 +72,7 @@ public sealed class JobViewModel : ObservableObject
     public void Refresh()
     {
         _plan = null;
+        _badges = null;
         OnPropertyChanged(string.Empty);
     }
 
@@ -89,6 +93,12 @@ public sealed class JobViewModel : ObservableObject
 
     /// <summary>Dönüştürülmekte olan dosyanın ayarı değiştirilemez; sırada bekleyeninki değiştirilebilir.</summary>
     public bool CanEdit => Job.Status is not (JobStatus.Running or JobStatus.Paused);
+    public bool IsCustomized => Job.IsCustomized;
+    public bool IsCompleted => Job.Status == JobStatus.Completed;
+    public bool IsActive => Job.IsActive;
+    public bool CanStartRow => Job.CanStart && Job.Media is not null;
+    public bool CanPreviewRow => Job.Media is { HasVideo: true };
+    public bool HasLog => !string.IsNullOrEmpty(Job.LogText);
 
     private Plan Current
     {
@@ -309,6 +319,54 @@ public sealed class JobViewModel : ObservableObject
 
     public string EstimatedText => Job.Status == JobStatus.Completed ? Format.Bytes(Job.OutputSize) + Loc.T(" (gerçek)") : EstimatedBytes > 0 ? "≈ " + Format.Bytes(EstimatedBytes) : "—";
     public double SizeRatio => Job.Media?.SizeBytes is > 0 and var src ? Math.Clamp(EstimatedBytes / (double)src, 0.02, 1) : 0;
+    public bool HasSizeDelta => Job.Media?.SizeBytes > 0 && EstimatedBytes > 0;
+    public bool IsEstimateLarger => Job.Media?.SizeBytes is > 0 and var src && EstimatedBytes > src;
+    public string SizeDeltaText
+    {
+        get
+        {
+            if (Job.Media?.SizeBytes is not (> 0 and var src) || EstimatedBytes <= 0) return "";
+            var change = (EstimatedBytes / (double)src - 1) * 100;
+            return $"{(change <= 0 ? "−" : "+")}{Math.Abs(change):0}%";
+        }
+    }
+
+    /// <summary>Bu işte etkin olan öne çıkan dönüştürme / düzenleme etiketleri (kesim, kırpma, hız, filigran…).</summary>
+    public IReadOnlyList<string> ActiveBadges => _badges ??= BuildActiveBadges();
+    public bool HasActiveBadges => ActiveBadges.Count > 0;
+
+    private IReadOnlyList<string> BuildActiveBadges()
+    {
+        var s = Current.Settings;
+        var list = new List<string>();
+        if (s.TrimStart is > 0 || s.TrimEnd is > 0)
+        {
+            var start = s.TrimStart is > 0 ? Format.Time(s.TrimStart.Value) : "0";
+            var end = s.TrimEnd is > 0 ? Format.Time(s.TrimEnd.Value) : Loc.T("son");
+            list.Add(Loc.T("Kesim {0}–{1}", start, end));
+        }
+        if (s.ChangesSpeed) list.Add(Loc.T("{0}× hız", Format.Number(s.Speed, "0.##")));
+        if (s.FadeIn > 0 || s.FadeOut > 0) list.Add(Loc.T("Karartma"));
+        if (s.Video.RateControl == RateControl.TargetQuality && s.Video.Codec is VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 && !EncodeSettings.IsAudioOnly(s.Container) && s.Container != Core.Models.Container.Gif)
+            list.Add($"VMAF {s.Video.TargetVmaf:0}");
+        if (s.Video.RateControl == RateControl.TargetSize && !EncodeSettings.IsAudioOnly(s.Container))
+            list.Add(Loc.T("≤ {0} MB", Format.Number(s.Video.TargetSizeMb)));
+        if (s.Picture.AutoCrop) list.Add(Loc.T("Siyah bant kırp"));
+        if (s.Picture.CropAspect is { Length: > 0 } aspect) list.Add(Loc.T("{0} kırp", aspect));
+        if (s.Picture.CropLeft > 0 || s.Picture.CropRight > 0 || s.Picture.CropTop > 0 || s.Picture.CropBottom > 0)
+            list.Add(Loc.T("Elle kırpma"));
+        if (s.Picture.Rotate != 0) list.Add($"{s.Picture.Rotate}°");
+        if (s.Picture.FlipHorizontal || s.Picture.FlipVertical) list.Add(Loc.T("Ayna"));
+        if (s.Picture.Watermark.IsEnabled) list.Add(Loc.T("Filigran"));
+        if (s.Color.ToneMapToSdr) list.Add("HDR → SDR");
+        if (s.Audio.Normalize && s.Audio.Codec is not (AudioCodec.Copy or AudioCodec.None)) list.Add(Loc.T("Ses eşitle"));
+        else if (Math.Abs(s.Audio.GainDb) > 0.1 && s.Audio.Codec is not (AudioCodec.Copy or AudioCodec.None))
+            list.Add($"{(s.Audio.GainDb > 0 ? "+" : "−")}{Math.Abs(s.Audio.GainDb):0} dB");
+        if (s.Subtitles.Mode == SubtitleMode.BurnIn) list.Add(Loc.T("Altyazı yak"));
+        if (!string.IsNullOrWhiteSpace(s.Custom.InputArgs) || !string.IsNullOrWhiteSpace(s.Custom.ExtraVideoFilter) || !string.IsNullOrWhiteSpace(s.Custom.OutputArgs))
+            list.Add(Loc.T("Özel argüman"));
+        return list;
+    }
 
     public string EncoderText
     {

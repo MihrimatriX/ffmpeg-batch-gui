@@ -18,7 +18,16 @@ jobs:
       - name: FFmpeg (entegrasyon testleri için)
         run: choco install ffmpeg -y --no-progress
       - run: dotnet build -c Release
-      - run: dotnet test -c Release --no-build
+      - name: Testler ve ekran görüntüleri
+        env:
+          FFMPEG_BATCH_GUI_SCREENSHOT_DIR: ${{ github.workspace }}\screenshots
+        run: dotnet test -c Release --no-build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ekran-goruntuleri
+          path: screenshots
+          if-no-files-found: ignore
       - name: Yayınla (tek dosya, win-x64)
         run: dotnet publish src/FFmpegBatchGui.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
       - uses: actions/upload-artifact@v4

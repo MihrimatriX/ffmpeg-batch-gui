@@ -74,6 +74,19 @@ public partial class QueueView : UserControl
         _selectOnRelease = false;
     }
 
+    private void OnListDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (RowOf(e.OriginalSource) is not { DataContext: JobViewModel row } item || IsInteractive(e.OriginalSource, item)) return;
+        Vm?.OpenRowSettingsCommand.Execute(row);
+        e.Handled = true;
+    }
+
+    private void OnHeroClick(object sender, MouseButtonEventArgs e)
+    {
+        if (Vm?.SelectedJob is { CanPreviewRow: true })
+            Vm.OpenPreviewCommand.Execute(null);
+    }
+
     private void OnListPreviewMouseMove(object sender, MouseEventArgs e)
     {
         if (_pressedAt is not { } start || _pressedRow is not { } row || e.LeftButton != MouseButtonState.Pressed) return;
