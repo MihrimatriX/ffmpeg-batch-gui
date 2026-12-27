@@ -210,6 +210,8 @@ Testler Microsoft Testing Platform üzerinde çalışır (`global.json`); eski `
 - [x] Yalnızca kendi klasörüne yazma (taşınabilir): veriler, geçici dosyalar ve indirilen FFmpeg uygulamanın klasöründe
 - [x] İngilizce arayüz (Türkçe metin anahtar, karşılıklar `Strings.en.resx` içinde; dil Ayarlar'dan seçilir)
 
-## Lisans notu
+## Lisans
 
-Uygulama FFmpeg'i ayrı bir program olarak çağırır, FFmpeg kodunu içermez. GPL FFmpeg derlemesini uygulamayla birlikte dağıtacaksanız FFmpeg lisansına uyun (kaynak kodu bağlantısı vb.).
+Kaynak kodu [MIT lisansı](LICENSE) ile yayımlanır: telif ve lisans metni korunarak serbestçe kullanılabilir, değiştirilebilir ve dağıtılabilir.
+
+MIT lisansı FFmpeg'i kapsamaz. Uygulama FFmpeg'i ayrı bir program olarak çağırır, FFmpeg kodunu içermez. GPL FFmpeg derlemesini uygulamayla birlikte dağıtacaksanız FFmpeg lisansına uyun (kaynak kodu bağlantısı vb.).
