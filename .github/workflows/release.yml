@@ -1,48 +1,99 @@
 name: release
 
-# Sürüm etiketi gönderilince çalışır (git tag v1.2.3 && git push origin v1.2.3): derler, bütün testleri koşar,
-# kurulum paketini üretip dener ve GitHub Release'i dosyalarıyla birlikte yayımlar.
-# Etiketinde "-" olan sürümler (v1.2.3-beta.1) ön sürüm olarak işaretlenir.
+# main'e giren her commit'te: derle ve dene (build.yml) → GitHub Release → GitHub Pages.
+# Bir adım düşerse sonrakiler çalışmaz: testi geçmeyen kod yayımlanmaz, site var olmayan bir sürümü göstermez.
+# Yayımlanması istenmeyen bir commit'in iletisine [skip ci] yazılır.
 on:
   push:
-    tags: [ 'v*' ]
+    branches: [ main ]
 
 permissions:
-  contents: write
+  contents: read
+
+# Sürümler sırayla çıkar. "queue: max" olmasa GitHub bekleyen çalışmayı yenisi gelince iptal eder, art arda gelen
+# commit'lerin bir kısmı sürümsüz kalırdı.
+concurrency:
+  group: release
+  queue: max
 
 jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
   release:
-    runs-on: windows-latest
-    timeout-minutes: 45
-    env:
-      # Etiket adı komutlara doğrudan yazılmaz, ortam değişkeninden okunur (adın içindeki işaretler komut sayılmasın).
-      TAG: ${{ github.ref_name }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Yazma yetkisi yalnızca burada; derleme ve testler onsuz çalışır.
+    permissions:
+      contents: write
+    outputs:
+      newest: ${{ steps.release.outputs.newest }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
-      - name: Sürüm numarası (etiketten)
-        run: |
-          $version = $env:TAG -replace '^v', ''
-          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Etiket v1.2.3 ya da v1.2.3-beta.1 biçiminde olmalı: $env:TAG" }
-          "VERSION=$version" >> $env:GITHUB_ENV
-          "PRERELEASE=$($version.Contains('-').ToString().ToLowerInvariant())" >> $env:GITHUB_ENV
-      - name: FFmpeg (entegrasyon testleri için)
-        run: choco install ffmpeg -y --no-progress
-      - run: dotnet build -c Release "-p:Version=$env:VERSION"
-      - run: dotnet test -c Release --no-build
-      - name: Yayınla (tek dosya, win-x64)
-        run: dotnet publish src/FFmpegBatchGui.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true "-p:Version=$env:VERSION" -o publish
-      - name: Kurulum paketi, taşınabilir zip ve SHA-256 listesi
-        run: ./tools/build-installer.ps1 -Version $env:VERSION -PublishDir publish -OutDir dist
-      - name: Kurulum paketini dene (kur, denetle, kaldır)
-        run: ./tools/test-installer.ps1 -Installer (Get-ChildItem dist -Filter *-setup.exe).FullName
+          fetch-depth: 0   # sürüm notları önceki etiketten bu yana gelen commit'lerden yazılır
+      - uses: actions/download-artifact@v8
+        with:
+          name: FFmpegBatchGui-kurulum
+          path: dist
       - name: GitHub Release
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          $flags = @('--title', "FFmpeg Batch GUI $env:VERSION", '--generate-notes', '--verify-tag')
-          if ($env:PRERELEASE -eq 'true') { $flags += '--prerelease' }
-          gh release create $env:TAG (Get-ChildItem dist -File).FullName @flags
-          if ($LASTEXITCODE -ne 0) { throw "Release oluşturulamadı (gh $LASTEXITCODE)." }
+          tag="v$VERSION"
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+
+          # Eski bir çalışma sonradan yeniden başlatılırsa "Latest" işareti ve site geriye dönmesin.
+          newest=$( (git tag --list 'v*'; echo "$tag") | sort -V | tail -n 1)
+          if [ "$newest" = "$tag" ]; then latest=true; else latest=false; fi
+          echo "newest=$latest" >> "$GITHUB_OUTPUT"
+
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "$tag zaten yayımlanmış."
+            exit 0
+          fi
+
+          previous=$(git describe --tags --abbrev=0 --match 'v*' HEAD 2> /dev/null || true)
+          {
+            echo "- **Kurulum:** \`FFmpegBatchGui-$VERSION-win-x64-setup.exe\` (yönetici izni istemez)"
+            echo "- **Kurulumsuz:** \`FFmpegBatchGui-$VERSION-win-x64-portable.zip\`"
+            echo
+            echo "Windows 10/11, 64 bit. Dosyalar imzalı değildir; SmartScreen uyarırsa “Ek bilgi → Yine de çalıştır”."
+            echo
+            echo "## Değişiklikler"
+            echo
+            if [ -n "$previous" ]; then
+              git log --no-merges --format='- %s (%h)' "$previous..HEAD"
+              echo
+              echo "[Bütün farklar]($repo/compare/$previous...$tag)"
+            else
+              echo "İlk sürüm."
+            fi
+          } > notes.md
+
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "FFmpeg Batch GUI $VERSION" --notes-file notes.md --latest="$latest"
+
+  pages:
+    needs: release
+    if: needs.release.outputs.newest == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
+        id: deploy

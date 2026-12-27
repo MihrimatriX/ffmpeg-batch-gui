@@ -7,3 +7,5 @@ publish/
 TestResults/
 ffmpeg/
 dist/
+_site/
+screenshots/

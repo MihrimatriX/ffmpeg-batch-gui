@@ -6,6 +6,8 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <Company>side project GAMES</Company>
     <Product>FFmpeg Batch GUI</Product>
+    <!-- Sürüm hattı. Yayında son sayının yerine commit sayısı geçer (0.1.57, bkz. build.yml); yeni bir hatta geçmek için
+         burası değiştirilir (0.2.0). Son sayı yalnızca elle derlenen kopyalarda görünür. -->
     <Version>0.1.0</Version>
     <!-- Linux/macOS'ta da derlenebilsin (çalıştırma yalnızca Windows'ta) -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>

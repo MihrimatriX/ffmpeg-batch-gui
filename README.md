@@ -1,5 +1,7 @@
 # FFmpeg Batch GUI
 
+**[Tanıtım ve indirme sayfası](https://mihrimatrix.github.io/ffmpeg-batch-gui/)**
+
 FFmpeg tabanlı, Windows için toplu video / ses dönüştürücü. Sade bir kuyruk ekranı; ihtiyaç olduğunda **her FFmpeg ayarına** ulaşılan “Tüm ayarlar” ekranı.
 
 - **WPF + .NET 10**, MVVM (CommunityToolkit.Mvvm), kendi tasarım sistemi (koyu ve açık tema), uygulamaya gömülü başlık çubuğu, Mica, Snap Layouts
@@ -78,7 +80,7 @@ Uygulamanın asıl kullanım amacı: eldeki bir video arşivini **en çok sıkı
 
 ## Kurulum ve çalıştırma
 
-**Hazır sürüm.** Releases sayfasında iki dosya bulunur; ikisi de .NET kurulumu gerektirmez (çalışma zamanı içindedir):
+**Hazır sürüm.** [Releases sayfasında](https://github.com/MihrimatriX/ffmpeg-batch-gui/releases/latest) iki dosya bulunur; ikisi de .NET kurulumu gerektirmez (çalışma zamanı içindedir):
 
 - `FFmpegBatchGui-<sürüm>-win-x64-setup.exe`: kurulum paketi. Yönetici izni istemez; program varsayılan olarak `C:\FFmpeg Batch GUI` klasörüne kurulur (kurulumda değiştirilebilir), istenirse Başlat menüsüne ve Dosya Gezgini'nin sağ tık menüsüne eklenir. Denetim Masası'ndan kaldırılır; kaldırınca klasör, içindeki ayarlar ve indirilen FFmpeg ile birlikte silinir.
 - `FFmpegBatchGui-<sürüm>-win-x64-portable.zip`: taşınabilir sürüm. İçinden `FFmpeg Batch GUI` klasörü çıkar; istediğiniz yere koyup `FFmpegBatchGui.exe`'yi çalıştırırsınız. Kayıt defterine, Başlat menüsüne ya da başka bir klasöre hiçbir şey yazmaz.
@@ -107,7 +109,12 @@ dotnet publish src/FFmpegBatchGui.App -c Release -r win-x64 --self-contained -p:
 pwsh tools\build-installer.ps1      # dist\ altına kurulum paketi, taşınabilir zip ve SHA256SUMS.txt
 ```
 
-**Sürüm yayımlamak.** Bir sürüm etiketi göndermek yeter: `git tag v1.2.3 && git push origin v1.2.3`. `release.yml` derler, bütün testleri koşar, kurulum paketini derleme makinesinde gerçekten kurup kaldırarak dener ve GitHub Release'i dosyalarıyla birlikte oluşturur. Sürüm numarası etiketten alınır; `v1.2.3-beta.1` gibi etiketler ön sürüm olarak işaretlenir.
+**Sürüm yayımlamak.** Ayrıca bir şey yapmak gerekmez: `main`'e giren her commit yayımlanır. `release.yml` derler, bütün testleri koşar, kurulum paketini derleme makinesinde gerçekten kurup kaldırarak dener; hepsi geçerse GitHub Release'i oluşturur ve [tanıtım sitesini](https://mihrimatrix.github.io/ffmpeg-batch-gui/) yeni sürümün indirme adresleri ve ekran görüntüleriyle yeniler. Derleme, bir test ya da kurulum denemesi düşerse hiçbir şey yayımlanmaz.
+
+- Sürüm numarası kendiliğinden artar: ilk iki sayı `Directory.Build.props` içindeki `<Version>`'dan, sonuncusu commit sayısından gelir (`0.1.57`). Yeni bir hatta geçmek için oradaki sürüm değiştirilir (`0.2.0`).
+- Birkaç commit tek seferde gönderilirse (ya da bir PR birleştirilirse) hepsi için tek sürüm çıkar.
+- İletisinde `[skip ci]` yazan commit yayımlanmaz.
+- PR'lar yayımlanmaz; paketleri ve sitenin önizlemesi o çalışmanın “Artifacts” bölümündedir.
 
 ## Proje yapısı
 
@@ -152,8 +159,10 @@ tools/build-installer.ps1       # Kurulum paketi + taşınabilir zip + SHA-256 l
 tools/test-installer.ps1        # Paketi derleme makinesinde kurar, denetler, kaldırır
 tools/get-ffmpeg.ps1            # FFmpeg'i elle indirmek için
 tools/make-icon.py              # Uygulama simgesini çizer (Python + Pillow)
-.github/workflows/build.yml     # Her değişiklikte: derle, test et, yayınla, kurulum paketini dene
-.github/workflows/release.yml   # Sürüm etiketinde: aynı adımlar + GitHub Release
+tools/build-site.ps1            # Tanıtım sitesini üretir (sürüm, indirme adresleri, testlerin ekran görüntüleri)
+site/index.html                 # Tanıtım sitesinin şablonu
+.github/workflows/build.yml     # PR'da ve yayından önce: derle, test et, paketle, kurulum paketini dene, siteyi hazırla
+.github/workflows/release.yml   # main'e giren her commit'te: build.yml + GitHub Release + GitHub Pages
 ```
 
 **Akış:** dosya eklenir → `MediaProbe` ffprobe JSON'unu `MediaInfo`'ya çevirir → kullanıcı ayarları `SettingsNormalizer` ile kapsayıcıya uygun hale getirilir (ör. WebM'de AAC → Opus, uyarıyla) → `EncoderCatalog` doğrulanmış en iyi kodlayıcıyı seçer → `BatchEngine` işi ekran kartı ya da işlemci kapısından geçirir (kapı, sıradaki işi listedeki yerine göre seçer; sıra çalışırken değişebilir) → ölçüm geçişleri (kırpma, loudnorm, hedef kalite araması) → `ArgumentBuilder` argüman listesini üretir (asla kabuk dizesi değil) → `ProcessRunner` FFmpeg'i `-progress pipe:1` ile çalıştırır → `ProgressParser` ilerlemeyi okur → `.part` dosyası doğrulanıp adlandırılır.
