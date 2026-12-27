@@ -358,7 +358,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
         var codec = s.Video.Codec == VideoCodec.None || EncodeSettings.IsAudioOnly(s.Container)
             ? Loc.T("{0} ses", s.Audio.Codec)
             : s.Container == Container.Gif ? Loc.T("256 renk")
-            : $"{s.Video.Codec}{(s.Video.TenBit ? " 10-bit" : "")}";
+            : $"{CodecNames.Pretty(s.Video.Codec)}{(s.Video.TenBit ? " 10-bit" : "")}";
         ResultText = $"{codec} · {s.Container.ToString().ToUpperInvariant()}";
         SourceText = _media is null ? "—" : $"{_media.ShortDescription} · {Format.Bytes(_media.SizeBytes)}";
 

@@ -141,6 +141,27 @@ public class EncoderCatalogTests
         Assert.Equal(ResourceKind.Cpu, av1.Resource);
         Assert.Equal("libx264", cat.Resolve(Models.VideoCodec.H264, Models.EncoderBackend.Cpu)!.Name);
     }
+
+    [Fact]
+    public void Av1_uses_libaom_only_when_svt_is_missing_from_the_build()
+    {
+        string? Av1(params string[] encoders) => new EncoderCatalog(encoders).Resolve(Models.VideoCodec.Av1, Models.EncoderBackend.Auto)?.Name;
+        Assert.Equal("libaom-av1", Av1("libx264", "libaom-av1"));
+        Assert.Equal("libsvtav1", Av1("libaom-av1", "libsvtav1"));
+        Assert.Equal("av1_nvenc", Av1("libaom-av1", "av1_nvenc"));
+        Assert.Equal("libsvtav1", Av1("libx264")); // ikisi de yok: hata ffmpeg'den anlaşılır biçimde döner
+    }
+
+    [Theory]
+    [InlineData(Models.VideoCodec.H264, "H.264")]
+    [InlineData(Models.VideoCodec.Hevc, "HEVC")]
+    [InlineData(Models.VideoCodec.Av1, "AV1")]
+    [InlineData(Models.VideoCodec.Vp9, "VP9")]
+    [InlineData(Models.VideoCodec.ProRes, "ProRes")]
+    [InlineData(Models.VideoCodec.DnxHr, "DNxHR")]
+    [InlineData(Models.VideoCodec.Ffv1, "FFV1")]
+    public void Target_codec_is_shown_by_its_real_name(Models.VideoCodec codec, string expected) =>
+        Assert.Equal(expected, Models.CodecNames.Pretty(codec));
 }
 
 public class ArgSplitterTests

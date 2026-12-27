@@ -123,6 +123,27 @@ public sealed class IntegrationTests : IAsyncLifetime
     }
 
     [FactIfFFmpeg]
+    public async Task Default_av1_preset_works_on_a_build_without_svt_av1()
+    {
+        // gyan.dev "essentials" derlemesi böyledir: SVT-AV1 yok, libaom var. Varsayılan ön ayar orada da çalışmalı.
+        var detected = await EncoderCatalog.DetectAsync(_locator.FFmpeg!, CancellationToken.None);
+        if (!detected.Has("libaom-av1")) Assert.Skip("Bu ffmpeg'de libaom-av1 yok");
+        var small = new EncoderCatalog(detected.Available.Where(e => e is not ("libsvtav1" or "av1_nvenc" or "av1_qsv" or "av1_amf")));
+        var probe = new MediaProbe(_locator);
+        var engine = new BatchEngine(_locator, probe, () => small);
+        var job = new ConversionJob(_clip, BuiltInPresets.All.First(p => p.Id == "youtube-4k-av1")) { Status = JobStatus.Ready };
+        job.Settings.TrimEnd = 1;
+
+        await engine.RunAsync([job], new BatchOptions { Destination = DestinationMode.SingleFolder, OutputRoot = Path.Combine(_dir, "aom") });
+
+        Assert.True(job.Status == JobStatus.Completed, job.Error + "\n" + job.LogText);
+        Assert.Contains("-c:v libaom-av1", job.Command);
+        var output = await probe.ProbeAsync(job.OutputPath!, CancellationToken.None);
+        Assert.Equal("av1", output.PrimaryVideo!.Codec);
+        Assert.Equal(10, output.PrimaryVideo.BitDepth);
+    }
+
+    [FactIfFFmpeg]
     public async Task Auto_crop_removes_letterbox()
     {
         var (engine, probe) = await CreateEngine();

@@ -276,6 +276,55 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     }
 
     [Fact]
+    public void Basic_and_expert_switch_always_shows_which_mode_is_on()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("basit-uzman");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            var window = Show(main);
+            try
+            {
+                void Check(string when, bool expert)
+                {
+                    WpfHost.Pump();
+                    var view = Find<SettingsView>(window)!;
+                    var page = Assert.IsType<SettingsViewModel>(view.DataContext);
+                    var radios = FindAll<RadioButton>(view).ToList();
+                    var state = string.Join(" | ", radios.Select(r =>
+                    {
+                        var link = BindingOperations.GetBindingExpression(r, System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty);
+                        var value = DependencyPropertyHelper.GetValueSource(r, System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty);
+                        return $"{r.Content}: IsChecked={r.IsChecked}, kaynak={value.BaseValueSource}/{value.IsCurrent}, bağ={link?.Status}, zemin={(Find<Border>(r)?.Background as SolidColorBrush)?.Color}";
+                    }));
+                    Assert.True(page.ExpertMode == expert && radios.Count == 2 && radios[0].IsChecked == !expert && radios[1].IsChecked == expert,
+                        $"{when}: ExpertMode={page.ExpertMode}; {state}");
+                }
+
+                main.Queue.SelectedJob = rows[0];
+                main.Queue.OpenSettingsCommand.Execute(null);
+                Check("Açılınca", expert: false);
+                var settings = (SettingsViewModel)Find<SettingsView>(window)!.DataContext;
+                settings.ExpertMode = true;
+                Check("Uzman'a geçince", expert: true);
+                settings.ExpertMode = false;
+                Check("Basit'e dönünce", expert: false);
+
+                // Fareyle seçim
+                FindAll<RadioButton>(Find<SettingsView>(window)!).Last().IsChecked = true;
+                Check("Uzman'a tıklayınca", expert: true);
+                main.GoBack();
+                WpfHost.Pump();
+                main.Queue.OpenSettingsCommand.Execute(null);
+                Check("Yeniden açınca", expert: true);
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Basit / Uzman");
+    }
+
+    [Fact]
     public void Preset_box_still_shows_the_preset_after_visiting_another_page()
     {
         // Sayfa değişirken ön ayar listesi boşaltılıp yeniden dolduruluyordu; açılır liste o an seçimini bırakıyor,

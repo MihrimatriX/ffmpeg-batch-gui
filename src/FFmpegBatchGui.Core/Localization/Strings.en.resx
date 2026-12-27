@@ -2266,6 +2266,10 @@ Yine de çıkılsın mı?</comment>
     <value>Russian</value>
     <comment>Rusça</comment>
   </data>
+  <data name="s0A1FB347246FDAF8" xml:space="preserve">
+    <value>libaom-AV1 · CPU</value>
+    <comment>libaom-AV1 · işlemci</comment>
+  </data>
   <data name="s183FB01FAA0F81C3" xml:space="preserve">
     <value>SVT-AV1 · CPU</value>
     <comment>SVT-AV1 · işlemci</comment>

@@ -193,6 +193,7 @@ public class QualitySearchTests
     [InlineData("libx264", EncoderBackend.Cpu, "CRF", 12, 40)]
     [InlineData("libx265", EncoderBackend.Cpu, "CRF", 12, 40)]
     [InlineData("libsvtav1", EncoderBackend.Cpu, "CRF", 16, 56)]
+    [InlineData("libaom-av1", EncoderBackend.Cpu, "CRF", 16, 56)]
     [InlineData("libvpx-vp9", EncoderBackend.Cpu, "CRF", 14, 54)]
     [InlineData("hevc_nvenc", EncoderBackend.Nvenc, "CQ", 14, 44)]
     [InlineData("h264_qsv", EncoderBackend.Qsv, "ICQ", 14, 44)]

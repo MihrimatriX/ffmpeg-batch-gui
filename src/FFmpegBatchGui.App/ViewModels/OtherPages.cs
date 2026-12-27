@@ -116,7 +116,7 @@ public sealed partial class PresetsViewModel : ObservableObject, ISearchable
             VideoCodec.None => Loc.T("Video yok"),
             VideoCodec.Copy => Loc.T("Video kopyalanır"),
             // Kalite ayarı yalnızca kayıplı codec'lerde anlamlıdır; ProRes/DNxHR'de bit hızını profil belirler.
-            VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 => $"{s.Video.Codec}" + (s.Video.RateControl switch
+            VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 => CodecNames.Pretty(s.Video.Codec) + (s.Video.RateControl switch
             {
                 RateControl.ConstantQuality => Loc.T(", kalite {0}", s.Video.Quality),
                 RateControl.AverageBitrate => $", {s.Video.BitrateKbps} kbps",
@@ -125,7 +125,7 @@ public sealed partial class PresetsViewModel : ObservableObject, ISearchable
             }) + Size(s),
             VideoCodec.ProRes => $"ProRes {s.Video.ProResProfile}" + Size(s),
             VideoCodec.DnxHr => $"DNxHR {s.Video.DnxHrProfile.ToString().ToUpperInvariant()}" + Size(s),
-            _ => $"{s.Video.Codec}" + Size(s)
+            _ => CodecNames.Pretty(s.Video.Codec) + Size(s)
         };
         var audio = s.Audio.Codec switch
         {
@@ -164,7 +164,7 @@ public sealed partial class PresetsViewModel : ObservableObject, ISearchable
             {
                 VideoCodec.None => Loc.T("Video yok"),
                 VideoCodec.Copy => Loc.T("Kaynak video kopyalanır"),
-                VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 => $"{s.Video.Codec} · " + (s.Video.RateControl switch
+                VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 => $"{CodecNames.Pretty(s.Video.Codec)} · " + (s.Video.RateControl switch
                 {
                     RateControl.ConstantQuality => Loc.T("kalite {0}", s.Video.Quality),
                     RateControl.AverageBitrate => $"{s.Video.BitrateKbps} kbps",
@@ -670,7 +670,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     public bool Missing => !_services.Locator.IsAvailable;
     public string HardwareSummary => _services.HardwareSummary;
     public IEnumerable<string> Encoders => _services.Encoders.Available
-        .Where(e => e.Contains("nvenc") || e.Contains("qsv") || e.Contains("amf") || e is "libx264" or "libx265" or "libsvtav1" or "libvpx-vp9" or "prores_ks" or "ffv1")
+        .Where(e => e.Contains("nvenc") || e.Contains("qsv") || e.Contains("amf") || e is "libx264" or "libx265" or "libsvtav1" or "libaom-av1" or "libvpx-vp9" or "prores_ks" or "ffv1")
         .OrderBy(e => e);
     public bool HasEncoders => Encoders.Any();
     public bool CanMeasureVmaf => _services.Encoders.CanMeasureVmaf;
