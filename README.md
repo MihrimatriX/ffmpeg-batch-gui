@@ -212,6 +212,6 @@ Testler Microsoft Testing Platform üzerinde çalışır (`global.json`); eski `
 
 ## Lisans
 
-Kaynak kodu [MIT lisansı](LICENSE) ile yayımlanır: telif ve lisans metni korunarak serbestçe kullanılabilir, değiştirilebilir ve dağıtılabilir.
+Kaynak kodu [MIT lisansı](LICENSE) ile yayımlanır: telif ve lisans metni korunarak serbestçe kullanılabilir, değiştirilebilir ve dağıtılabilir. Metin, kurulum paketinde ve taşınabilir zip'te de `LICENSE.txt` adıyla bulunur.
 
 MIT lisansı FFmpeg'i kapsamaz. Uygulama FFmpeg'i ayrı bir program olarak çağırır, FFmpeg kodunu içermez. GPL FFmpeg derlemesini uygulamayla birlikte dağıtacaksanız FFmpeg lisansına uyun (kaynak kodu bağlantısı vb.).
