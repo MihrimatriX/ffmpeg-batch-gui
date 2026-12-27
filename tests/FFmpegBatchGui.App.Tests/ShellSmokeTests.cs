@@ -1856,8 +1856,19 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             if (services.Locator.IsAvailable)
                 Task.Run(services.DetectEncodersAsync).GetAwaiter().GetResult();
 
+            var watchPreset = services.Settings.DefaultPresetId;
+            services.Settings.WatchFolders.Add(new WatchFolderRule { Folder = "D:\\Kamera\\Gelen", PresetId = watchPreset });
+            services.Settings.WatchFolders.Add(new WatchFolderRule { Folder = "D:\\Ekran kayıtları", PresetId = "youtube-1080-h264", OutputFolder = "E:\\Arşiv\\Ekran kayıtları" });
+
             var main = new MainViewModel(services);
             var window = Show(main);
+            // Windows pencereyi ekrandan büyük yapmaz ve derleme makinesinin ekranı küçüktür. İçerik, boyutu
+            // sınırlamayan bir tuvale alınır; görüntüler her makinede uygulamanın varsayılan boyutunda çıkar.
+            var content = (FrameworkElement)window.Content;
+            window.Content = null;
+            content.Width = 1440;
+            content.Height = 900;
+            window.Content = new Canvas { Children = { content } };
             try
             {
                 static void Settle()
@@ -1867,13 +1878,18 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     WpfHost.Pump();
                 }
 
-                void Snap(string fileName, bool jpeg = false)
+                void Snap(string fileName, bool jpeg = false, bool light = false)
                 {
                     Settle();
                     var root = (FrameworkElement)window.FindName("Root");
                     var w = Math.Max(1, (int)Math.Round(root.ActualWidth));
                     var h = Math.Max(1, (int)Math.Round(root.ActualHeight));
                     var rtb = new RenderTargetBitmap(w * 2, h * 2, 192, 192, PixelFormats.Pbgra32); // yüksek çözünürlüklü ekranda da net dursun
+                    // Başlık çubuğu ve şerit saydamdır (arkasında Mica durur); görüntüde yerine Mica'nın temel rengi konur.
+                    var backdrop = new DrawingVisual();
+                    using (var dc = backdrop.RenderOpen())
+                        dc.DrawRectangle(new SolidColorBrush(light ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x20, 0x20, 0x20)), null, new Rect(0, 0, w, h));
+                    rtb.Render(backdrop);
                     rtb.Render(root);
                     BitmapEncoder enc = jpeg ? new JpegBitmapEncoder { QualityLevel = 92 } : new PngBitmapEncoder();
                     enc.Frames.Add(BitmapFrame.Create(rtb));
@@ -1984,7 +2000,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
 
                 // 2. Kuyruk (Açık tema)
                 AppTheme.Apply(ThemeChoice.Light);
-                Snap("kuyruk-acik-tema.png");
+                Snap("kuyruk-acik-tema.png", light: true);
                 AppTheme.Apply(ThemeChoice.Dark);
 
                 // 3. Tüm ayarlar
@@ -1995,8 +2011,6 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 // 4. Dışa aktarma
                 main.NavigateByKey("export");
                 Snap("disa-aktarma.png");
-                main.Export.WatchRules.Add(new WatchRuleViewModel(new WatchFolderRule { Folder = "D:\\Kamera\\Gelen", PresetId = av1.Id }, services.Presets.All, () => { }));
-                main.Export.WatchRules.Add(new WatchRuleViewModel(new WatchFolderRule { Folder = "D:\\Ekran kayıtları", PresetId = steam.Id, OutputFolder = "E:\\Arşiv\\Ekran kayıtları" }, services.Presets.All, () => { }));
                 WpfHost.Pump();
                 if (Find<ExportView>(window) is { } exportView && Find<ScrollViewer>(exportView) is { } exportScroll)
                 {

@@ -420,29 +420,32 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:WatchRuleViewModel}">
                                         <Border Style="{StaticResource Row}">
-                                            <DockPanel>
-                                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" l:Tr.ToolTip="Kaldır" Margin="8,0,-6,0"
-                                                        Command="{Binding DataContext.RemoveWatchFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
-                                                        l:Tr.Name="Klasörü kaldır">
-                                                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" />
-                                                </Button>
-                                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Enabled}" Margin="12,0,0,0" l:Tr.Name="Etkin" />
-                                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" l:Tr.ToolTip="Çıktı klasörünü seç" Margin="8,0,0,0"
-                                                        Command="{Binding BrowseOutputCommand}" l:Tr.Name="Çıktı klasörünü seç">
-                                                    <TextBlock Text="&#xE838;" Style="{StaticResource Icon}" FontSize="14" />
-                                                </Button>
-                                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" l:Tr.ToolTip="Genel dışa aktarma ayarına dön" Margin="8,0,-6,0"
-                                                        Command="{Binding ClearOutputCommand}" l:Tr.Name="Genel dışa aktarma ayarına dön"
-                                                        Visibility="{Binding HasOutputFolder, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="&#xE7A7;" Style="{StaticResource Icon}" FontSize="14" />
-                                                </Button>
-                                                <ComboBox DockPanel.Dock="Right" Width="230" ItemsSource="{Binding Presets}" SelectedItem="{Binding Preset}" DisplayMemberPath="Name" Margin="12,0,0,0" VerticalAlignment="Center" l:Tr.Name="Ön ayar" />
-                                                <TextBlock DockPanel.Dock="Left" Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="16" Foreground="{DynamicResource Text3Brush}" Margin="0,0,12,0" />
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Folder}" FontFamily="{StaticResource MonoFont}" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding Folder}" />
-                                                    <TextBlock Style="{StaticResource CaptionText}" Margin="0,2,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding OutputText}"><Run l:Tr.Text="Çıktı: " /><Run Text="{Binding OutputText, Mode=OneWay}" /></TextBlock>
-                                                </StackPanel>
-                                            </DockPanel>
+                                            <StackPanel>
+                                                <!-- Yol ve çıktı yeri ayrı satırlarda: dar pencerede de okunabilsinler. -->
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" l:Tr.ToolTip="Kaldır" Margin="8,0,-6,0"
+                                                            Command="{Binding DataContext.RemoveWatchFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                            l:Tr.Name="Klasörü kaldır">
+                                                        <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" />
+                                                    </Button>
+                                                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Enabled}" Margin="12,0,0,0" l:Tr.Name="Etkin" />
+                                                    <TextBlock DockPanel.Dock="Left" Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="16" Foreground="{DynamicResource Text3Brush}" Margin="0,0,12,0" />
+                                                    <TextBlock Text="{Binding Folder}" FontFamily="{StaticResource MonoFont}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Folder}" />
+                                                </DockPanel>
+                                                <DockPanel Margin="28,8,0,0">
+                                                    <ComboBox DockPanel.Dock="Left" Width="210" ItemsSource="{Binding Presets}" SelectedItem="{Binding Preset}" DisplayMemberPath="Name" Margin="0,0,14,0" VerticalAlignment="Center" l:Tr.Name="Ön ayar" />
+                                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" l:Tr.ToolTip="Çıktı klasörünü seç" Margin="4,0,-6,0"
+                                                            Command="{Binding BrowseOutputCommand}" l:Tr.Name="Çıktı klasörünü seç">
+                                                        <TextBlock Text="&#xE838;" Style="{StaticResource Icon}" FontSize="14" />
+                                                    </Button>
+                                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" l:Tr.ToolTip="Genel dışa aktarma ayarına dön" Margin="8,0,0,0"
+                                                            Command="{Binding ClearOutputCommand}" l:Tr.Name="Genel dışa aktarma ayarına dön"
+                                                            Visibility="{Binding HasOutputFolder, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="&#xE7A7;" Style="{StaticResource Icon}" FontSize="14" />
+                                                    </Button>
+                                                    <TextBlock Style="{StaticResource CaptionText}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding OutputText}"><Run l:Tr.Text="Çıktı: " /><Run Text="{Binding OutputText, Mode=OneWay}" /></TextBlock>
+                                                </DockPanel>
+                                            </StackPanel>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
