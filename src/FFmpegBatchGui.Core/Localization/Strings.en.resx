@@ -2266,6 +2266,10 @@ Yine de çıkılsın mı?</comment>
     <value>Russian</value>
     <comment>Rusça</comment>
   </data>
+  <data name="sA514334306BC16CC" xml:space="preserve">
+    <value>Settings mode</value>
+    <comment>Ayar kipi</comment>
+  </data>
   <data name="s0A1FB347246FDAF8" xml:space="preserve">
     <value>libaom-AV1 · CPU</value>
     <comment>libaom-AV1 · işlemci</comment>

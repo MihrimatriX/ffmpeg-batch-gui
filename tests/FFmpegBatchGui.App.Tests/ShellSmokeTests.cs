@@ -286,20 +286,15 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             var window = Show(main);
             try
             {
+                ListBox Switch() => FindAll<ListBox>(Find<SettingsView>(window)!).Single(l => l.Items.Count == 2 && l.Items[0] is ListBoxItem);
                 void Check(string when, bool expert)
                 {
                     WpfHost.Pump();
                     var view = Find<SettingsView>(window)!;
                     var page = Assert.IsType<SettingsViewModel>(view.DataContext);
-                    var radios = FindAll<RadioButton>(view).ToList();
-                    var state = string.Join(" | ", radios.Select(r =>
-                    {
-                        var link = BindingOperations.GetBindingExpression(r, System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty);
-                        var value = DependencyPropertyHelper.GetValueSource(r, System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty);
-                        return $"{r.Content}: IsChecked={r.IsChecked}, kaynak={value.BaseValueSource}/{value.IsCurrent}, bağ={link?.Status}, zemin={(Find<Border>(r)?.Background as SolidColorBrush)?.Color}";
-                    }));
-                    Assert.True(page.ExpertMode == expert && radios.Count == 2 && radios[0].IsChecked == !expert && radios[1].IsChecked == expert,
-                        $"{when}: ExpertMode={page.ExpertMode}; {state}");
+                    var items = FindAll<ListBoxItem>(Switch()).Select(i => (Text: (string)i.Content, i.IsSelected)).ToList();
+                    Assert.True(page.ExpertMode == expert, when + ": kip yanlış.");
+                    Assert.Equal([("Basit", !expert), ("Uzman", expert)], items);
                 }
 
                 main.Queue.SelectedJob = rows[0];
@@ -312,7 +307,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Check("Basit'e dönünce", expert: false);
 
                 // Fareyle seçim
-                FindAll<RadioButton>(Find<SettingsView>(window)!).Last().IsChecked = true;
+                ((ListBoxItem)Switch().Items[1]).IsSelected = true;
                 Check("Uzman'a tıklayınca", expert: true);
                 main.GoBack();
                 WpfHost.Pump();

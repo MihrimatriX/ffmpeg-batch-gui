@@ -265,10 +265,18 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
         ? Loc.T("Uzman modunda her ayar ve karşılık gelen FFmpeg bayrağı görünür.")
         : Loc.T("Basit modda en çok kullanılan ayarlar var. Uzman’a geçince gelişmiş ayarlar da açılır; arama ikisini birden tarar.");
 
+    /// <summary>Basit / Uzman seçicisi. Aynı değere bağlı iki radyo düğmesi birbirinin seçimini geri yazıp ikisi de boş kalabiliyordu.</summary>
+    public int ModeIndex
+    {
+        get => ExpertMode ? 1 : 0;
+        set { if (value >= 0) ExpertMode = value == 1; }
+    }
+
     partial void OnExpertModeChanged(bool value)
     {
         _services.Settings.ExpertMode = value;
         OnPropertyChanged(nameof(ModeHint));
+        OnPropertyChanged(nameof(ModeIndex));
         ApplyFilter();
     }
 
@@ -280,8 +288,6 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
 
     partial void OnTrimSummaryChanged(string value) => OnPropertyChanged(nameof(HasTrimSummary));
 
-    [RelayCommand] private void SetBasic() => ExpertMode = false;
-    [RelayCommand] private void SetExpert() => ExpertMode = true;
     [RelayCommand] private void ClearSearch() => SearchText = "";
 
     public void SetActiveSection(SettingSectionViewModel? active)
