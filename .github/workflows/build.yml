@@ -1,9 +1,15 @@
 name: build
 
+# Derler, bütün testleri koşar, kurulum paketini üretip dener ve tanıtım sitesini hazırlar; hiçbir şey yayımlamaz.
+# Değişiklik önerilerinde (PR) kendi başına çalışır. main'e giren commit'lerde release.yml bunu çağırır ve
+# buradan çıkan dosyaları yayımlar; böylece PR'da denenen adımlarla yayımlanan adımlar aynı kalır.
 on:
-  push:
-    branches: [ main ]
   pull_request:
+  workflow_call:
+    outputs:
+      version:
+        description: Derlenen sürüm (örneğin 0.1.57)
+        value: ${{ jobs.build.outputs.version }}
 
 # Derleme yalnızca kodu okur; belirteç başka hiçbir şeye yetmesin.
 permissions:
@@ -14,14 +20,35 @@ jobs:
     runs-on: windows-latest
     # Arayüz testleri gerçek pencere açar; bir iletişim kutusu yanlışlıkla açık kalırsa iş saatlerce beklemesin.
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # sürüm numarası commit sayısından gelir; bütün geçmiş gerekir
+      # İlk iki sayı Directory.Build.props'tan, sonuncusu commit sayısından: 0.1.57. main'e giren her commit sayıyı
+      # büyüttüğü için sürümler çakışmaz ve aynı commit yeniden derlenince aynı numarayı alır.
+      - name: Sürüm numarası
+        id: version
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          $props = Get-Content -Raw Directory.Build.props
+          if ($props -notmatch '<Version>(\d+\.\d+)\.\d+</Version>') { throw "Directory.Build.props içinde <Version>1.2.0</Version> biçiminde bir sürüm yok." }
+          $line = $Matches[1]
+          $count = git rev-list --count HEAD
+          if ($LASTEXITCODE -ne 0) { throw "Commit sayısı okunamadı (git $LASTEXITCODE)." }
+          $version = "$line.$count"
+          if ($env:PR) { $version += "-pr.$env:PR" }
+          Write-Host "Sürüm: $version"
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "version=$version" >> $env:GITHUB_OUTPUT
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - name: FFmpeg (entegrasyon testleri için)
         run: choco install ffmpeg -y --no-progress
-      - run: dotnet build -c Release
+      - run: dotnet build -c Release "-p:Version=$env:VERSION"
       - name: Testler ve ekran görüntüleri
         env:
           FFMPEG_BATCH_GUI_SCREENSHOT_DIR: ${{ github.workspace }}\screenshots
@@ -33,17 +60,24 @@ jobs:
           path: screenshots
           if-no-files-found: ignore
       - name: Yayınla (tek dosya, win-x64)
-        run: dotnet publish src/FFmpegBatchGui.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
+        run: dotnet publish src/FFmpegBatchGui.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true "-p:Version=$env:VERSION" -o publish
       - uses: actions/upload-artifact@v7
         with:
           name: FFmpegBatchGui-win-x64
           path: publish
-      # Yayın akışıyla (release.yml) aynı adımlar: kurulum paketi her değişiklikte derlenir ve gerçekten denenir.
       - name: Kurulum paketi, taşınabilir zip ve SHA-256 listesi
-        run: ./tools/build-installer.ps1 -PublishDir publish -OutDir dist
+        run: ./tools/build-installer.ps1 -Version $env:VERSION -PublishDir publish -OutDir dist
       - name: Kurulum paketini dene (kur, denetle, kaldır)
         run: ./tools/test-installer.ps1 -Installer (Get-ChildItem dist -Filter *-setup.exe).FullName
       - uses: actions/upload-artifact@v7
         with:
           name: FFmpegBatchGui-kurulum
           path: dist
+          if-no-files-found: error
+      - name: Tanıtım sitesi
+        run: ./tools/build-site.ps1 -Version $env:VERSION -DistDir dist -ScreenshotDir screenshots -OutDir _site
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: _site
+          if-no-files-found: error

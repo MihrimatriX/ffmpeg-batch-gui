@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FFmpeg Batch GUI</title>
+<meta name="description" content="Windows için toplu video ve ses dönüştürücü. Her videonun kalitesini ölçer, kaynaktan ayırt edilemeyen en küçük dosyayı bulur.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="FFmpeg Batch GUI">
+<meta property="og:description" content="Windows için toplu video ve ses dönüştürücü. Her videonun kalitesini ölçer, kaynaktan ayırt edilemeyen en küçük dosyayı bulur.">
+<meta property="og:url" content="{{SITE}}">
+<meta property="og:image" content="{{SITE}}ekran/kuyruk.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="app.ico">
+<!-- Bu dosya bir şablondur: çift süslü parantezli yerleri tools/build-site.ps1 doldurur, ekran/ klasörünü testlerin
+     ürettiği görüntülerden kopyalar. Renkler uygulamanın iki paletinden alınmıştır (Themes/Colors.Dark.xaml ve Colors.Light.xaml). -->
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fafafc, #18181b);
+  --sunken: light-dark(#ececf0, #141416);
+  --ink: light-dark(#1a1a1e, #f2f2f4);
+  --ink2: light-dark(#44444c, #c4c4ca);
+  --line: light-dark(#cdcdd5, #33333a);
+  --track: light-dark(#dcdce2, #2e2e33);
+  --accent: light-dark(#0067c0, #4cc2ff);
+  --on-accent: light-dark(#fff, #0b1a24);
+  --good: light-dark(#17621c, #a6e6a2);
+  --bad: light-dark(#8a3a0c, #ffc2a6);
+}
+* { box-sizing: border-box; min-width: 0 }
+html { scroll-behavior: smooth }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; overflow-x: clip }
+h1, h2, h3, p, ul, dl, dd, figure { margin: 0 }
+h1, h2 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-weight: 650; line-height: 1.08; letter-spacing: -.02em; text-wrap: balance }
+h1 { font-size: clamp(36px, 5.2vw, 64px) }
+h2 { font-size: clamp(28px, 3.4vw, 42px) }
+h3 { font-size: 19px; line-height: 1.3 }
+a { color: inherit; text-underline-offset: 3px }
+a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 6px }
+img { display: block; width: 100%; height: auto }
+code { font-family: "Cascadia Mono", Consolas, monospace; font-size: .9em; overflow-wrap: anywhere }
+.wrap { max-width: 1240px; margin-inline: auto; padding-inline: max(20px, 4vw) }
+.band { padding-block: clamp(56px, 8vw, 112px) }
+.lead { color: var(--ink2); max-width: 62ch; margin-top: 16px }
+
+/* Üst bölüm: uygulamanın vurgu rengi, ekran görüntüsü alttaki bölüme taşar */
+.hero { background: linear-gradient(var(--accent) calc(100% - clamp(90px, 18vw, 260px)), var(--bg) 0) }
+.hero, .get { color: var(--on-accent) }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; padding-block: 18px }
+nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none }
+nav a:hover { text-decoration: underline }
+nav .brand { gap: 12px; font-weight: 650; margin-right: auto }
+.pitch { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 28px 64px; align-items: end; padding-block: clamp(28px, 5vw, 64px) clamp(32px, 4vw, 56px) }
+.pitch p { font-size: 19px }
+.buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px }
+.button { display: inline-flex; align-items: center; min-height: 52px; padding: 10px 22px; border-radius: 8px; border: 2px solid var(--on-accent); font-weight: 650; text-decoration: none }
+.button.main { background: var(--on-accent); color: var(--accent) }
+.button:hover { text-decoration: underline }
+.meta { margin-top: 14px; font-size: 15px !important }
+.shot { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 24px 60px -24px rgb(0 0 0 / .55) }
+
+/* Arşiv küçültmenin dört adımı */
+.steps { list-style: none; padding: 0; margin-top: clamp(32px, 5vw, 64px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 32px }
+.steps p { color: var(--ink2); margin-top: 8px; font-size: 16px }
+.pic { height: 132px; margin-bottom: 20px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; font-size: 14px; border-bottom: 1px solid var(--line); padding-bottom: 16px }
+.bar { height: 26px; border-radius: 5px; background: var(--track); position: relative; overflow: hidden }
+.bar i { position: absolute; inset-block: 0; background: var(--accent) }
+.tries { flex-direction: row; align-items: flex-end; gap: 10px }
+.tries span { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; color: var(--ink2) }
+.tries i { display: block; border-radius: 5px 5px 0 0; background: var(--track); margin-top: 4px }
+.tries .pick { color: var(--ink); font-weight: 650 }
+.tries .pick i { background: var(--accent) }
+.file { display: flex; justify-content: space-between; gap: 12px }
+.good { color: var(--good) }
+.bad { color: var(--bad) }
+
+.sunken { background: var(--sunken) }
+.split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 36px 56px; align-items: center }
+.split + .split { margin-top: clamp(56px, 8vw, 112px) }
+.split.flip { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr) }
+.split.flip .text { order: 2 }
+
+.list { margin-top: clamp(28px, 4vw, 52px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 48px }
+.list dt { font-weight: 650; font-size: 19px }
+.list dd { color: var(--ink2); margin-top: 6px; font-size: 16px }
+
+.get { background: var(--accent) }
+.get .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 64px }
+.get ul { padding-left: 20px; display: grid; gap: 12px; align-content: start }
+footer { padding-block: 32px; font-size: 15px; color: var(--ink2) }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 28px }
+footer a { display: inline-flex; align-items: center; min-height: 32px }
+footer p { flex-basis: 100% }
+
+@media (max-width: 960px) {
+  .pitch, .split, .split.flip, .get .cols { grid-template-columns: minmax(0, 1fr) }
+  .split.flip .text { order: 0 }
+  .steps, .list { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@media (max-width: 600px) {
+  .steps, .list { grid-template-columns: minmax(0, 1fr) }
+  nav { column-gap: 20px }
+  nav .brand { width: 100% }
+  .button { width: 100%; justify-content: center }
+  /* Ekran görüntüsünün tamamı telefonda okunmaz; sol üstü gösterilir */
+  .hero .shot { aspect-ratio: 1; object-fit: cover; object-position: left top }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <nav aria-label="Sayfa">
+      <a class="brand" href="#ust" id="ust">
+        <svg width="34" height="26" viewBox="0 0 34 26" fill="none" aria-hidden="true"><rect x="1.5" y="1.5" width="31" height="23" rx="7" stroke="currentColor" stroke-width="3"/><path d="M13.5 8v10l8-5z" fill="currentColor"/></svg>
+        FFmpeg Batch GUI
+      </a>
+      <a href="#nasil">Nasıl çalışır</a>
+      <a href="#ozellikler">Özellikler</a>
+      <a href="#indir">İndir</a>
+      <a href="{{DEPO}}">GitHub</a>
+    </nav>
+    <div class="pitch">
+      <h1>Video arşiviniz küçülsün, görüntüsü aynı kalsın</h1>
+      <div>
+        <p>Windows için toplu video ve ses dönüştürücü. Her videonun kalitesini ölçer ve kaynaktan ayırt edilemeyen en küçük dosyayı bulur.</p>
+        <div class="buttons">
+          <a class="button main" href="{{KURULUM_ADRESI}}">Kurulumu indir ({{KURULUM_MB}} MB)</a>
+          <a class="button" href="{{ZIP_ADRESI}}">Kurulumsuz zip</a>
+        </div>
+        <p class="meta">Sürüm {{SURUM}}, {{TARIH}}. Windows 10 ve 11, 64 bit.</p>
+      </div>
+    </div>
+    <picture>
+      <source media="(prefers-color-scheme: light)" srcset="ekran/kuyruk-acik-tema.png">
+      <img class="shot" src="ekran/kuyruk.png" width="2880" height="1800" alt="Kuyruk ekranı: solda dönüştürülecek dosyalar ve ilerlemeleri, sağda seçili dosyanın ön ayarı, kalitesi ve tahmini boyutu">
+    </picture>
+  </div>
+</header>
+
+<main>
+  <section class="band wrap" id="nasil">
+    <h2>Kaliteyi tahmin etmez, ölçer</h2>
+    <p class="lead">Sabit bir kalite sayısı kimi videoda gereksiz büyük dosya, kimi videoda gözle görülür bozulma verir. “Arşiv küçültme” ön ayarları her video için doğru değeri kendisi arar.</p>
+    <ol class="steps">
+      <li>
+        <div class="pic" aria-hidden="true">
+          <span>Videodan kısa örnekler</span>
+          <div class="bar"><i style="left:12%;width:7%"></i><i style="left:46%;width:7%"></i><i style="left:80%;width:7%"></i></div>
+        </div>
+        <h3>Örnek alır</h3>
+        <p>Videonun farklı yerlerinden kısa parçalar ayrı ayrı kalite değerleriyle kodlanır.</p>
+      </li>
+      <li>
+        <div class="pic tries" aria-hidden="true">
+          <span>98<i style="height:78px"></i></span>
+          <span>97<i style="height:58px"></i></span>
+          <span class="pick">95<i style="height:42px"></i></span>
+          <span>91<i style="height:29px"></i></span>
+        </div>
+        <h3>Puanlar ve seçer</h3>
+        <p>Parçalar kaynakla karşılaştırılır (VMAF). 95 puanı tutturan en küçük dosya seçilir.</p>
+      </li>
+      <li>
+        <div class="pic" aria-hidden="true">
+          <div class="file"><span>Kaynak</span></div>
+          <div class="bar"><i style="left:0;width:100%;background:var(--track)"></i></div>
+          <div class="file"><span>Çıktı</span><span class="bad">yalnızca %6 küçük, atlandı</span></div>
+          <div class="bar" style="width:94%"><i style="left:0;width:100%"></i></div>
+        </div>
+        <h3>Değmeyeni bırakır</h3>
+        <p>Yeterince küçülmeyecek dosya, saatler sürecek kodlama başlamadan atlanır. Sınırı siz seçersiniz.</p>
+      </li>
+      <li>
+        <div class="pic" aria-hidden="true">
+          <div class="file"><span>film.mkv</span><span class="good">doğrulandı</span></div>
+          <div class="bar" style="width:48%"><i style="left:0;width:100%"></i></div>
+          <div class="file"><span>Orijinal</span><span>Geri Dönüşüm Kutusu</span></div>
+        </div>
+        <h3>Doğrular, sonra yerine koyar</h3>
+        <p>Çıktı denetlenmeden orijinale dokunulmaz. Orijinal hiçbir durumda kalıcı olarak silinmez.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="band sunken">
+    <div class="wrap">
+      <div class="split">
+        <div class="text">
+          <h2>Eskisi ve yenisi yan yana oynar</h2>
+          <p class="lead">İki video aynı karede ilerler. Kaliteyi bölüm bölüm ölçer, en kötü yere tıklayıp gidersiniz. Dönüştürme sürerken bile, kodlamanın geldiği yeri izleyebilirsiniz.</p>
+        </div>
+        <img class="shot" src="ekran/karsilastirma.jpg" width="2880" height="1800" loading="lazy" alt="Karşılaştırma ekranı: solda kaynak video, sağda çıktı, altta bölüm bölüm kalite puanı">
+      </div>
+      <div class="split flip">
+        <div class="text">
+          <h2>FFmpeg ayarları, Türkçe açıklamasıyla</h2>
+          <p class="lead">70'ten çok ayar, her birinin ne işe yaradığı yanında yazar. <code>loudnorm</code> ya da <code>keyint</code> gibi FFmpeg adlarıyla da aranır; üretilen komut hep görünür.</p>
+        </div>
+        <img class="shot" src="ekran/tum-ayarlar.png" width="2880" height="1800" loading="lazy" alt="Tüm ayarlar ekranı: solda bölümler, ortada açıklamalı ayarlar, sağda tahmini boyut ve FFmpeg komutu">
+      </div>
+    </div>
+  </section>
+
+  <section class="band wrap" id="ozellikler">
+    <h2>Kuyruğa bırakın, gerisini halleder</h2>
+    <dl class="list">
+      <div><dt>Canlı kuyruk</dt><dd>Çalışırken dosya eklenir, sıra değiştirilir, bekleyen dosyanın ayarı değiştirilir. Uygulama kapanıp açılınca kuyruk geri gelir.</dd></div>
+      <div><dt>Ekran kartıyla kodlama</dt><dd>NVENC, Quick Sync ve AMF; açılışta gerçekten çalışıp çalışmadıkları denenir. İşlemciyle x264, x265, SVT-AV1 ve VP9.</dd></div>
+      <div><dt>Ses ve altyazı</dt><dd>Parçalar dile göre seçilir. Ses düzeyi iki geçişte eşitlenir. Altyazı korunur, eklenir ya da görüntüye yazılır.</dd></div>
+      <div><dt>Birleştirme ve kesme</dt><dd>Aynı biçimdeki kayıtlar yeniden kodlanmadan uç uca eklenir. Kesme, kırpma, hız, filigran ve GIF de var.</dd></div>
+      <div><dt>İzlenen klasörler</dt><dd>Klasöre düşen video kendiliğinden dönüştürülür. Her klasörün kendi ön ayarı ve çıktı yeri olabilir.</dd></div>
+      <div><dt>Anlaşılır hatalar</dt><dd>FFmpeg'in hatası düz bir cümleyle açıklanır; çoğu tek tıkla düzeltilir.</dd></div>
+    </dl>
+  </section>
+
+  <section class="band get" id="indir">
+    <div class="wrap cols">
+      <div>
+        <h2>Sürüm {{SURUM}}</h2>
+        <div class="buttons">
+          <a class="button main" href="{{KURULUM_ADRESI}}">Kurulumu indir ({{KURULUM_MB}} MB)</a>
+          <a class="button" href="{{ZIP_ADRESI}}">Kurulumsuz zip ({{ZIP_MB}} MB)</a>
+        </div>
+        <p class="meta"><a href="{{SURUM_ADRESI}}">Bu sürümde değişenler</a>, <a href="{{SHA_ADRESI}}">SHA-256 listesi</a>, <a href="{{DEPO}}/releases">bütün sürümler</a></p>
+      </div>
+      <ul>
+        <li>Yönetici izni ve .NET kurulumu gerekmez.</li>
+        <li>Dosyalar imzalı değildir. Windows SmartScreen uyarırsa “Ek bilgi”, sonra “Yine de çalıştır” deyin.</li>
+        <li>FFmpeg bilgisayarınızda yoksa Ayarlar'dan tek tıkla indirilir.</li>
+        <li>Ayarlar, kuyruk ve geçici dosyalar uygulamanın kendi klasöründe durur.</li>
+        <li>Arayüz Türkçe ve İngilizcedir.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="{{DEPO}}">Kaynak kodu</a>
+    <a href="{{DEPO}}#readme">Belgeler</a>
+    <a href="{{DEPO}}/issues">Sorun bildir</a>
+    <p>FFmpeg'i ayrı bir program olarak çağırır, FFmpeg kodu içermez. FFmpeg projesinin resmî bir ürünü değildir.</p>
+  </div>
+</footer>
+
+</body>
+</html>
