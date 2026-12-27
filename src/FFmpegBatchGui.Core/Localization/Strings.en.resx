@@ -2270,6 +2270,18 @@ Yine de çıkılsın mı?</comment>
     <value>Settings mode</value>
     <comment>Ayar kipi</comment>
   </data>
+  <data name="sD8FCAF1B3D1A0953" xml:space="preserve">
+    <value>{0} {0|file|files} being converted did not change.</value>
+    <comment>Dönüştürülmekte olan {0} dosya değişmedi.</comment>
+  </data>
+  <data name="sF1926415DA8E016A" xml:space="preserve">
+    <value>Apply to all {0} selected files</value>
+    <comment>Seçili {0} dosyanın hepsine uygula</comment>
+  </data>
+  <data name="s3791A8D336208038" xml:space="preserve">
+    <value>All encoding and output settings become the same. Each file keeps its own start and end point.</value>
+    <comment>Kodlama ve çıktı ayarlarının tamamı aynı olur. Her dosyanın kendi başlangıç ve bitiş noktası korunur.</comment>
+  </data>
   <data name="s0A1FB347246FDAF8" xml:space="preserve">
     <value>libaom-AV1 · CPU</value>
     <comment>libaom-AV1 · işlemci</comment>

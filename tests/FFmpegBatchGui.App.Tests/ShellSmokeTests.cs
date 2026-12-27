@@ -320,6 +320,82 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     }
 
     [Fact]
+    public void Settings_of_one_file_can_be_applied_to_the_selected_files_or_the_whole_queue()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("hepsine-uygula");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services); // hazır, dönüştürülüyor, sorunlu, bitti, okunamadı
+            var (source, running, failed, done) = (rows[0], rows[1], rows[2], rows[3]);
+            var second = new JobViewModel(new ConversionJob("C:\\Videolar\\ikinci.mov", services.Presets.Find("instagram-reels")!)
+                { Media = FFprobeParser.Parse("C:\\Videolar\\ikinci.mov", VideoJson), Status = JobStatus.Ready }, services);
+            second.Job.Settings.TrimStart = 7;
+            main.Queue.Jobs.Add(second);
+            var window = Show(main);
+            try
+            {
+                SettingsViewModel Open(params JobViewModel[] selection)
+                {
+                    main.Queue.SelectedJob = source;
+                    WpfHost.Pump();
+                    main.Queue.SetSelection(selection);
+                    main.Queue.OpenSettingsCommand.Execute(null);
+                    WpfHost.Pump();
+                    return Assert.IsType<SettingsViewModel>(main.CurrentPage);
+                }
+
+                source.Job.Settings.Video.Codec = VideoCodec.Hevc;
+                source.Job.Settings.Video.Quality = 21;
+                source.Job.Settings.Audio.BitrateKbps = 256;
+                source.Job.Settings.TrimStart = 12;
+                source.Job.Settings.TrimEnd = 30;
+                source.MarkEdited();
+
+                // Yalnızca seçililer
+                var oldPreset = second.Job.Preset;
+                var page = Open(source, second);
+                Assert.True(page.CanApplyToSelected);
+                page.ApplyToSelectedCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Equal((VideoCodec.Hevc, 21, 256), (second.Job.Settings.Video.Codec, second.Job.Settings.Video.Quality, second.Job.Settings.Audio.BitrateKbps));
+                Assert.Equal((7d, null), (second.Job.Settings.TrimStart, second.Job.Settings.TrimEnd)); // kendi kesimi
+                Assert.Same(source.Job.Preset, second.Job.Preset); // çıktı adındaki etiket de aynı
+                Assert.NotEqual(VideoCodec.Hevc, failed.Job.Settings.Video.Codec);
+
+                // Geri al
+                main.BannerActionCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Same(oldPreset, second.Job.Preset);
+                Assert.NotEqual(256, second.Job.Settings.Audio.BitrateKbps);
+                main.GoBack();
+
+                // Bütün kuyruk: sorunlu dosya da yeni ayarla hazır olur; süren ve bitmiş dosyaya dokunulmaz
+                page = Open(source);
+                Assert.False(page.CanApplyToSelected);
+                page.ApplyToAllCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Equal(VideoCodec.Hevc, second.Job.Settings.Video.Codec);
+                Assert.Equal((VideoCodec.Hevc, JobStatus.Ready), (failed.Job.Settings.Video.Codec, failed.Job.Status));
+                Assert.Null(failed.Job.Settings.TrimEnd);
+                Assert.NotEqual(VideoCodec.Hevc, running.Job.Settings.Video.Codec);
+                Assert.Equal(JobStatus.Completed, done.Job.Status);
+                Assert.NotSame(source.Job.Settings, second.Job.Settings); // sonradan birini değiştirmek ötekini etkilemez
+                main.GoBack();
+                WpfHost.Pump();
+
+                // Çoklu seçimde ön ayar değiştirmek de kesimi korur
+                main.Queue.SetSelection([source, second]);
+                main.Queue.SelectedPreset = services.Presets.Find("youtube-1080-h264");
+                Assert.Equal((7d, 12d), (second.Job.Settings.TrimStart, source.Job.Settings.TrimStart));
+                Assert.Equal(source.Job.Preset, second.Job.Preset);
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Hepsine uygula");
+    }
+
+    [Fact]
     public void Preset_box_still_shows_the_preset_after_visiting_another_page()
     {
         // Sayfa değişirken ön ayar listesi boşaltılıp yeniden dolduruluyordu; açılır liste o an seçimini bırakıyor,

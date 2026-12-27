@@ -144,6 +144,53 @@ public sealed class IntegrationTests : IAsyncLifetime
     }
 
     [FactIfFFmpeg]
+    public async Task One_files_settings_give_the_same_kind_of_output_for_a_mixed_batch()
+    {
+        // Birbirine benzemeyen kaynaklar: farklı kapsayıcı, codec, yön, kare hızı; biri sessiz, ikisi aynı adlı.
+        var src = Directory.CreateDirectory(Path.Combine(_dir, "Karışık")).FullName;
+        var sub = Directory.CreateDirectory(Path.Combine(src, "alt")).FullName;
+        string dikey = Path.Combine(src, "dikey.webm"), sessiz = Path.Combine(src, "sessiz.mov"), ayni = Path.Combine(sub, "dikey.mp4");
+        await Task.WhenAll(
+            Gen(["-f", "lavfi", "-i", "testsrc2=s=360x640:r=25:d=3", "-f", "lavfi", "-i", "sine=d=3", "-c:v", "libvpx", "-deadline", "realtime", "-c:a", "libopus", dikey]),
+            Gen(["-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24:d=3", "-c:v", "mpeg4", sessiz]),
+            Gen(["-f", "lavfi", "-i", "testsrc2=s=640x480:r=30:d=3", "-f", "lavfi", "-i", "sine=d=3:r=44100", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", ayni]));
+
+        var (engine, probe) = await CreateEngine();
+        string[] ids = ["youtube-1080-h264", "web-vp9", "prores-422-hq", "audio-mp3"]; // başta hepsi başka ayarda
+        var jobs = new[] { _clip, dikey, sessiz, ayni }.Select((path, i) =>
+            new ConversionJob(path, BuiltInPresets.All.First(p => p.Id == ids[i])) { Status = JobStatus.Ready, QueuePosition = i }).ToList();
+        var first = jobs[0];
+        first.Settings.Container = Container.Mkv;
+        first.Settings.Video.Codec = VideoCodec.Hevc;
+        first.Settings.Video.Backend = EncoderBackend.Cpu;
+        first.Settings.Video.Speed = SpeedPreset.Fast;
+        first.Settings.Picture.MaxHeight = 240;
+        first.Settings.Audio.Codec = AudioCodec.Ac3;
+        first.Settings.Subtitles.Mode = SubtitleMode.Drop;
+        first.Settings.TrimEnd = 1;
+        first.IsCustomized = true;
+        jobs[2].Settings.TrimEnd = 2;
+        foreach (var j in jobs.Skip(1)) j.CopySettingsFrom(first);
+
+        var output = Path.Combine(_dir, "Hepsi");
+        var summary = await engine.RunAsync(jobs, new BatchOptions { Destination = DestinationMode.SingleFolder, OutputRoot = output, CpuParallel = 2 });
+
+        foreach (var j in jobs) Assert.True(j.Status == JobStatus.Completed, $"{j.FileName}: {j.Error}\n{j.LogText}");
+        Assert.Equal(4, summary.Completed);
+        Assert.Equal(4, Directory.GetFiles(output, "*.mkv").Length); // aynı adlılar birbirini ezmedi
+        double[] seconds = [1, 3, 2, 3]; // kesim dosyaya özel
+        for (var i = 0; i < jobs.Count; i++)
+        {
+            Assert.Contains(first.Preset.Tag, Path.GetFileName(jobs[i].OutputPath!));
+            var media = await probe.ProbeAsync(jobs[i].OutputPath!, CancellationToken.None);
+            Assert.Equal("hevc", media.PrimaryVideo!.Codec);
+            Assert.Equal(240, media.PrimaryVideo.Height);
+            Assert.Equal(i == 2 ? [] : ["ac3"], media.Audio.Select(a => a.Codec));
+            Assert.InRange(media.Duration.TotalSeconds, seconds[i] - 0.2, seconds[i] + 0.2);
+        }
+    }
+
+    [FactIfFFmpeg]
     public async Task Auto_crop_removes_letterbox()
     {
         var (engine, probe) = await CreateEngine();

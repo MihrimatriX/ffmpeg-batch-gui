@@ -595,9 +595,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             foreach (var j in targets)
             {
                 if (!j.CanEdit) { blocked++; continue; }
-                j.Job.ApplyPreset(value);
                 j.MarkEdited();
-                j.Job.IsCustomized = false;
+                j.Job.ApplyPreset(value, keepTrim: true);
                 j.Refresh();
             }
             if (blocked > 0) _nav.ShowBanner(Loc.T("Dönüştürülmekte olan dosyanın ön ayarı değiştirilemez."), BannerKind.Info);
@@ -635,7 +634,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         var count = 0;
         foreach (var j in Jobs.Where(j => j.CanEdit && !j.Job.IsFinished))
         {
-            j.Job.ApplyPreset(preset);
+            j.Job.ApplyPreset(preset, keepTrim: true);
             j.Refresh();
             count++;
         }
@@ -748,14 +747,61 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             _nav.ShowBanner(Loc.T("Dönüştürülmekte olan dosyanın ayarları değiştirilemez. Önce durdurun ya da bitmesini bekleyin."), BannerKind.Info);
             return;
         }
+        var selected = _selection.ToList();
         var page = new SettingsViewModel(_services, _nav, Loc.T("{0} için ayarlar", vm.FileName),
             Loc.T("Ön ayar: {0} · değişiklikler yalnızca bu dosyaya uygulanır", vm.Job.Preset.Name),
             () => vm.Job.Settings, vm.Job.Media,
             () => { if (vm.CanEdit) vm.MarkEdited(); ScheduleSave(); },
-            Jobs.ToList(),
             job: vm,
+            applyToAll: () => CopySettings(vm, Jobs.Where(j => j.Job.Status is not (JobStatus.Completed or JobStatus.Skipped))),
+            applyToSelected: selected.Count > 1 && selected.Contains(vm) ? () => CopySettings(vm, selected.Where(Jobs.Contains)) : null,
+            selectedCount: selected.Count,
             openPreview: vm.Job.Media is { HasVideo: true } ? () => OpenPreviewFor(vm, fromSettings: true) : null);
         _nav.Navigate(page);
+    }
+
+    /// <summary>
+    /// Bir dosyanın ayarlarını ötekilere verir (kesim noktaları hariç). Sorunlu ve iptal edilmiş dosyalar da
+    /// yeni ayarlarla "Hazır"a döner: "Tümünü başlat" onları da çalıştırır, eski ayarla kalmamalılar.
+    /// </summary>
+    private void CopySettings(JobViewModel source, IEnumerable<JobViewModel> targets)
+    {
+        var others = targets.Where(j => !ReferenceEquals(j, source)).ToList();
+        var rows = others.Where(j => j.CanEdit).ToList();
+        var busy = others.Count - rows.Count;
+        if (rows.Count == 0)
+        {
+            _nav.ShowBanner(Loc.T("Uygulanacak başka dosya yok."), BannerKind.Info);
+            return;
+        }
+        var before = rows.Select(j => (Row: j, j.Job.Preset, j.Job.Settings, j.Job.IsCustomized)).ToList();
+        foreach (var j in rows)
+        {
+            j.MarkEdited();
+            j.Job.CopySettingsFrom(source.Job);
+            j.Refresh();
+        }
+        Changed();
+        var text = Loc.T("Ayarlar {0} dosyaya daha uygulandı.", rows.Count);
+        if (busy > 0) text += " " + Loc.T("Dönüştürülmekte olan {0} dosya değişmedi.", busy);
+        _nav.ShowBanner(text, BannerKind.Success, Loc.T("Geri al"), () =>
+        {
+            foreach (var (row, preset, settings, customized) in before.Where(b => b.Row.CanEdit))
+            {
+                (row.Job.Preset, row.Job.Settings, row.Job.IsCustomized) = (preset, settings, customized);
+                row.Refresh();
+            }
+            Changed();
+        });
+
+        void Changed()
+        {
+            OnPropertyChanged(nameof(SelectedPreset));
+            NotifySelection();
+            BuildQualityLevels();
+            RefreshTotals();
+            ScheduleSave();
+        }
     }
 
     /// <summary>Seçili dosyanın şimdiki ayarlarla nasıl görüneceğini gösteren sayfayı açar ve ilk önizlemeyi başlatır.</summary>

@@ -113,10 +113,35 @@ public sealed partial class ConversionJob : ObservableObject
         OutputSize = 0; OutputPath = null; StartedAt = null; FinishedAt = null; Phase = null; Command = "";
     }
 
-    public void ApplyPreset(Preset preset)
+    /// <param name="keepTrim">Dosyaya özel kesim noktaları kalsın mı? (Toplu uygulamada kalır, "Ön ayara sıfırla"da silinir.)</param>
+    public void ApplyPreset(Preset preset, bool keepTrim = false)
     {
+        var settings = preset.Settings.Clone();
+        var trimmed = keepTrim && KeepTrim(settings);
         Preset = preset;
-        Settings = preset.Settings.Clone();
-        IsCustomized = false;
+        Settings = settings;
+        IsCustomized = trimmed;
+    }
+
+    /// <summary>
+    /// Başka bir dosyanın bütün kodlama ve çıktı ayarlarını alır. Ön ayar da gelir: çıktı adındaki etiket ondan
+    /// okunur, yoksa aynı ayarla çıkan dosyalar farklı adlandırılırdı. Kesim noktaları dosyaya özeldir, değişmez;
+    /// kopyalansaydı öteki videolar sessizce kısalırdı.
+    /// </summary>
+    public void CopySettingsFrom(ConversionJob other)
+    {
+        var settings = other.Settings.Clone();
+        settings.TrimStart = settings.TrimEnd = null;
+        KeepTrim(settings);
+        Preset = other.Preset;
+        Settings = settings;
+        IsCustomized = other.IsCustomized || settings.TrimStart is not null || settings.TrimEnd is not null;
+    }
+
+    private bool KeepTrim(EncodeSettings target)
+    {
+        if (Settings.TrimStart is null && Settings.TrimEnd is null) return false;
+        (target.TrimStart, target.TrimEnd) = (Settings.TrimStart, Settings.TrimEnd);
+        return true;
     }
 }
