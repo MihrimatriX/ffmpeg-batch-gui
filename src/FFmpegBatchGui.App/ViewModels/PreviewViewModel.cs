@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -148,6 +149,14 @@ public sealed partial class PreviewViewModel : ObservableObject
         IsBusy = false;
     }
 
+    /// <summary>
+    /// Kaynağı taşıyacak iş sürerken örnek kodlanmaz: örnek kaynağı açık tutar ve biten çıktı yerine konamazdı.
+    /// Sırada bekleyen işin önizlemesi serbesttir; iş başlarsa süren örnek bırakılır.
+    /// </summary>
+    private string? SourceWillMove => _row.Job.Status is JobStatus.Running or JobStatus.Paused && _row.MovesSource
+        ? Loc.T("Bu iş bitince kaynak dosya taşınacak. Dönüştürmeyi bozmamak için önizlemeyi iş bitince yenileyin.")
+        : null;
+
     [RelayCommand]
     public async Task RenderAsync()
     {
@@ -165,11 +174,23 @@ public sealed partial class PreviewViewModel : ObservableObject
             Status = Loc.T("Dosya henüz analiz edilmedi.");
             return;
         }
-        if (PreviewBuilder.Unavailable(request) is { } reason)
+        if ((SourceWillMove ?? PreviewBuilder.Unavailable(request)) is { } reason)
         {
             Status = reason;
             return;
         }
+
+        void OnJobChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(ConversionJob.Status)) return;
+            _debounce.Dispatcher.BeginInvoke(() =>      // durum motorun iş parçacığından değişir
+            {
+                if (generation != _generation || SourceWillMove is not { } started) return;
+                Cancel();
+                Status = started;
+            });
+        }
+        _row.Job.PropertyChanged += OnJobChanged;
 
         IsBusy = true;
         Status = Loc.T("Örnek kodlanıyor…");
@@ -224,6 +245,7 @@ public sealed partial class PreviewViewModel : ObservableObject
         }
         finally
         {
+            _row.Job.PropertyChanged -= OnJobChanged;
             if (generation == _generation) IsBusy = false;
             try { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }

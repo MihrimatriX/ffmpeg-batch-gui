@@ -25,7 +25,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         _services = services;
         Queue = new QueueViewModel(services, this);
         Export = new ExportViewModel(services, this, () => Queue.Jobs.ToList());
-        Presets = new PresetsViewModel(services, this, Queue.ReloadPresets,
+        Presets = new PresetsViewModel(services, this, ReloadPresets,
             Queue.ApplyPresetToPending, () => Queue.Jobs.Count(j => j.CanEdit && !j.Job.IsFinished));
         History = new HistoryViewModel(services, this, entry => Queue.RequeueAsync(entry));
         AppSettings = new AppSettingsViewModel(services, this, Queue.NotifyFFmpegChanged, NotifyTraySettingsChanged);
@@ -180,13 +180,19 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
     {
         var target = _back.Count > 0 ? _back.Pop() : Queue;
         foreach (var j in Queue.Jobs) j.Refresh();
-        Queue.ReloadPresets();
+        ReloadPresets();
         Queue.RefreshAfterReturn();
         if (KeyOf(target) is { } key) SelectedNav = NavItems.First(n => n.Key == key);
         CurrentPage = target;
         if (target is PreviewViewModel preview) preview.RefreshFromJob();
         if (target is PresetsViewModel presets) presets.RefreshOnEnter();
         OnPropertyChanged(nameof(CanGoBack));
+    }
+
+    private void ReloadPresets()
+    {
+        Queue.ReloadPresets();
+        Export.ReloadPresets();
     }
 
     public void ShowBanner(string message, BannerKind kind = BannerKind.Info, string? actionLabel = null, Action? action = null)
@@ -219,6 +225,12 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
                          (s.Skipped > 0 ? Loc.T(", {0} atlandı", s.Skipped) : "") +
                          (saved > 0 ? Loc.T(" · {0} yer kazanıldı", Format.Bytes(saved)) : "") +
                          $" · {Format.Duration(s.Elapsed)}";
+            // Durduran kişi bilgisayarın başındadır: ses, bildirim ve en önemlisi "bitince kapat" yalnızca iş bitince gelir.
+            if (s.StoppedByUser)
+            {
+                ShowBanner(Loc.T("Kuyruk durduruldu: ") + result);
+                return;
+            }
             ShowBanner(Loc.T("Kuyruk bitti: ") + result, s.Failed > 0 ? BannerKind.Warning : BannerKind.Success);
 
             if (o.Notify)

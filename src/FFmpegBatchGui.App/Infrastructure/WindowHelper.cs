@@ -164,4 +164,14 @@ public static class WindowHelper
     private static extern bool SetSuspendState(bool hibernate, bool forceCritical, bool disableWakeEvent);
 
     public static void Sleep() => SetSuspendState(false, false, false);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint SetThreadExecutionState(uint flags);
+
+    /// <summary>
+    /// Kuyruk çalışırken Windows'un boşta kalınca bilgisayarı uyutmasını engeller; ekran yine kapanabilir. İstek onu yapan
+    /// iş parçacığına bağlıdır: ikisi de arayüz iş parçacığından çağrılmalıdır. Uygulama kapanınca kendiliğinden kalkar.
+    /// </summary>
+    public static void KeepAwake(bool on) =>
+        SetThreadExecutionState(on ? 0x80000001 /* ES_CONTINUOUS | ES_SYSTEM_REQUIRED */ : 0x80000000 /* ES_CONTINUOUS */);
 }

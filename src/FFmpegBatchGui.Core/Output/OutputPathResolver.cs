@@ -97,7 +97,7 @@ public static partial class OutputPathResolver
 
         string dir = o.Destination switch
         {
-            DestinationMode.BesideSource => Path.Combine(sourceDir, SanitizeSegment(Clean(o.BesideSourceFolderName, o))),
+            DestinationMode.BesideSource => Path.Combine(sourceDir, BesideFolderName(o)),
             DestinationMode.SingleFolder => root,
             DestinationMode.MirrorStructure => Path.Combine(root, RelativeSourceDir(r, sourceDir, o)),
             _ => sourceDir
@@ -110,6 +110,9 @@ public static partial class OutputPathResolver
         }
         return dir;
     }
+
+    /// <summary>"Kaynağın yanında" düzeninde çıktıların yazıldığı alt klasörün diskteki adı.</summary>
+    public static string BesideFolderName(BatchOptions o) => SanitizeSegment(Clean(o.BesideSourceFolderName, o));
 
     private static string RelativeSourceDir(OutputRequest r, string sourceDir, BatchOptions o)
     {
@@ -198,6 +201,20 @@ public static partial class OutputPathResolver
     }
 
     private static string SanitizeSegment(string segment) => SanitizeFileName(segment);
+
+    /// <summary>Yol, verilen klasörün kendisi ya da altında mı?</summary>
+    public static bool IsInside(string path, string folder)
+    {
+        try
+        {
+            var parent = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+            var child = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            if (PathEquals(child, parent)) return true;
+            if (!Path.EndsInDirectorySeparator(parent)) parent += Path.DirectorySeparatorChar;  // sürücü kökü zaten ayırıcıyla biter
+            return child.StartsWith(parent, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException) { return false; }
+    }
 
     /// <summary>İki yol aynı dosyayı mı gösteriyor (Windows'ta büyük/küçük harf ayrımı olmadan)?</summary>
     public static bool PathEquals(string a, string b) =>

@@ -193,16 +193,9 @@ public sealed partial class CompareViewModel : ObservableObject
     /// İş bitince kaynağı taşıyacak ya da yerine yazacaksa, dönüştürme sürerken kaynak burada açık tutulmaz: Windows açık
     /// dosyayı taşıtmaz ve iş, kodlama bittikten sonra başarısız olurdu.
     /// </summary>
-    private string? SourceWillMove
-    {
-        get
-        {
-            var batch = _services.Settings.Batch.ForJob(_row.Job);
-            return _row.IsActive && (batch.Source != SourceAction.Keep || (batch.Destination == DestinationMode.ReplaceSource && !_row.IsMerged))
-                ? Loc.T("Bu iş bitince kaynak dosya taşınacak. Dönüştürmeyi bozmamak için karşılaştırma iş bitince açılır.")
-                : null;
-        }
-    }
+    private string? SourceWillMove => _row.IsActive && _row.MovesSource
+        ? Loc.T("Bu iş bitince kaynak dosya taşınacak. Dönüştürmeyi bozmamak için karşılaştırma iş bitince açılır.")
+        : null;
 
     private async Task RunAsync(bool reload, bool play)
     {

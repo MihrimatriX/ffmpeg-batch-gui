@@ -19,6 +19,8 @@ public sealed class AppServices : IDisposable
     public MediaProbe Probe { get; }
     public BatchEngine Engine { get; }
     public HistoryStore History { get; }
+    /// <summary>Uygulamanın kendi dosyaları ve küçülmeyen kaynaklar; oturumlar arasında hatırlanır.</summary>
+    public FileLedger Ledger { get; }
     public WatchFolderService Watch { get; }
     /// <summary>Dosya Gezgini'ndeki sağ tık satırı. Testler kendi kayıt defteri köküyle değiştirir.</summary>
     public ExplorerMenu Explorer { get; init; } = new();
@@ -35,8 +37,9 @@ public sealed class AppServices : IDisposable
         Presets = new PresetLibrary(Store);
         Locator = new FFmpegLocator(() => Settings.FFmpegPath, () => Settings.FFprobePath);
         Probe = new MediaProbe(Locator);
-        Engine = new BatchEngine(Locator, Probe, () => Encoders);
-        Watch = new WatchFolderService(ignore: Engine.IsOwnFile);
+        Ledger = new FileLedger(Store);
+        Engine = new BatchEngine(Locator, Probe, () => Encoders) { Ledger = Ledger };
+        Watch = new WatchFolderService(ignore: Engine.IsOwnFile, store: Store);
         History = new HistoryStore(Store);
         Engine.JobFinished += job => History.Add(job);
     }
@@ -95,6 +98,7 @@ public sealed class AppServices : IDisposable
     public void Dispose()
     {
         Watch.Dispose();
+        Ledger.Dispose();
         SaveSettings();
     }
 }
