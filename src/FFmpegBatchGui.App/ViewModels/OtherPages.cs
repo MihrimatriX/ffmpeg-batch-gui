@@ -467,9 +467,10 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
 {
     private readonly AppServices _services;
     private readonly INavigator _nav;
-    private readonly Func<HistoryEntry, Task> _requeue;
+    private readonly Func<HistoryEntry, Task<bool>> _requeue;
 
-    public HistoryViewModel(AppServices services, INavigator nav, Func<HistoryEntry, Task> requeue)
+    /// <param name="requeue">Kaydı kuyruğa ekler; eklenemediyse nedenini kendisi bildirir ve false döner.</param>
+    public HistoryViewModel(AppServices services, INavigator nav, Func<HistoryEntry, Task<bool>> requeue)
     {
         _services = services;
         _nav = nav;
@@ -559,7 +560,7 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
         OnPropertyChanged(nameof(NoMatchesText));
 
         var done = all.Where(e => e.Status == JobStatus.Completed).ToList();
-        var saved = done.Sum(e => e.SourceBytes > 0 && e.OutputBytes > 0 ? e.SourceBytes - e.OutputBytes : 0);
+        var saved = _services.History.SavedBytes;
         SummaryText = all.Count == 0
             ? Loc.T("Biten, iptal edilen ve sorunlu dönüştürmeler burada birikir.")
             : Loc.T("{0} kayıt · {1} tanesi başarılı", all.Count, done.Count) + (saved > 0 ? Loc.T(" · toplam {0} yer kazanıldı", Format.Bytes(saved)) : "");
@@ -613,7 +614,7 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
             _nav.ShowBanner(Loc.T("Kaynak dosya artık yerinde değil."), BannerKind.Info);
     }
 
-    /// <summary>Kaynağı yeniden kuyruğa ekler (varsayılan ön ayarla; ayarlar kuyrukta değiştirilebilir).</summary>
+    /// <summary>Kaynağı, dönüştürüldüğü ön ayarla (dosyaya özel ayarları varsa onlarla) yeniden kuyruğa ekler.</summary>
     [RelayCommand]
     private async Task Requeue()
     {
@@ -623,9 +624,11 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
             _nav.ShowBanner(Loc.T("Kaynak dosya artık yerinde değil."), BannerKind.Warning);
             return;
         }
-        await _requeue(item.Entry);
-        _nav.ShowBanner(Loc.T("“{0}” kuyruğa eklendi.", item.FileName),
-            BannerKind.Success, Loc.T("Kuyruğa git"), () => _nav.NavigateByKey("queue"));
+        if (!await _requeue(item.Entry)) return;
+        var presetGone = item.Entry.Settings is null && _services.Presets.Find(item.Entry.PresetId) is null;
+        _nav.ShowBanner(Loc.T("“{0}” kuyruğa eklendi.", item.FileName)
+                        + (presetGone ? " " + Loc.T("“{0}” ön ayarı artık yok; varsayılan ön ayar kullanılacak.", item.PresetName) : ""),
+            presetGone ? BannerKind.Warning : BannerKind.Success, Loc.T("Kuyruğa git"), () => _nav.NavigateByKey("queue"));
     }
 
     [RelayCommand]

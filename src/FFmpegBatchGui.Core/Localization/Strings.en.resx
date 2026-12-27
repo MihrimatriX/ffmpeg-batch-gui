@@ -3862,10 +3862,6 @@ Yine de çıkılsın mı?</comment>
     <value>The output was not put in place because the original could not be set aside: </value>
     <comment>Orijinal dosya kenara alınamadığı için çıktı yerine konmadı: </comment>
   </data>
-  <data name="s12091E8286A451C0" xml:space="preserve">
-    <value>The file may be open in another program. The original is still in place; close it and try again.</value>
-    <comment>Dosya başka bir programda açık olabilir. Orijinal yerinde duruyor; kapatıp yeniden deneyin.</comment>
-  </data>
   <data name="sBD34EFBA37EFC84D" xml:space="preserve">
     <value>The output could not be put in place ({0}). The encoded file is kept as: {1}</value>
     <comment>Çıktı yerine konamadı ({0}). Kodlanmış dosya şu adla duruyor: {1}</comment>
@@ -4689,5 +4685,61 @@ Yine de çıkılsın mı?</comment>
   <data name="sB32562C5E6909685" xml:space="preserve">
     <value>The source file is no longer there; the old video to compare with was not found.</value>
     <comment>Kaynak dosya artık yerinde değil; karşılaştırılacak eski video bulunamadı.</comment>
+  </data>
+  <data name="sEBBE353DE5D3AB14" xml:space="preserve">
+    <value>Queue stopped: </value>
+    <comment>Kuyruk durduruldu: </comment>
+  </data>
+  <data name="s43B73F3DC8C46F8E" xml:space="preserve">
+    <value>The preset “{0}” no longer exists; the default preset will be used.</value>
+    <comment>“{0}” ön ayarı artık yok; varsayılan ön ayar kullanılacak.</comment>
+  </data>
+  <data name="s0B3BA5D9AAC34A48" xml:space="preserve">
+    <value>The source file will be moved when this job finishes. To avoid breaking the conversion, refresh the preview after the job is done.</value>
+    <comment>Bu iş bitince kaynak dosya taşınacak. Dönüştürmeyi bozmamak için önizlemeyi iş bitince yenileyin.</comment>
+  </data>
+  <data name="sE766A1E7DCE35FAE" xml:space="preserve">
+    <value>{0} {0|file|files} in the folder {0|was|were} left out: outputs of this app or originals it kept.</value>
+    <comment>Klasördeki {0} dosya eklenmedi: uygulamanın çıktıları ya da sakladığı orijinaller.</comment>
+  </data>
+  <data name="s40E6A13D12BD29F2" xml:space="preserve">
+    <value>Add anyway</value>
+    <comment>Yine de ekle</comment>
+  </data>
+  <data name="s1027589AC7FA3E52" xml:space="preserve">
+    <value>This file was already tried with the same settings and did not shrink enough ({0} → about {1}; at least {2}% is required). It was not encoded again; the original is in place.</value>
+    <comment>Bu dosya aynı ayarlarla daha önce denendi ve yeterince küçülmedi ({0} → yaklaşık {1}; en az %{2} isteniyor). Yeniden kodlanmadı, orijinal yerinde.</comment>
+  </data>
+  <data name="sEBE5B98ECCE310C9" xml:space="preserve">
+    <value>To try anyway, restart the row with “Convert now” or change its settings.</value>
+    <comment>Yine de denemek için satırı “Şimdi dönüştür” ile yeniden başlatın ya da ayarlarını değiştirin.</comment>
+  </data>
+  <data name="sAF3B7E6961B8F297" xml:space="preserve">
+    <value>The file is open in another program.</value>
+    <comment>Dosya başka bir programda açık.</comment>
+  </data>
+  <data name="s8E9805D2FB7BFEE5" xml:space="preserve">
+    <value>The encoded file was not deleted; it is in the same folder as: {0}. The original is in place too; close the program that has it open, then rename the files yourself. Trying again encodes the video from the start.</value>
+    <comment>Kodlanmış dosya silinmedi, aynı klasörde şu adla duruyor: {0}. Orijinal de yerinde; onu açan programı kapatıp dosyaların adını elle değiştirebilirsiniz. Yeniden denerseniz video baştan kodlanır.</comment>
+  </data>
+  <data name="sE83881B91D2420EB" xml:space="preserve">
+    <value>Waiting for the original file to be closed</value>
+    <comment>Orijinal dosyanın kapanması bekleniyor</comment>
+  </data>
+  <data name="s5CB92A85E3094DB1" xml:space="preserve">
+    <value>The original file is open in another program; waiting for it to be closed.</value>
+    <comment>Orijinal dosya başka bir programda açık; kapanması bekleniyor.</comment>
+  </data>
+  <data name="s6E58C6CB4EEF9A69" xml:space="preserve">
+    <value>The cover art embedded in the file will not be carried over to the output.</value>
+    <comment>Dosyaya gömülü kapak resmi çıktıya taşınmayacak.</comment>
+  </data>
+  <data name="s8B9848D307336FE0" xml:space="preserve">
+    <value>{0} data {0|stream|streams} in the source (such as camera telemetry or GPS) will not be carried over to the output.</value>
+    <comment>Kaynaktaki {0} veri akışı (kamera telemetrisi, GPS gibi) çıktıya taşınmayacak.</comment>
+  </data>
+  <data name="sB3214A32C7378194" xml:space="preserve">
+    <value>{0} {0|attachment|attachments} embedded in the source (mostly subtitle fonts) will not be carried over to the output; only MKV carries attachments.</value>
+    <comment>Kaynağa gömülü {0} ek dosya (çoğunlukla altyazı yazı tipleri) çıktıya taşınmayacak; ekleri yalnızca MKV taşır.</comment>
   </data>
 </root>

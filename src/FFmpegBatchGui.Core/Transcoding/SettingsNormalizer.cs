@@ -191,7 +191,25 @@ public static class SettingsNormalizer
             }
         }
 
+        WarnAboutLostStreams(s, media, w);
         return new Result(s, w);
+    }
+
+    /// <summary>
+    /// Çıktıya taşınmayan akışları söyler. Orijinalin yerine yazılan bir arşivde kapak resmi ya da kamera telemetrisi
+    /// sessizce kaybolmamalıdır. Sesi ayrı dosyaya çıkarmak ve GIF yapmak zaten yalnızca bir bölümünü almaktır.
+    /// </summary>
+    private static void WarnAboutLostStreams(EncodeSettings s, MediaInfo? media, List<string> w)
+    {
+        if (media is null || s.Container == Container.Gif) return;
+        if (media.HasVideo && (s.Video.Codec == VideoCodec.None || EncodeSettings.IsAudioOnly(s.Container))) return;
+
+        if (media.CoverArt is not null)
+            w.Add(Loc.T("Dosyaya gömülü kapak resmi çıktıya taşınmayacak."));
+        if (media.DataStreamCount > 0)
+            w.Add(Loc.T("Kaynaktaki {0} veri akışı (kamera telemetrisi, GPS gibi) çıktıya taşınmayacak.", media.DataStreamCount));
+        if (media.AttachmentCount > 0 && s.Subtitles.Mode == SubtitleMode.Keep && !TrackSelector.KeepsAttachments(s, media))
+            w.Add(Loc.T("Kaynağa gömülü {0} ek dosya (çoğunlukla altyazı yazı tipleri) çıktıya taşınmayacak; ekleri yalnızca MKV taşır.", media.AttachmentCount));
     }
 
     /// <summary>

@@ -19,6 +19,7 @@ public static class FFprobeParser
         var audio = new List<AudioStreamInfo>();
         var subs = new List<SubtitleStreamInfo>();
         var attachments = 0;
+        var dataStreams = 0;
 
         if (root.TryGetProperty("streams", out var streams))
         {
@@ -82,6 +83,10 @@ public static class FFprobeParser
                     case "attachment":
                         attachments++;
                         break;
+                    // MOV/MP4'te zaman kodu (tmcd) ve bölüm adları (text) da veri akışı olarak görünür.
+                    case "data" when Str(s, "codec_tag_string") is not ("tmcd" or "text"):
+                        dataStreams++;
+                        break;
                 }
             }
         }
@@ -100,6 +105,7 @@ public static class FFprobeParser
             BitRate = format.ValueKind == JsonValueKind.Object ? Long(format, "bit_rate") : 0,
             ChapterCount = root.TryGetProperty("chapters", out var ch) && ch.ValueKind == JsonValueKind.Array ? ch.GetArrayLength() : 0,
             AttachmentCount = attachments,
+            DataStreamCount = dataStreams,
             Video = video,
             Audio = audio,
             Subtitles = subs

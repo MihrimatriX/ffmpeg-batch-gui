@@ -100,6 +100,19 @@ public sealed class JobViewModel : ObservableObject
     public bool CanPreviewRow => Job.Media is { HasVideo: true };
     public bool HasLog => !string.IsNullOrEmpty(Job.LogText);
 
+    /// <summary>
+    /// İş bitince kaynak yerinden alınacak mı (taşıma, geri dönüşüm, yerine yazma)? Öyleyse dönüştürme sürerken kaynak
+    /// uygulamada açık tutulmamalıdır: Windows açık dosyayı taşıtmaz.
+    /// </summary>
+    public bool MovesSource
+    {
+        get
+        {
+            var batch = _services.Settings.Batch.ForJob(Job);
+            return batch.Source != SourceAction.Keep || (batch.Destination == DestinationMode.ReplaceSource && !Job.IsMerged);
+        }
+    }
+
     private Plan Current
     {
         get

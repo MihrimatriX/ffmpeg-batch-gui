@@ -53,6 +53,18 @@ public sealed partial class ConversionJob : ObservableObject
     /// </summary>
     public string? OutputFolder { get; init; }
 
+    /// <summary>
+    /// Kodlanan dosya yerine konamadıysa durduğu yer. Saatler süren kodlamanın sonucu silinmez, iş de kendiliğinden
+    /// baştan denenmez.
+    /// </summary>
+    public string? KeptOutput { get; set; }
+
+    /// <summary>
+    /// Dosya aynı ayarlarla daha önce denenip yeterince küçülmemiş olsa da kodlanır: atlanan satırı kullanıcı kendisi
+    /// yeniden başlattı.
+    /// </summary>
+    public bool IgnoreEarlierAttempt { get; set; }
+
     [ObservableProperty] private MediaInfo? _media;
     [ObservableProperty] private Preset _preset;
     [ObservableProperty] private EncodeSettings _settings;
@@ -119,7 +131,7 @@ public sealed partial class ConversionJob : ObservableObject
     public void ResetForRun()
     {
         Progress = 0; Fps = 0; Speed = 0; Remaining = null; Error = null; SuggestedFix = null; FixAction = FixAction.None;
-        OutputSize = 0; OutputPath = null; SourceMovedTo = null; SourceSetAside = false; FoundQuality = null; StartedAt = null; FinishedAt = null; Phase = null; Command = "";
+        OutputSize = 0; OutputPath = null; SourceMovedTo = null; SourceSetAside = false; FoundQuality = null; StartedAt = null; FinishedAt = null; Phase = null; Command = ""; KeptOutput = null;
     }
 
     /// <param name="keepTrim">Dosyaya özel kesim noktaları kalsın mı? (Toplu uygulamada kalır, "Ön ayara sıfırla"da silinir.)</param>

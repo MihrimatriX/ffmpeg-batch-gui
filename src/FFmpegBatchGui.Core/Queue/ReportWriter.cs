@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using FFmpegBatchGui.Core.Models;
 
@@ -6,7 +5,10 @@ namespace FFmpegBatchGui.Core.Queue;
 
 public static class ReportWriter
 {
-    /// <summary>Excel'in Türkçe ayarlarında da doğru açılsın diye ; ayırıcı ve UTF-8 BOM kullanılır.</summary>
+    /// <summary>
+    /// Excel'in Türkçe ayarlarında da doğru açılsın diye ; ayırıcı ve UTF-8 BOM kullanılır. Ondalık ayırıcı arayüz
+    /// dilininkidir: Türkçe Excel "12.5" değerini 12 Mayıs tarihine çevirir.
+    /// </summary>
     public static void WriteCsv(string path, IEnumerable<ConversionJob> jobs)
     {
         var sb = new StringBuilder();
@@ -19,8 +21,8 @@ public static class ReportWriter
             var secs = j.StartedAt is { } s && j.FinishedAt is { } f ? (f - s).TotalSeconds : 0;
             sb.AppendLine(string.Join(';',
                 Esc(j.SourcePath), Esc(j.OutputPath ?? ""), Esc(j.Preset.Name), j.Status,
-                inMb.ToString("0.0", CultureInfo.InvariantCulture), outMb.ToString("0.0", CultureInfo.InvariantCulture),
-                gain.ToString("0", CultureInfo.InvariantCulture), secs.ToString("0", CultureInfo.InvariantCulture),
+                inMb.ToString("0.0", Loc.Culture), outMb.ToString("0.0", Loc.Culture),
+                gain.ToString("0", Loc.Culture), secs.ToString("0", Loc.Culture),
                 Esc(j.EncoderUsed ?? ""), Esc(j.Error ?? "")));
         }
         File.WriteAllText(path, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));

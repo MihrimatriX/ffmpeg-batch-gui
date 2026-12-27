@@ -8,7 +8,14 @@ using FFmpegBatchGui.Core.Transcoding;
 
 namespace FFmpegBatchGui.Core.Queue;
 
-public sealed record BatchSummary(int Completed, int Failed, int Skipped, int Canceled, long InputBytes, long OutputBytes, TimeSpan Elapsed);
+public sealed record BatchSummary(int Completed, int Failed, int Skipped, int Canceled, long InputBytes, long OutputBytes, TimeSpan Elapsed)
+{
+    /// <summary>
+    /// Kuyruk kendiliğinden bitmedi: kullanıcı durdurdu ya da kalan son işi iptal etti. "Bitince bilgisayarı kapat"
+    /// yalnızca işler gerçekten bittiğinde uygulanmalıdır.
+    /// </summary>
+    public bool StoppedByUser { get; init; }
+}
 
 /// <summary>
 /// Kuyruk motoru. Her iş, kodlayıcısının türüne göre (ekran kartı / işlemci) ayrı bir kapıdan geçer;
@@ -27,8 +34,6 @@ public sealed class BatchEngine
     private readonly HashSet<string> _reservedOutputs = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Her işin ayırdığı çıktı adı (<see cref="_reservedOutputs"/> kilidiyle korunur).</summary>
     private readonly Dictionary<Guid, string> _reservedByJob = [];
-    /// <summary>Uygulamanın bu oturumda yazdığı ya da kenara çektiği dosyalar; bkz. <see cref="IsOwnFile"/>.</summary>
-    private readonly ConcurrentDictionary<string, (long Size, DateTime WrittenUtc)> _ownFiles = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly object _sync = new();
     private readonly List<Task> _tasks = [];
@@ -40,6 +45,10 @@ public sealed class BatchEngine
     private BatchOptions _options = new();
     private string _ffmpeg = "";
     private bool _accepting;
+    /// <summary>Bu tur <see cref="CancelAll"/> ile durduruldu.</summary>
+    private bool _stopRequested;
+    /// <summary>En son biten işi kullanıcı mı iptal etti? Tur bittiğinde kalan son işin nasıl bittiğini söyler.</summary>
+    private volatile bool _lastJobCanceled;
     private TaskCompletionSource? _resume;
 
     public ConcurrencyGate GpuGate { get; } = new(2);
@@ -56,6 +65,18 @@ public sealed class BatchEngine
     /// Varsayılan: ffmpeg libvmaf ile derlendiyse VMAF.
     /// </summary>
     public Func<EncoderCatalog, QualityMetric?> QualityMetricFor { get; init; } = QualityMetric.BestFor;
+
+    /// <summary>Uygulamanın kendi dosyaları ve küçülmeyen kaynaklar. Verilmezse yalnızca bu motor yaşadığı sürece hatırlanır.</summary>
+    public FileLedger Ledger { get; init; } = new();
+
+    /// <summary>Orijinal başka bir programda açıksa kenara alınmadan önce kapanması en çok bu kadar beklenir.</summary>
+    public TimeSpan LockedSourceWait { get; init; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>Süren (ya da en son biten) turdaki işler.</summary>
+    public IReadOnlyList<ConversionJob> Session
+    {
+        get { lock (_sync) return [.. _session]; }
+    }
 
     public BatchEngine(FFmpegLocator locator, MediaProbe probe, Func<EncoderCatalog> catalog)
     {
@@ -75,6 +96,7 @@ public sealed class BatchEngine
             IsRunning = true;
             IsPaused = false;
             _resume = null;
+            _stopRequested = _lastJobCanceled = false;
             _ffmpeg = ffmpeg;
             _options = options;
             _queueCts = queueCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -145,8 +167,9 @@ public sealed class BatchEngine
             queueCts.Dispose();
         }
 
-        List<ConversionJob> session;
-        lock (_sync) session = [.. _session];
+        var session = Session;
+        bool stopped;
+        lock (_sync) stopped = _stopRequested;
         var summary = new BatchSummary(
             session.Count(j => j.Status == JobStatus.Completed),
             session.Count(j => j.Status == JobStatus.Failed),
@@ -154,7 +177,10 @@ public sealed class BatchEngine
             session.Count(j => j.Status == JobStatus.Canceled),
             session.Where(j => j.Status == JobStatus.Completed).Sum(j => j.Media?.SizeBytes ?? 0),
             session.Where(j => j.Status == JobStatus.Completed).Sum(j => j.OutputSize),
-            sw.Elapsed);
+            sw.Elapsed)
+        {
+            StoppedByUser = stopped || _lastJobCanceled || ct.IsCancellationRequested
+        };
 
         if (options.WriteReport && session.Count > 0) TryWriteReport(session.Where(j => j.IsFinished).ToList());
         QueueFinished?.Invoke(summary);
@@ -197,31 +223,8 @@ public sealed class BatchEngine
         _counters[job.Id] = counter;
     }
 
-    /// <summary>
-    /// Dosyayı uygulama mı yazdı (çıktı, kenara çekilen orijinal) ve o zamandan beri değişmedi mi? İzlenen klasör
-    /// bunları "yeni video" sayarsa her çıktı yeniden dönüştürülür ve döngü hiç bitmez.
-    /// </summary>
-    public bool IsOwnFile(string path)
-    {
-        if (!_ownFiles.TryGetValue(Path.GetFullPath(path), out var known)) return false;
-        try
-        {
-            var info = new FileInfo(path);
-            return info.Exists && info.Length == known.Size && info.LastWriteTimeUtc == known.WrittenUtc;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
-    }
-
-    private void RememberOwnFile(string? path)
-    {
-        if (path is null) return;
-        try
-        {
-            var info = new FileInfo(path);
-            if (info.Exists) _ownFiles[info.FullName] = (info.Length, info.LastWriteTimeUtc);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-    }
+    /// <inheritdoc cref="FileLedger.IsOwn"/>
+    public bool IsOwnFile(string path) => Ledger.IsOwn(path);
 
     /// <summary>İşin önceki denemesinden kalan ad ayırmasını kaldırır; yoksa yeniden denenen iş kendi adını "dolu" görür.</summary>
     private void ReleaseReservation(ConversionJob job)
@@ -240,7 +243,14 @@ public sealed class BatchEngine
         _ => j.QueuePosition
     };
 
+    /// <summary>Kullanıcı kuyruğu durdurdu (ya da uygulamadan çıkıyor); özet <see cref="BatchSummary.StoppedByUser"/> ile biter.</summary>
     public void CancelAll()
+    {
+        lock (_sync) _stopRequested |= _queueCts is not null;
+        CancelQueue();
+    }
+
+    private void CancelQueue()
     {
         CancellationTokenSource? cts;
         lock (_sync) cts = _queueCts;
@@ -301,7 +311,7 @@ public sealed class BatchEngine
             var queueToken = _queueCts?.Token ?? new CancellationToken(canceled: true);
             await RunJobAsync(job, options, queueToken, forceCpu: false).ConfigureAwait(false);
 
-            if (job.Status == JobStatus.Failed && options.OnError == ErrorPolicy.RetryOnce && !queueToken.IsCancellationRequested)
+            if (job.Status == JobStatus.Failed && job.KeptOutput is null && options.OnError == ErrorPolicy.RetryOnce && !queueToken.IsCancellationRequested)
             {
                 var hw = job.EncoderUsed is not null && (job.EncoderUsed.Contains("nvenc") || job.EncoderUsed.Contains("qsv") || job.EncoderUsed.Contains("amf"));
                 var firstError = job.Error;
@@ -312,7 +322,8 @@ public sealed class BatchEngine
                 await RunJobAsync(job, options, queueToken, forceCpu: hw).ConfigureAwait(false);
             }
 
-            if (job.Status == JobStatus.Failed && options.OnError == ErrorPolicy.StopQueue) CancelAll();
+            if (job.Status == JobStatus.Failed && options.OnError == ErrorPolicy.StopQueue) CancelQueue();
+            _lastJobCanceled = job.Status is JobStatus.Canceled or JobStatus.Ready && !queueToken.IsCancellationRequested;
         }
         catch (Exception ex)
         {
@@ -409,6 +420,24 @@ public sealed class BatchEngine
                 return;
             }
 
+            // Küçülme denetimi yalnızca çıktı kaynakla aynı içeriği taşıyorsa anlamlıdır (kesme, hız, birleştirme yoksa).
+            var mustShrink = options.KeepOnlyIfSmaller && ArchivePolicy.IsComparable(s, media);
+            // Özet şimdi çıkarılır: "hedef kalite" araması bulduğu değeri ayarlara yazar.
+            var signature = FileLedger.Signature(s, encoder?.Name);
+            // Aynı ayarlarla daha önce kodlanıp yeterince küçülmeyen dosya için saatler bir kez daha harcanmaz.
+            if (mustShrink && !job.IgnoreEarlierAttempt && Ledger.FindAttempt(job.SourcePath, signature) is { } earlier
+                && (earlier.Predicted
+                    ? ArchivePolicy.IsHopeless(media.SizeBytes, earlier.OutputBytes, options.MinSavingPercent)
+                    : !ArchivePolicy.IsWorthKeeping(media.SizeBytes, earlier.OutputBytes, options.MinSavingPercent)))
+            {
+                job.Error = Loc.T("Bu dosya aynı ayarlarla daha önce denendi ve yeterince küçülmedi ({0} → yaklaşık {1}; en az %{2} isteniyor). Yeniden kodlanmadı, orijinal yerinde.",
+                    FormatBytes(media.SizeBytes), FormatBytes(earlier.OutputBytes), options.MinSavingPercent);
+                job.AppendLog(job.Error);
+                job.AppendLog(Loc.T("Yine de denemek için satırı “Şimdi dönüştür” ile yeniden başlatın ya da ayarlarını değiştirin."));
+                job.Status = JobStatus.Skipped;
+                return;
+            }
+
             // Çıktı yolu
             string? output;
             int counter;
@@ -480,9 +509,6 @@ public sealed class BatchEngine
                                            : Loc.T("Ölçülen yükseklik: {0:0.0} LUFS, tepe {1:0.0} dBTP", loud.InputI, loud.InputTp));
             }
 
-            // Küçülme denetimi yalnızca çıktı kaynakla aynı içeriği taşıyorsa anlamlıdır (kesme, hız, birleştirme yoksa).
-            var mustShrink = options.KeepOnlyIfSmaller && ArchivePolicy.IsComparable(s, media);
-
             if (s.Video.RateControl == RateControl.TargetQuality && encoder is not null && encoder.Name != "copy")
             {
                 var predictedVideo = await FindQualityAsync(job, new BuildRequest
@@ -507,6 +533,7 @@ public sealed class BatchEngine
                         job.Error = Loc.T("Ölçüme göre bu kalitede dosya yaklaşık {0} tutacak (şimdi {1}); en az %{2} kazanç sağlanamıyor. Kodlanmadı, orijinal yerinde.",
                             FormatBytes(predicted), FormatBytes(media.SizeBytes), options.MinSavingPercent);
                         job.AppendLog(job.Error);
+                        Ledger.RememberAttempt(job.SourcePath, signature, predicted, predicted: true);
                         job.Status = JobStatus.Skipped;
                         return;
                     }
@@ -631,6 +658,7 @@ public sealed class BatchEngine
                     ? Loc.T("Çıktı yalnızca %{0:0} küçük ({1} → {2}); en az %{3} isteniyordu. Çıktı silindi, orijinal yerinde.", saving, FormatBytes(media.SizeBytes), FormatBytes(encodedBytes), options.MinSavingPercent)
                     : Loc.T("Çıktı kaynaktan küçük değil ({0} → {1}). Çıktı silindi, orijinal yerinde.", FormatBytes(media.SizeBytes), FormatBytes(encodedBytes));
                 job.AppendLog(job.Error);
+                Ledger.RememberAttempt(job.SourcePath, signature, encodedBytes, predicted: false);
                 job.Phase = null;
                 job.Status = JobStatus.Skipped;
                 return;   // .part dosyasını finally siler
@@ -647,16 +675,25 @@ public sealed class BatchEngine
             var sourceHandled = false;
             if (replacing)
             {
-                // Çıktı kaynağın adını alacaksa önce orijinal kenara çekilmelidir; çekilemiyorsa hiçbir şeye dokunulmaz.
+                // Çıktı kaynağın adını alacaksa önce orijinal kenara çekilmelidir; çekilemiyorsa orijinale dokunulmaz.
                 var sameFile = OutputPathResolver.PathEquals(output, job.SourcePath);
-                var aside = SetAside(job.SourcePath, options, keepMeansRename: true);
+                var locked = !await WaitUntilClosedAsync(job, ct).ConfigureAwait(false);
+                // Açık dosyayı geri dönüşüme göndermeyi denemek Windows'un hata penceresini açar ve kuyruk, biri
+                // pencereyi kapatana kadar bekler.
+                var aside = locked && options.Source == SourceAction.RecycleBin
+                    ? (Ok: false, Message: Loc.T("Kaynak dosya taşınamadı: ") + Loc.T("Dosya başka bir programda açık."), MovedTo: (string?)null)
+                    : SetAside(job.SourcePath, options, keepMeansRename: true);
                 job.AppendLog(aside.Message);
-                RememberOwnFile(aside.MovedTo);
+                Ledger.RememberOwn(aside.MovedTo);
                 (job.SourceMovedTo, job.SourceSetAside) = (aside.MovedTo, aside.Ok);
                 if (!aside.Ok && sameFile)
                 {
+                    // Kodlama bitti ve doğrulandı: sonucu, yalnızca orijinal bir oynatıcıda açık diye silinmez.
+                    var kept = KeepEncoded(job, tempOutput, output);
+                    tempOutput = null;
                     job.Error = Loc.T("Orijinal dosya kenara alınamadığı için çıktı yerine konmadı: ") + aside.Message;
-                    job.SuggestedFix = Loc.T("Dosya başka bir programda açık olabilir. Orijinal yerinde duruyor; kapatıp yeniden deneyin.");
+                    job.SuggestedFix = Loc.T("Kodlanmış dosya silinmedi, aynı klasörde şu adla duruyor: {0}. Orijinal de yerinde; onu açan programı kapatıp dosyaların adını elle değiştirebilirsiniz. Yeniden denerseniz video baştan kodlanır.", Path.GetFileName(kept));
+                    job.AppendLog(job.SuggestedFix);
                     job.Status = JobStatus.Failed;
                     return;
                 }
@@ -664,11 +701,13 @@ public sealed class BatchEngine
                 try { File.Move(tempOutput, output, overwrite: !sameFile && options.Conflict == ConflictPolicy.Overwrite); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    // Orijinal artık kenarda; kodlanmış dosya silinirse elde hiçbir şey kalmaz. Geçici adıyla bırakılır.
-                    job.Error = Loc.T("Çıktı yerine konamadı ({0}). Kodlanmış dosya şu adla duruyor: {1}", ex.Message, tempOutput);
+                    // Orijinal artık kenarda; kodlanmış dosya silinirse elde hiçbir şey kalmaz. Geçici adıyla da
+                    // bırakılmaz: aynı iş yeniden denenirse o adın üzerine yazılır.
+                    var kept = KeepEncoded(job, tempOutput, output);
+                    tempOutput = null;
+                    job.Error = Loc.T("Çıktı yerine konamadı ({0}). Kodlanmış dosya şu adla duruyor: {1}", ex.Message, kept);
                     job.SuggestedFix = aside.Message;
                     job.AppendLog(job.Error);
-                    tempOutput = null;
                     job.Status = JobStatus.Failed;
                     return;
                 }
@@ -686,7 +725,7 @@ public sealed class BatchEngine
                 // Çıktı hazır ve yerinde; tarihi yazılamadı diye (ağ sürücüsü, yetki) iş başarısız sayılmaz.
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
-            RememberOwnFile(output);
+            Ledger.RememberOwn(output);
 
             job.OutputSize = new FileInfo(output).Length;
             if (!sourceHandled) ApplySourceAction(job, options);
@@ -882,6 +921,55 @@ public sealed class BatchEngine
             || suffix.StartsWith("turkish.", StringComparison.OrdinalIgnoreCase) || suffix.StartsWith("türkçe.", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Orijinal başka bir programda (oynatıcı, yedekleme, önizleme) açıksa kapanmasını bir süre bekler. İptal beklemeyi
+    /// yalnızca bitirir: kodlama tamamlanmıştır, sonucu atılmaz.
+    /// </summary>
+    /// <returns>Dosya artık kullanılmıyor mu?</returns>
+    private async Task<bool> WaitUntilClosedAsync(ConversionJob job, CancellationToken ct)
+    {
+        if (!IsLocked(job.SourcePath)) return true;
+        job.Phase = Loc.T("Orijinal dosyanın kapanması bekleniyor");
+        job.AppendLog(Loc.T("Orijinal dosya başka bir programda açık; kapanması bekleniyor."));
+        try
+        {
+            for (var waited = Stopwatch.StartNew(); waited.Elapsed < LockedSourceWait;)
+            {
+                await Task.Delay(500, ct).ConfigureAwait(false);
+                if (!IsLocked(job.SourcePath)) return true;
+            }
+        }
+        catch (OperationCanceledException) { }
+        finally { job.Phase = null; }
+        return false;
+    }
+
+    private static bool IsLocked(string path)
+    {
+        try
+        {
+            using var _ = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            return false;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException) { return false; }
+        catch (IOException) { return true; }
+    }
+
+    /// <summary>
+    /// Yerine konamayan kodlanmış dosyaya kalıcı ve boş bir ad verir (<c>film_2.mkv</c>) ve yerini işe yazar.
+    /// Ad değiştirilemiyorsa dosya geçici adıyla kalır.
+    /// </summary>
+    private string KeepEncoded(ConversionJob job, string temp, string output)
+    {
+        string kept;
+        lock (_reservedOutputs) kept = Unused(output, _reservedOutputs);
+        try { File.Move(temp, kept); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { kept = temp; }
+        Ledger.RememberOwn(kept);
+        job.OutputPath = job.KeptOutput = kept;
+        return kept;
+    }
+
     private void ApplySourceAction(ConversionJob job, BatchOptions o)
     {
         if (o.Source == SourceAction.Keep) return;
@@ -891,7 +979,7 @@ public sealed class BatchEngine
         {
             var aside = SetAside(source, o, keepMeansRename: false);
             job.AppendLog(aside.Message);
-            RememberOwnFile(aside.MovedTo);
+            Ledger.RememberOwn(aside.MovedTo);
             if (!aside.Ok) continue;
             job.SourceSetAside = true;
             if (!job.IsMerged) job.SourceMovedTo = aside.MovedTo;
@@ -943,16 +1031,18 @@ public sealed class BatchEngine
     }
 
     /// <summary>Yol doluysa adın sonuna numara ekler (film.mkv → film_2.mkv); var olan dosyanın üzerine yazılmaz.</summary>
-    private static string Unused(string path)
+    /// <param name="reserved">Kuyruktaki işlere ayrılmış, henüz yazılmamış adlar; bunlar da dolu sayılır.</param>
+    private static string Unused(string path, IReadOnlySet<string>? reserved = null)
     {
-        if (!File.Exists(path)) return path;
+        bool Taken(string p) => File.Exists(p) || (reserved?.Contains(p) ?? false);
+        if (!Taken(path)) return path;
         var dir = Path.GetDirectoryName(path)!;
         var name = Path.GetFileNameWithoutExtension(path);
         var ext = Path.GetExtension(path);
         for (var i = 2; i < 10_000; i++)
         {
             var numbered = Path.Combine(dir, $"{name}_{i}{ext}");
-            if (!File.Exists(numbered)) return numbered;
+            if (!Taken(numbered)) return numbered;
         }
         return path;
     }

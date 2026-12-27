@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FFmpegBatchGui.App.Infrastructure;
@@ -17,18 +18,36 @@ public sealed record TokenChoice(string Token, string Hint);
 public sealed partial class WatchRuleViewModel : ObservableObject
 {
     private readonly Action _onChanged;
+    private readonly Func<Preset> _defaultPreset;
+    private bool _refreshingPreset;
 
-    public WatchRuleViewModel(WatchFolderRule rule, IReadOnlyList<Preset> presets, Action onChanged)
+    /// <param name="presets">Bütün kuralların paylaştığı canlı liste (<see cref="ExportViewModel.ReloadPresets"/>).</param>
+    /// <param name="defaultPreset">Kuralın ön ayarı silinmişse kullanılacak olan.</param>
+    public WatchRuleViewModel(WatchFolderRule rule, ObservableCollection<Preset> presets, Func<Preset> defaultPreset, Action onChanged)
     {
         Rule = rule;
         Presets = presets;
+        _defaultPreset = defaultPreset;
         _onChanged = onChanged;
-        _preset = presets.FirstOrDefault(p => p.Id == rule.PresetId) ?? presets.FirstOrDefault();
+        _preset = CurrentPreset;
         _enabled = rule.Enabled;
     }
 
+    private Preset CurrentPreset => Presets.FirstOrDefault(p => p.Id == Rule.PresetId) ?? _defaultPreset();
+
+    /// <summary>
+    /// Ön ayar listesi değiştikten sonra kutuyu kurala uydurur. Kuralın ön ayarı silindiyse, gelen dosyalara uygulanacak
+    /// olan varsayılan görünür; kuralın kendisi değiştirilmez ki silme geri alınınca eski seçim geri gelsin.
+    /// </summary>
+    public void RefreshPreset()
+    {
+        _refreshingPreset = true;
+        try { Preset = CurrentPreset; }
+        finally { _refreshingPreset = false; }
+    }
+
     public WatchFolderRule Rule { get; }
-    public IReadOnlyList<Preset> Presets { get; }
+    public ObservableCollection<Preset> Presets { get; }
     public string Folder => Rule.Folder;
     public string OutputText => string.IsNullOrWhiteSpace(Rule.OutputFolder) ? Loc.T("genel dışa aktarma ayarı") : Rule.OutputFolder;
 
@@ -61,7 +80,14 @@ public sealed partial class WatchRuleViewModel : ObservableObject
     [ObservableProperty] private Preset? _preset;
     [ObservableProperty] private bool _enabled;
 
-    partial void OnPresetChanged(Preset? value) { if (value is not null) { Rule.PresetId = value.Id; _onChanged(); } }
+    partial void OnPresetChanged(Preset? value)
+    {
+        // Seçili ön ayar listeden çıkınca açılır kutu null yazar; bu bir seçim değildir.
+        if (value is null || _refreshingPreset) return;
+        Rule.PresetId = value.Id;
+        _onChanged();
+    }
+
     partial void OnEnabledChanged(bool value) { Rule.Enabled = value; _onChanged(); }
 }
 
@@ -71,6 +97,7 @@ public sealed partial class ExportViewModel : ObservableObject
     private readonly AppServices _services;
     private readonly INavigator _nav;
     private readonly Func<IReadOnlyList<JobViewModel>> _jobs;
+    private readonly ObservableCollection<Preset> _presets;
     private static readonly string DefaultTemplate = Loc.IsTurkish ? "{ad}_{önayar}" : "{name}_{preset}";
 
     public ExportViewModel(AppServices services, INavigator nav, Func<IReadOnlyList<JobViewModel>> jobs)
@@ -78,7 +105,18 @@ public sealed partial class ExportViewModel : ObservableObject
         _services = services;
         _nav = nav;
         _jobs = jobs;
-        foreach (var r in services.Settings.WatchFolders) WatchRules.Add(new WatchRuleViewModel(r, services.Presets.All, ApplyWatchSilent));
+        _presets = new ObservableCollection<Preset>(services.Presets.All);
+        foreach (var r in services.Settings.WatchFolders) WatchRules.Add(NewWatchRule(r));
+    }
+
+    private WatchRuleViewModel NewWatchRule(WatchFolderRule rule) =>
+        new(rule, _presets, () => _services.Presets.Default(_services.Settings.DefaultPresetId), ApplyWatchSilent);
+
+    /// <summary>Ön ayar eklendi, silindi ya da adı değişti: izlenen klasörlerin listeleri de güncellenir.</summary>
+    public void ReloadPresets()
+    {
+        Grouping.Sync(_presets, _services.Presets.All, CollectionViewSource.GetDefaultView(_presets));
+        foreach (var rule in WatchRules) rule.RefreshPreset();
     }
 
     public BatchOptions O => _services.Settings.Batch;
@@ -323,7 +361,7 @@ public sealed partial class ExportViewModel : ObservableObject
         if (dlg.ShowDialog() != true) return;
         var rule = new WatchFolderRule { Folder = dlg.FolderName, PresetId = _services.Settings.DefaultPresetId };
         _services.Settings.WatchFolders.Add(rule);
-        WatchRules.Add(new WatchRuleViewModel(rule, _services.Presets.All, ApplyWatchSilent));
+        WatchRules.Add(NewWatchRule(rule));
         OnPropertyChanged(nameof(HasWatchRules));
         ApplyWatch();
     }

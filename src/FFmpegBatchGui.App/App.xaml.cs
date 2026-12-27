@@ -110,13 +110,16 @@ public partial class App : Application
         await _main.Queue.RestoreQueueAsync();
         _queueRestored = true;
         if (startupFiles.Count > 0) await _main.Queue.AddPathsAsync(startupFiles);
-        _services.Watch.Apply(_services.Settings.WatchFolders);
 
         if (!_services.Locator.IsAvailable)
             _main.ShowBanner(Loc.T("FFmpeg bulunamadı. Ayarlar'dan tek tıkla indirebilir ya da klasörünü seçebilirsiniz."), BannerKind.Warning, Loc.T("Ayarlar'a git"),
                 () => _main.Navigate(_main.AppSettings));
         else
             await _services.DetectEncodersAsync();
+
+        // İzleme en son başlar: uygulama kapalıyken gelen dosyalar hemen dönüştürülmeye başlar ve o sırada ekran kartı
+        // kodlayıcıları algılanmış olmalıdır; yoksa hepsi işlemciyle kodlanırdı.
+        _services.Watch.Apply(_services.Settings.WatchFolders);
     }
 
     /// <summary>

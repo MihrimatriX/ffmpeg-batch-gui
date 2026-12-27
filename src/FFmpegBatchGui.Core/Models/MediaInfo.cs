@@ -14,6 +14,8 @@ public sealed record MediaInfo
     public int ChapterCount { get; init; }
     /// <summary>MKV'ye gömülü yazı tipleri gibi ek dosyalar (ASS altyazıların doğru görünmesi için gerekir).</summary>
     public int AttachmentCount { get; init; }
+    /// <summary>Görüntü, ses ya da altyazı olmayan akışlar: aksiyon kamerası ve drone telemetrisi, GPS. Zaman kodu ve bölüm adları sayılmaz.</summary>
+    public int DataStreamCount { get; init; }
     public IReadOnlyList<VideoStreamInfo> Video { get; init; } = [];
     public IReadOnlyList<AudioStreamInfo> Audio { get; init; } = [];
     public IReadOnlyList<SubtitleStreamInfo> Subtitles { get; init; } = [];
