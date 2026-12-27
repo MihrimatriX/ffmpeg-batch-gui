@@ -1794,6 +1794,56 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     }
 
     [Fact]
+    public void Watch_rule_can_have_its_own_output_folder()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("izleme-ciktisi");
+            var rule = new WatchFolderRule { Folder = "C:\\Videolar\\Gelen", PresetId = services.Settings.DefaultPresetId, Enabled = false };
+            services.Settings.WatchFolders.Add(rule);
+            var main = new MainViewModel(services);
+            var window = Show(main);
+            try
+            {
+                main.NavigateByKey("export");
+                WpfHost.Pump();
+                var row = Assert.Single(main.Export.WatchRules);
+                Assert.False(row.HasOutputFolder);
+                row.OutputFolder = "C:\\Videolar\\Hazır";
+                WpfHost.Pump();
+                Assert.True(row.HasOutputFolder);
+                Assert.Equal("C:\\Videolar\\Hazır", row.OutputText);
+                Assert.Equal("C:\\Videolar\\Hazır", services.Store.Load("settings.json", () => new AppSettings()).WatchFolders.Single().OutputFolder);
+
+                // Kuraldan gelen iş, genel düzen ne olursa olsun bu klasöre yazılır; yan panel de orayı gösterir.
+                services.Settings.Batch.Destination = DestinationMode.ReplaceSource;
+                var source = "C:\\Videolar\\Gelen\\klip.mp4";
+                var job = new ConversionJob(source, services.Presets.Default(null))
+                {
+                    OutputFolder = rule.OutputFolder, Media = FFprobeParser.Parse(source, VideoJson), Status = JobStatus.Ready
+                };
+                var vm = new JobViewModel(job, services);
+                Assert.Equal("C:\\Videolar\\Hazır", vm.OutputFolder);
+                Assert.False(vm.ReplacesSource);
+
+                row.ClearOutputCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.False(row.HasOutputFolder);
+
+                // Aynı adlı yeni kayıt gelince bitmiş eski satır yolu kapatmaz; bekleyen satıra dokunulmaz.
+                main.Queue.Jobs.Add(vm);
+                main.Queue.ForgetFinished(source);
+                Assert.Single(main.Queue.Jobs);
+                job.Status = JobStatus.Completed;
+                main.Queue.ForgetFinished(source.ToUpperInvariant());
+                Assert.Empty(main.Queue.Jobs);
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("İzleme kuralının çıktı klasörü");
+    }
+
+    [Fact]
     public void Capture_screenshots_when_requested()
     {
         var outDir = Environment.GetEnvironmentVariable("FFMPEG_BATCH_GUI_SCREENSHOT_DIR");
@@ -1823,7 +1873,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     var root = (FrameworkElement)window.FindName("Root");
                     var w = Math.Max(1, (int)Math.Round(root.ActualWidth));
                     var h = Math.Max(1, (int)Math.Round(root.ActualHeight));
-                    var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+                    var rtb = new RenderTargetBitmap(w * 2, h * 2, 192, 192, PixelFormats.Pbgra32); // yüksek çözünürlüklü ekranda da net dursun
                     rtb.Render(root);
                     BitmapEncoder enc = jpeg ? new JpegBitmapEncoder { QualityLevel = 92 } : new PngBitmapEncoder();
                     enc.Frames.Add(BitmapFrame.Create(rtb));
@@ -1945,6 +1995,14 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 // 4. Dışa aktarma
                 main.NavigateByKey("export");
                 Snap("disa-aktarma.png");
+                main.Export.WatchRules.Add(new WatchRuleViewModel(new WatchFolderRule { Folder = "D:\\Kamera\\Gelen", PresetId = av1.Id }, services.Presets.All, () => { }));
+                main.Export.WatchRules.Add(new WatchRuleViewModel(new WatchFolderRule { Folder = "D:\\Ekran kayıtları", PresetId = steam.Id, OutputFolder = "E:\\Arşiv\\Ekran kayıtları" }, services.Presets.All, () => { }));
+                WpfHost.Pump();
+                if (Find<ExportView>(window) is { } exportView && Find<ScrollViewer>(exportView) is { } exportScroll)
+                {
+                    exportScroll.ScrollToEnd();
+                    Snap("izlenen-klasorler.png");
+                }
 
                 // 5. Ön ayarlar (hem ★ varsayılan hem Özel rozeti görünür)
                 main.NavigateByKey("presets");

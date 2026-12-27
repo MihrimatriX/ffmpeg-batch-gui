@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using FFmpegBatchGui.Core.Processes;
 
 namespace FFmpegBatchGui.App.Tests;
@@ -8,7 +9,7 @@ namespace FFmpegBatchGui.App.Tests;
 /// </summary>
 public sealed class FactIfFFmpegAttribute : FactAttribute
 {
-    public FactIfFFmpegAttribute()
+    public FactIfFFmpegAttribute([CallerFilePath] string? file = null, [CallerLineNumber] int line = -1) : base(file, line)
     {
         if (!new FFmpegLocator().IsAvailable) Skip = "ffmpeg/ffprobe bulunamadı";
     }

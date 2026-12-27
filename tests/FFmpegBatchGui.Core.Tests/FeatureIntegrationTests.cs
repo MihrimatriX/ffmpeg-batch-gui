@@ -18,7 +18,7 @@ public sealed class FeatureIntegrationTests : IAsyncLifetime
     private string _clip = "";
     private string _logo = "";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         if (!_locator.IsAvailable) return;
         Directory.CreateDirectory(_dir);
@@ -50,10 +50,10 @@ public sealed class FeatureIntegrationTests : IAsyncLifetime
         Assert.True(code == 0, err);
     }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         try { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); } catch (IOException) { }
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     private async Task<(BatchEngine Engine, MediaProbe Probe)> CreateEngine()

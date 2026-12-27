@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using FFmpegBatchGui.Core.Models;
 using FFmpegBatchGui.Core.Presets;
 using FFmpegBatchGui.Core.Probing;
@@ -10,7 +11,7 @@ namespace FFmpegBatchGui.Core.Tests;
 /// <summary>PATH'te ffmpeg yoksa atlanır.</summary>
 public sealed class FactIfFFmpegAttribute : FactAttribute
 {
-    public FactIfFFmpegAttribute()
+    public FactIfFFmpegAttribute([CallerFilePath] string? file = null, [CallerLineNumber] int line = -1) : base(file, line)
     {
         if (!new FFmpegLocator().IsAvailable) Skip = "ffmpeg/ffprobe PATH'te bulunamadı";
     }
@@ -24,7 +25,7 @@ public sealed class IntegrationTests : IAsyncLifetime
     private string _clip = "";
     private string _letterbox = "";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         if (!_locator.IsAvailable) return;
         Directory.CreateDirectory(Path.Combine(_dir, "Kaynak", "Alt Klasör"));
@@ -44,10 +45,10 @@ public sealed class IntegrationTests : IAsyncLifetime
         Assert.True(code == 0, err);
     }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         try { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); } catch (IOException) { }
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     private async Task<(BatchEngine Engine, MediaProbe Probe)> CreateEngine()

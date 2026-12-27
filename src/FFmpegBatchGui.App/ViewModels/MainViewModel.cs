@@ -310,7 +310,8 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         Application.Current.Dispatcher.BeginInvoke(async () =>
         {
             var preset = _services.Presets.Find(rule.PresetId) ?? _services.Presets.Default(_services.Settings.DefaultPresetId);
-            var added = await Queue.AddPathsAsync([path], preset);
+            Queue.ForgetFinished(path);
+            var added = await Queue.AddPathsAsync([path], preset, rule.OutputFolder);
             if (added.Count == 0) return;
             ShowBanner(Loc.T("İzlenen klasörden eklendi: {0}", Path.GetFileName(path)));
             // Kuyruk çalışıyorsa dosya zaten ona katıldı. Çalışmıyorsa yalnızca bu dosya başlatılır;

@@ -25,11 +25,17 @@ public sealed class BatchEngine
     private readonly ConcurrentDictionary<Guid, Process> _processes = new();
     private readonly ConcurrentDictionary<Guid, ConversionJob> _running = new();
     private readonly HashSet<string> _reservedOutputs = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Her işin ayırdığı çıktı adı (<see cref="_reservedOutputs"/> kilidiyle korunur).</summary>
+    private readonly Dictionary<Guid, string> _reservedByJob = [];
+    /// <summary>Uygulamanın bu oturumda yazdığı ya da kenara çektiği dosyalar; bkz. <see cref="IsOwnFile"/>.</summary>
+    private readonly ConcurrentDictionary<string, (long Size, DateTime WrittenUtc)> _ownFiles = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly object _sync = new();
     private readonly List<Task> _tasks = [];
     private readonly Dictionary<Guid, Task> _jobTasks = [];
     private readonly List<ConversionJob> _session = [];
+    /// <summary>Ad şablonundaki {sayaç}: işin listedeki yeri. Bir turda iki iş aynı sayıyı almaz.</summary>
+    private readonly Dictionary<Guid, int> _counters = [];
     private CancellationTokenSource? _queueCts;
     private BatchOptions _options = new();
     private string _ffmpeg = "";
@@ -73,6 +79,7 @@ public sealed class BatchEngine
             _options = options;
             _queueCts = queueCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             _session.Clear();
+            _counters.Clear();
             _tasks.Clear();
             _jobTasks.Clear();
             _accepting = true;
@@ -84,7 +91,11 @@ public sealed class BatchEngine
         var sw = Stopwatch.StartNew();
         GpuGate.Limit = options.GpuParallel;
         CpuGate.Limit = options.CpuParallel;
-        lock (_reservedOutputs) _reservedOutputs.Clear();
+        lock (_reservedOutputs)
+        {
+            _reservedOutputs.Clear();
+            _reservedByJob.Clear();
+        }
 
         try
         {
@@ -180,6 +191,45 @@ public sealed class BatchEngine
         job.ResetForRun();
         job.Status = JobStatus.Queued;
         if (!_session.Contains(job)) _session.Add(job);
+        if (_counters.ContainsKey(job.Id)) return;
+        var counter = job.ListNumber;
+        while (_counters.ContainsValue(counter)) counter++;
+        _counters[job.Id] = counter;
+    }
+
+    /// <summary>
+    /// Dosyayı uygulama mı yazdı (çıktı, kenara çekilen orijinal) ve o zamandan beri değişmedi mi? İzlenen klasör
+    /// bunları "yeni video" sayarsa her çıktı yeniden dönüştürülür ve döngü hiç bitmez.
+    /// </summary>
+    public bool IsOwnFile(string path)
+    {
+        if (!_ownFiles.TryGetValue(Path.GetFullPath(path), out var known)) return false;
+        try
+        {
+            var info = new FileInfo(path);
+            return info.Exists && info.Length == known.Size && info.LastWriteTimeUtc == known.WrittenUtc;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
+    }
+
+    private void RememberOwnFile(string? path)
+    {
+        if (path is null) return;
+        try
+        {
+            var info = new FileInfo(path);
+            if (info.Exists) _ownFiles[info.FullName] = (info.Length, info.LastWriteTimeUtc);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>İşin önceki denemesinden kalan ad ayırmasını kaldırır; yoksa yeniden denenen iş kendi adını "dolu" görür.</summary>
+    private void ReleaseReservation(ConversionJob job)
+    {
+        lock (_reservedOutputs)
+        {
+            if (_reservedByJob.Remove(job.Id, out var path)) _reservedOutputs.Remove(path);
+        }
     }
 
     /// <summary>Kapıda bekleyenler arasında sıra: küçük değer önce.</summary>
@@ -279,6 +329,7 @@ public sealed class BatchEngine
 
     private async Task RunJobAsync(ConversionJob job, BatchOptions options, CancellationToken queueToken, bool forceCpu)
     {
+        options = options.ForJob(job);
         using var jobCts = CancellationTokenSource.CreateLinkedTokenSource(queueToken);
         _jobCts[job.Id] = jobCts;
         var ct = jobCts.Token;
@@ -360,8 +411,18 @@ public sealed class BatchEngine
 
             // Çıktı yolu
             string? output;
+            int counter;
+            List<string> otherSources;
+            lock (_sync)
+            {
+                counter = _counters.GetValueOrDefault(job.Id, 1);
+                // Aynı kaynak kuyrukta iki kez olabilir (farklı ön ayarla); işin kendi kaynağı zaten ayrıca korunur.
+                otherSources = _session.Where(j => j.Id != job.Id)
+                    .SelectMany(j => j.IsMerged ? j.Parts : [j.SourcePath]).ToList();
+            }
             lock (_reservedOutputs)
             {
+                ReleaseReservation(job);
                 output = OutputPathResolver.Resolve(new OutputRequest
                 {
                     SourcePath = job.SourcePath,
@@ -369,8 +430,11 @@ public sealed class BatchEngine
                     Preset = job.Preset,
                     Settings = s,
                     Media = media,
-                    OtherParts = job.IsMerged ? job.Parts.Skip(1).ToList() : []
+                    OtherParts = job.IsMerged ? job.Parts.Skip(1).ToList() : [],
+                    OtherSources = otherSources,
+                    Counter = counter
                 }, options, reserved: _reservedOutputs);
+                if (output is not null) _reservedByJob[job.Id] = output;
             }
             if (output is null)
             {
@@ -577,7 +641,7 @@ public sealed class BatchEngine
             if (options.PreserveFileDates)
             {
                 try { created = File.GetCreationTime(job.SourcePath); written = File.GetLastWriteTime(job.SourcePath); }
-                catch (IOException) { }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
 
             var sourceHandled = false;
@@ -587,6 +651,7 @@ public sealed class BatchEngine
                 var sameFile = OutputPathResolver.PathEquals(output, job.SourcePath);
                 var aside = SetAside(job.SourcePath, options, keepMeansRename: true);
                 job.AppendLog(aside.Message);
+                RememberOwnFile(aside.MovedTo);
                 if (!aside.Ok && sameFile)
                 {
                     job.Error = Loc.T("Orijinal dosya kenara alınamadığı için çıktı yerine konmadı: ") + aside.Message;
@@ -617,8 +682,10 @@ public sealed class BatchEngine
                     File.SetCreationTime(output, created.Value);
                     File.SetLastWriteTime(output, written.Value);
                 }
-                catch (IOException) { }
+                // Çıktı hazır ve yerinde; tarihi yazılamadı diye (ağ sürücüsü, yetki) iş başarısız sayılmaz.
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
+            RememberOwnFile(output);
 
             job.OutputSize = new FileInfo(output).Length;
             if (!sourceHandled) ApplySourceAction(job, options);
@@ -647,6 +714,7 @@ public sealed class BatchEngine
             _jobCts.TryRemove(job.Id, out _);
             _processes.TryRemove(job.Id, out _);
             _running.TryRemove(job.Id, out _);
+            if (job.Status != JobStatus.Completed) ReleaseReservation(job);
             if (tempOutput is not null) TryDelete(tempOutput);
             if (passLog is not null) CleanupPassLogs(passLog);
             if (concatList is not null) TryDelete(concatList);
@@ -812,12 +880,17 @@ public sealed class BatchEngine
             || suffix.StartsWith("turkish.", StringComparison.OrdinalIgnoreCase) || suffix.StartsWith("türkçe.", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void ApplySourceAction(ConversionJob job, BatchOptions o)
+    private void ApplySourceAction(ConversionJob job, BatchOptions o)
     {
         if (o.Source == SourceAction.Keep) return;
         // Birleştirilmiş işte kaynak tek dosya değildir: bütün parçalar aynı işlemi görür.
         IEnumerable<string> sources = job.IsMerged ? job.Parts : [job.SourcePath];
-        foreach (var source in sources) job.AppendLog(SetAside(source, o, keepMeansRename: false).Message);
+        foreach (var source in sources)
+        {
+            var aside = SetAside(source, o, keepMeansRename: false);
+            job.AppendLog(aside.Message);
+            RememberOwnFile(aside.MovedTo);
+        }
     }
 
     /// <summary>
@@ -826,7 +899,7 @@ public sealed class BatchEngine
     /// aynı klasörde <c>ad.orijinal.uzantı</c> adını alır; böylece çıktı onun adını kullanabilir.
     /// Hiçbir durumda dosya kalıcı olarak silinmez.
     /// </summary>
-    internal static (bool Ok, string Message) SetAside(string source, BatchOptions o, bool keepMeansRename)
+    internal static (bool Ok, string Message, string? MovedTo) SetAside(string source, BatchOptions o, bool keepMeansRename)
     {
         try
         {
@@ -839,28 +912,28 @@ public sealed class BatchEngine
                     Directory.CreateDirectory(archive);
                     var target = Unused(Path.Combine(archive, Path.GetFileName(source)));
                     File.Move(source, target);
-                    return (true, Loc.T("Kaynak arşive taşındı: ") + target);
+                    return (true, Loc.T("Kaynak arşive taşındı: ") + target, target);
 
                 case SourceAction.RecycleBin when OperatingSystem.IsWindows():
                     Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(source,
                         Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
                         Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-                    return (true, Loc.T("Kaynak Geri Dönüşüm Kutusu'na gönderildi: ") + Path.GetFileName(source));
+                    return (true, Loc.T("Kaynak Geri Dönüşüm Kutusu'na gönderildi: ") + Path.GetFileName(source), null);
 
                 case SourceAction.RecycleBin:
-                    return (false, Loc.T("Geri Dönüşüm Kutusu yalnızca Windows'ta kullanılabilir."));
+                    return (false, Loc.T("Geri Dönüşüm Kutusu yalnızca Windows'ta kullanılabilir."), null);
 
                 default:
-                    if (!keepMeansRename) return (true, "");
+                    if (!keepMeansRename) return (true, "", null);
                     var renamed = Unused(Path.Combine(Path.GetDirectoryName(source)!,
                         Path.GetFileNameWithoutExtension(source) + Loc.T(".orijinal") + Path.GetExtension(source)));
                     File.Move(source, renamed);
-                    return (true, Loc.T("Orijinal şu adla saklandı: ") + Path.GetFileName(renamed));
+                    return (true, Loc.T("Orijinal şu adla saklandı: ") + Path.GetFileName(renamed), renamed);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
-            return (false, Loc.T("Kaynak dosya taşınamadı: ") + ex.Message);
+            return (false, Loc.T("Kaynak dosya taşınamadı: ") + ex.Message, null);
         }
     }
 

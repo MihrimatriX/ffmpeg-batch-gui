@@ -45,6 +45,14 @@ public sealed partial class ConversionJob : ObservableObject
     /// </summary>
     public double QueuePosition { get; set; }
 
+    /// <summary>Listedeki 1'den başlayan sıra numarası; ad şablonundaki {sayaç} bunu kullanır.</summary>
+    public int ListNumber => (int)Math.Clamp(QueuePosition, 0, int.MaxValue - 1) + 1;
+
+    /// <summary>
+    /// Doluysa çıktı, dışa aktarma düzeni ne olursa olsun bu klasöre yazılır (kendi çıktı klasörü olan izlenen klasör).
+    /// </summary>
+    public string? OutputFolder { get; init; }
+
     [ObservableProperty] private MediaInfo? _media;
     [ObservableProperty] private Preset _preset;
     [ObservableProperty] private EncodeSettings _settings;

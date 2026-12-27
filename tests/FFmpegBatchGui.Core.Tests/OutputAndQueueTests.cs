@@ -42,6 +42,39 @@ public class OutputPathResolverTests
     }
 
     [Fact]
+    public void Overwrite_never_hits_another_job_of_the_same_queue()
+    {
+        var o = new BatchOptions { Destination = DestinationMode.SingleFolder, OutputRoot = Root, Conflict = ConflictPolicy.Overwrite };
+        var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var output = Path.Combine(Root, "Klip_web.webm");
+        // Önceki turun çıktısının üzerine yazılır…
+        Assert.Equal(output, OutputPathResolver.Resolve(Req("Klip.mp4"), o, _ => true, reserved));
+        // …ama aynı kuyruktaki Klip.mov onun yeni çıktısını silmemeli (diskteki eski _2'nin üzerine yazabilir).
+        Assert.Equal(Path.Combine(Root, "Klip_web_2.webm"), OutputPathResolver.Resolve(Req("Klip.mov"), o, _ => true, reserved));
+
+        // "Orijinalin yerine": Klip.mov'un çıktısı, kuyrukta bekleyen Klip.webm kaynağını ezmemeli.
+        o.Destination = DestinationMode.ReplaceSource;
+        var waiting = Path.Combine(Root, "Klip.webm");
+        var r = Req("Klip.mov") with { OtherSources = [waiting] };
+        Assert.Equal(Path.Combine(Root, "Klip_2.webm"), OutputPathResolver.Resolve(r, o, p => p == waiting));
+    }
+
+    [Fact]
+    public void Job_with_its_own_output_folder_ignores_the_general_destination()
+    {
+        var o = new BatchOptions { Destination = DestinationMode.ReplaceSource, OutputRoot = "x", CpuParallel = 3 };
+        var plain = new ConversionJob(Path.Combine(Root, "a.mp4"), Web);
+        Assert.Same(o, o.ForJob(plain));
+
+        var folder = Path.Combine(Root, "Gelen", "Çıktı");
+        var own = o.ForJob(new ConversionJob(Path.Combine(Root, "a.mp4"), Web) { OutputFolder = folder });
+        Assert.Equal(DestinationMode.SingleFolder, own.Destination);
+        Assert.Equal(folder, OutputPathResolver.ResolveDirectory(Req("a.mp4"), own));
+        Assert.Equal(3, own.CpuParallel);
+        Assert.Equal(DestinationMode.ReplaceSource, o.Destination); // genel ayar değişmez
+    }
+
+    [Fact]
     public void Conflict_adds_number_or_skips()
     {
         var o = new BatchOptions { Destination = DestinationMode.SingleFolder, OutputRoot = Root };

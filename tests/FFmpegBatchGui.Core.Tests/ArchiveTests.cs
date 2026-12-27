@@ -151,17 +151,17 @@ public sealed class ArchiveIntegrationTests : IAsyncLifetime
     private readonly FFmpegLocator _locator = new();
     private EncoderCatalog _catalog = EncoderCatalog.SoftwareOnly;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         if (!_locator.IsAvailable) return;
         Directory.CreateDirectory(_dir);
         _catalog = await EncoderCatalog.DetectAsync(_locator.FFmpeg!, CancellationToken.None);
     }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         try { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); } catch (IOException) { }
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     /// <summary>Gürültülü, yüksek bit hızlı kaynak: yeniden kodlanınca belirgin biçimde küçülür.</summary>

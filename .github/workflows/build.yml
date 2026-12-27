@@ -5,14 +5,18 @@ on:
     branches: [ main ]
   pull_request:
 
+# Derleme yalnızca kodu okur; belirteç başka hiçbir şeye yetmesin.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
     # Arayüz testleri gerçek pencere açar; bir iletişim kutusu yanlışlıkla açık kalırsa iş saatlerce beklemesin.
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - name: FFmpeg (entegrasyon testleri için)
@@ -22,7 +26,7 @@ jobs:
         env:
           FFMPEG_BATCH_GUI_SCREENSHOT_DIR: ${{ github.workspace }}\screenshots
         run: dotnet test -c Release --no-build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ekran-goruntuleri
@@ -30,7 +34,7 @@ jobs:
           if-no-files-found: ignore
       - name: Yayınla (tek dosya, win-x64)
         run: dotnet publish src/FFmpegBatchGui.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: FFmpegBatchGui-win-x64
           path: publish
@@ -39,7 +43,7 @@ jobs:
         run: ./tools/build-installer.ps1 -PublishDir publish -OutDir dist
       - name: Kurulum paketini dene (kur, denetle, kaldır)
         run: ./tools/test-installer.ps1 -Installer (Get-ChildItem dist -Filter *-setup.exe).FullName
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: FFmpegBatchGui-kurulum
           path: dist

@@ -345,7 +345,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     /// Dosya ve klasörleri kuyruğa ekler, analiz eder. Kuyruk o sırada çalışıyorsa eklenenler beklemeden
     /// çalışan tura katılır. Eklenen satırları döndürür.
     /// </summary>
-    public async Task<IReadOnlyList<JobViewModel>> AddPathsAsync(IEnumerable<string> paths, Preset? preset = null)
+    /// <param name="outputFolder">Doluysa bu dosyaların çıktısı dışa aktarma ayarı yerine bu klasöre yazılır.</param>
+    public async Task<IReadOnlyList<JobViewModel>> AddPathsAsync(IEnumerable<string> paths, Preset? preset = null, string? outputFolder = null)
     {
         preset ??= _services.Presets.Default(_services.Settings.DefaultPresetId);
         var input = paths.ToList();
@@ -376,7 +377,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         var existing = new HashSet<string>(Jobs.Select(j => j.SourcePath), StringComparer.OrdinalIgnoreCase);
         var added = new List<JobViewModel>();
         foreach (var (file, root) in found)
-            if (existing.Add(file)) added.Add(Add(new ConversionJob(file, preset, root)));
+            if (existing.Add(file)) added.Add(Add(new ConversionJob(file, preset, root) { OutputFolder = outputFolder }));
 
         if (added.Count == 0)
         {
@@ -398,6 +399,16 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             }
         }
         return added;
+    }
+
+    /// <summary>
+    /// Bu dosyanın bitmiş satırını listeden kaldırır (Geçmiş'te durur). İzlenen klasöre aynı adla yeni bir kayıt
+    /// düştüğünde eski satır yüzünden "zaten kuyrukta" sayılmasın diye.
+    /// </summary>
+    public void ForgetFinished(string path)
+    {
+        foreach (var j in Jobs.Where(j => j.Job.IsFinished && !j.Job.IsMerged && string.Equals(j.SourcePath, path, StringComparison.OrdinalIgnoreCase)).ToList())
+            Jobs.Remove(j);
     }
 
     private JobViewModel Add(ConversionJob job)
@@ -1186,14 +1197,14 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     // ------------------------------------------------------------ kalıcılık
 
     /// <param name="Parts">Birleştirilmiş işte bütün parçalar; tek dosyada null (eski kayıtlarda da yoktur).</param>
-    private sealed record SavedJob(string SourcePath, string? SourceRoot, string PresetId, EncodeSettings Settings, bool IsCustomized, List<string>? Parts = null);
+    private sealed record SavedJob(string SourcePath, string? SourceRoot, string PresetId, EncodeSettings Settings, bool IsCustomized, List<string>? Parts = null, string? OutputFolder = null);
 
     public void SaveQueue()
     {
         // Bitenler Geçmiş'te durur; yarım kalan, bekleyen ve sorunlu olanlar bir sonraki açılışta geri gelir.
         var items = Jobs.Where(j => j.Job.Status is not (JobStatus.Completed or JobStatus.Skipped))
                         .Select(j => new SavedJob(j.SourcePath, j.Job.SourceRoot, j.Job.Preset.Id, j.Job.Settings, j.Job.IsCustomized,
-                            j.Job.IsMerged ? j.Job.Parts.ToList() : null))
+                            j.Job.IsMerged ? j.Job.Parts.ToList() : null, j.Job.OutputFolder))
                         .ToList();
         _services.Store.Save("queue.json", items);
     }
@@ -1224,7 +1235,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             foreach (var i in items.Where(i => i.SourcePath is not null && File.Exists(i.SourcePath)))
             {
                 var preset = _services.Presets.Find(i.PresetId) ?? _services.Presets.Default(null);
-                var job = i.Parts is { Count: > 1 } parts ? new ConversionJob(parts, preset) : new ConversionJob(i.SourcePath, preset, i.SourceRoot);
+                var job = i.Parts is { Count: > 1 } parts ? new ConversionJob(parts, preset) : new ConversionJob(i.SourcePath, preset, i.SourceRoot) { OutputFolder = i.OutputFolder };
                 job.Settings = i.Settings ?? preset.Settings.Clone();
                 job.IsCustomized = i.IsCustomized;
                 restored.Add(Add(job));

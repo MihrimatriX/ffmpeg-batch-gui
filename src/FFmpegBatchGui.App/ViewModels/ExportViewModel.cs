@@ -32,6 +32,32 @@ public sealed partial class WatchRuleViewModel : ObservableObject
     public string Folder => Rule.Folder;
     public string OutputText => string.IsNullOrWhiteSpace(Rule.OutputFolder) ? Loc.T("genel dışa aktarma ayarı") : Rule.OutputFolder;
 
+    public bool HasOutputFolder => !string.IsNullOrWhiteSpace(Rule.OutputFolder);
+
+    /// <summary>Boş: genel dışa aktarma ayarı kullanılır.</summary>
+    public string OutputFolder
+    {
+        get => Rule.OutputFolder;
+        set
+        {
+            if (value == Rule.OutputFolder) return;
+            Rule.OutputFolder = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasOutputFolder));
+            OnPropertyChanged(nameof(OutputText));
+            _onChanged();
+        }
+    }
+
+    [RelayCommand]
+    private void BrowseOutput()
+    {
+        var dlg = new OpenFolderDialog { Title = Loc.T("Bu klasörden gelen dosyaların çıktı klasörünü seçin") };
+        if (dlg.ShowDialog() == true) OutputFolder = dlg.FolderName;
+    }
+
+    [RelayCommand] private void ClearOutput() => OutputFolder = "";
+
     [ObservableProperty] private Preset? _preset;
     [ObservableProperty] private bool _enabled;
 
@@ -201,7 +227,6 @@ public sealed partial class ExportViewModel : ObservableObject
         Preview.Clear();
         var jobs = _jobs();
         var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var counter = 1;
         foreach (var j in jobs.Take(3))
         {
             var s = SettingsNormalizer.Normalize(j.Job.Settings, j.Job.Media).Settings;
@@ -213,8 +238,8 @@ public sealed partial class ExportViewModel : ObservableObject
                 Settings = s,
                 Media = j.Job.Media,
                 OtherParts = j.Job.IsMerged ? j.Job.Parts.Skip(1).ToList() : [],
-                Counter = counter++
-            }, O, reserved: reserved);
+                Counter = j.Job.ListNumber
+            }, O.ForJob(j.Job), reserved: reserved);
             Preview.Add(new PathPreview(j.SourcePath, output ?? Loc.T("(atlanacak: aynı adlı dosya var)")));
         }
         if (Preview.Count == 0)

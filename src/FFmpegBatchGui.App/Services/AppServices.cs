@@ -19,7 +19,7 @@ public sealed class AppServices : IDisposable
     public MediaProbe Probe { get; }
     public BatchEngine Engine { get; }
     public HistoryStore History { get; }
-    public WatchFolderService Watch { get; } = new();
+    public WatchFolderService Watch { get; }
     /// <summary>Dosya Gezgini'ndeki sağ tık satırı. Testler kendi kayıt defteri köküyle değiştirir.</summary>
     public ExplorerMenu Explorer { get; init; } = new();
     public EncoderCatalog Encoders { get; private set; } = EncoderCatalog.SoftwareOnly;
@@ -36,6 +36,7 @@ public sealed class AppServices : IDisposable
         Locator = new FFmpegLocator(() => Settings.FFmpegPath, () => Settings.FFprobePath);
         Probe = new MediaProbe(Locator);
         Engine = new BatchEngine(Locator, Probe, () => Encoders);
+        Watch = new WatchFolderService(ignore: Engine.IsOwnFile);
         History = new HistoryStore(Store);
         Engine.JobFinished += job => History.Add(job);
     }

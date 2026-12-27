@@ -1,0 +1,17 @@
+# Paketler ve iş akışı eylemleri için haftalık güncelleme önerileri; birlikte denenebilsinler diye tek PR'da toplanır.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      nuget:
+        patterns: [ '*' ]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: [ '*' ]

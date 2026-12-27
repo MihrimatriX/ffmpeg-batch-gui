@@ -172,8 +172,9 @@ public sealed class JobViewModel : ObservableObject
                     Preset = Job.Preset,
                     Settings = Current.Settings,
                     Media = media,
-                    OtherParts = Job.IsMerged ? Job.Parts.Skip(1).ToList() : []
-                }, _services.Settings.Batch);
+                    OtherParts = Job.IsMerged ? Job.Parts.Skip(1).ToList() : [],
+                    Counter = Job.ListNumber
+                }, _services.Settings.Batch.ForJob(Job));
             }
             catch (Exception ex) when (ex is ArgumentException or System.IO.IOException or NotSupportedException) { return null; }
         }
@@ -181,7 +182,7 @@ public sealed class JobViewModel : ObservableObject
     public string OutputFileName => OutputLocation is { } path ? System.IO.Path.GetFileName(path) : Job.Media is null ? "—" : Loc.T("(atlanacak: aynı adlı dosya var)");
     public string OutputFolder => OutputLocation is { } path ? System.IO.Path.GetDirectoryName(path) ?? "" : "";
     /// <summary>Çıktı kaynağın yerini mi alacak (dışa aktarma düzeni "Orijinalin yerine")?</summary>
-    public bool ReplacesSource => _services.Settings.Batch.Destination == DestinationMode.ReplaceSource && !Job.IsMerged && !Job.IsFinished;
+    public bool ReplacesSource => _services.Settings.Batch.ForJob(Job).Destination == DestinationMode.ReplaceSource && !Job.IsMerged && !Job.IsFinished;
     public string FromText => Job.Media is { Merge: MergeMode.Filter } ? Loc.T("Farklı biçimler") : Job.Media?.ShortDescription ?? "—";
 
     // ---- medya ayrıntıları

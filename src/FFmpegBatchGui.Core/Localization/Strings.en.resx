@@ -4486,4 +4486,16 @@ Yine de çıkılsın mı?</comment>
     <value>e.g. Archive 1080p</value>
     <comment>Örn. Arşiv 1080p</comment>
   </data>
+  <data name="s60EE7A8AD6FC7ACA" xml:space="preserve">
+    <value>Choose the output folder for files coming from this folder</value>
+    <comment>Bu klasörden gelen dosyaların çıktı klasörünü seçin</comment>
+  </data>
+  <data name="s022944F1B8FD8708" xml:space="preserve">
+    <value>Choose output folder</value>
+    <comment>Çıktı klasörünü seç</comment>
+  </data>
+  <data name="s991A439142B97449" xml:space="preserve">
+    <value>Go back to the general export setting</value>
+    <comment>Genel dışa aktarma ayarına dön</comment>
+  </data>
 </root>
