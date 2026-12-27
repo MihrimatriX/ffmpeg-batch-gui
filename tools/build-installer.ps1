@@ -25,6 +25,9 @@ $numeric = ($Version -split '-')[0] + ".0"
 $publish = (Resolve-Path -LiteralPath $PublishDir).Path
 $exe = Join-Path $publish "FFmpegBatchGui.exe"
 if (-not (Test-Path -LiteralPath $exe)) { throw "Yayınlanmış uygulama bulunamadı: $exe" }
+# Kurulum paketi de zip de bu klasörden üretilir; lisans metni olmadan dağıtım yapılmasın.
+$license = Join-Path $publish "LICENSE.txt"
+if (-not (Test-Path -LiteralPath $license)) { throw "Lisans metni yayın klasöründe yok: $license" }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $out = (Resolve-Path -LiteralPath $OutDir).Path
 

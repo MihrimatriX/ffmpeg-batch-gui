@@ -44,6 +44,7 @@ catch {
 }
 
 if (-not (Test-Path -LiteralPath $exe)) { throw "Program kurulmadı: $exe" }
+if (-not (Test-Path -LiteralPath (Join-Path $dir "LICENSE.txt"))) { throw "Lisans metni kurulmadı: $dir\LICENSE.txt" }
 if (-not (Test-Path -LiteralPath $shortcut)) { throw "Başlat menüsü kısayolu yok: $shortcut" }
 if (Get-ChildItem -LiteralPath $dir -Filter *.pdb -Recurse) { throw "Hata ayıklama dosyaları (.pdb) pakete girmiş." }
 
