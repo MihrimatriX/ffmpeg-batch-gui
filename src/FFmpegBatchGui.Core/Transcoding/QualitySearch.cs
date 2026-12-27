@@ -330,7 +330,7 @@ public static class QualitySearch
         return (long)(result.Bytes * Math.Max(0, end - start) / sampled);
     }
 
-    internal static string LastLine(string text) =>
+    public static string LastLine(string text) =>
         text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? Loc.T("ffmpeg bir açıklama yazmadı");
 
     private static double Round(double seconds) => Math.Round(seconds, 3);

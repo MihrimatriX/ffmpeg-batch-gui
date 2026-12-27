@@ -4518,4 +4518,176 @@ Yine de çıkılsın mı?</comment>
     <value>Go back to the general export setting</value>
     <comment>Genel dışa aktarma ayarına dön</comment>
   </data>
+  <data name="s1B8A00AB93E35435" xml:space="preserve">
+    <value>Compare {0}</value>
+    <comment>{0} karşılaştırması</comment>
+  </data>
+  <data name="sEBEC940A8210F72F" xml:space="preserve">
+    <value>Play</value>
+    <comment>Oynat</comment>
+  </data>
+  <data name="sF9569202B52A99F4" xml:space="preserve">
+    <value>The source file will be moved when this job finishes. To keep the conversion safe, the comparison opens once the job is done.</value>
+    <comment>Bu iş bitince kaynak dosya taşınacak. Dönüştürmeyi bozmamak için karşılaştırma iş bitince açılır.</comment>
+  </data>
+  <data name="sCAAFC99E34CCFABA" xml:space="preserve">
+    <value>Comparison failed: </value>
+    <comment>Karşılaştırma yapılamadı: </comment>
+  </data>
+  <data name="s0EA9AAFBE18DC865" xml:space="preserve">
+    <value>The output file was not found; it may have been moved or deleted.</value>
+    <comment>Çıktı dosyası bulunamadı; taşınmış ya da silinmiş olabilir.</comment>
+  </data>
+  <data name="sB650F86D51C33E07" xml:space="preserve">
+    <value>Matching frames…</value>
+    <comment>Kareler eşleniyor…</comment>
+  </data>
+  <data name="sF61320BBDE46DBCE" xml:space="preserve">
+    <value>Encoding a section with the current settings…</value>
+    <comment>Bölüm şimdiki ayarlarla kodlanıyor…</comment>
+  </data>
+  <data name="s746F2D65805E4650" xml:space="preserve">
+    <value>The section could not be encoded: </value>
+    <comment>Bölüm kodlanamadı: </comment>
+  </data>
+  <data name="s3DB3FE0C368A4677" xml:space="preserve">
+    <value>The source file was sent to the Recycle Bin. To compare, restore it and add it again.</value>
+    <comment>Kaynak dosya Geri Dönüşüm Kutusu'na gönderildi. Karşılaştırmak için geri yükleyip yeniden ekleyin.</comment>
+  </data>
+  <data name="s564CE1828CA86118" xml:space="preserve">
+    <value>New (output)</value>
+    <comment>Yeni (çıktı)</comment>
+  </data>
+  <data name="s810AC9BF0BF678B2" xml:space="preserve">
+    <value>New (encoded just now)</value>
+    <comment>Yeni (şimdi kodlandı)</comment>
+  </data>
+  <data name="s3BD41E51DE17C27E" xml:space="preserve">
+    <value>Old: {0}, {1}  →  New: {2}, {3}</value>
+    <comment>Eski: {0}, {1}  →  Yeni: {2}, {3}</comment>
+  </data>
+  <data name="sAB1A747D00525F04" xml:space="preserve">
+    <value>Old: {0}  →  New: {1} · {2}–{3} was encoded with the current settings and plays in a loop</value>
+    <comment>Eski: {0}  →  Yeni: {1} · {2}–{3} arası şimdiki ayarlarla kodlandı ve döngüde oynuyor</comment>
+  </data>
+  <data name="s71526125AF09BAFC" xml:space="preserve">
+    <value>This FFmpeg build has no VMAF measurement (libvmaf). The build installed by the “Download FFmpeg” button on the Settings screen has it.</value>
+    <comment>Bu FFmpeg derlemesinde VMAF ölçümü (libvmaf) yok. Ayarlar ekranındaki “FFmpeg'i indir” düğmesinin kurduğu derlemede vardır.</comment>
+  </data>
+  <data name="sF5CD5E4D689F3B91" xml:space="preserve">
+    <value>Scores how closely the new video matches the old one with VMAF (100 = indistinguishable). Scores appear as they are measured.</value>
+    <comment>Yeni videonun eskisine ne kadar benzediğini VMAF ile puanlar (100 = ayırt edilemez). Puanlar ölçüldükçe görünür.</comment>
+  </data>
+  <data name="s486F28996D555C38" xml:space="preserve">
+    <value>Measuring…</value>
+    <comment>Ölçülüyor…</comment>
+  </data>
+  <data name="sCD35639C503F286A" xml:space="preserve">
+    <value>VMAF could not be measured.</value>
+    <comment>VMAF ölçülemedi.</comment>
+  </data>
+  <data name="sC79BD125B2BA21B8" xml:space="preserve">
+    <value>Average VMAF {0} · {1} · worst spot {2} ({3})</value>
+    <comment>Ortalama VMAF {0} · {1} · en kötü yer {2} ({3})</comment>
+  </data>
+  <data name="s4F613A585D4ACE68" xml:space="preserve">
+    <value>difference is hard to see</value>
+    <comment>fark gözle zor seçilir</comment>
+  </data>
+  <data name="s08F310BB8A76F958" xml:space="preserve">
+    <value>difference may show on a close look</value>
+    <comment>dikkatli bakınca fark görülebilir</comment>
+  </data>
+  <data name="sBCE7C38F4776958F" xml:space="preserve">
+    <value>difference is visible</value>
+    <comment>fark görülür</comment>
+  </data>
+  <data name="s541F830A02C180F6" xml:space="preserve">
+    <value>difference is obvious</value>
+    <comment>fark belirgin</comment>
+  </data>
+  <data name="s0FB2E715452D4B0B" xml:space="preserve">
+    <value>Compare the selected file with the old one</value>
+    <comment>Seçili dosyayı eskisiyle karşılaştır</comment>
+  </data>
+  <data name="s829271854165ADC5" xml:space="preserve">
+    <value>The file must be analyzed before it can be compared.</value>
+    <comment>Karşılaştırma için dosyanın analiz edilmiş olması gerekir.</comment>
+  </data>
+  <data name="s3AD256368D7DF22B" xml:space="preserve">
+    <value>Follow encoding</value>
+    <comment>Kodlamayı izle</comment>
+  </data>
+  <data name="sE365631E920DD0D8" xml:space="preserve">
+    <value>The section shown follows the point the conversion has reached</value>
+    <comment>Gösterilen bölüm, dönüştürmenin o an geldiği yeri izler</comment>
+  </data>
+  <data name="sFC05BFCD8F798375" xml:space="preserve">
+    <value>Side by side</value>
+    <comment>Yan yana</comment>
+  </data>
+  <data name="sD48ECAE8E3D95034" xml:space="preserve">
+    <value>Divider</value>
+    <comment>Bölme çizgisi</comment>
+  </data>
+  <data name="sDD8F12F3D8169496" xml:space="preserve">
+    <value>Old video</value>
+    <comment>Eski video</comment>
+  </data>
+  <data name="s30B10130936143B9" xml:space="preserve">
+    <value>New video</value>
+    <comment>Yeni video</comment>
+  </data>
+  <data name="s174075DE54AD4B8A" xml:space="preserve">
+    <value>Drag the line: old video on the left, new on the right</value>
+    <comment>Çizgiyi sürükleyin: solu eski, sağı yeni video</comment>
+  </data>
+  <data name="s79CBE4BEC847D2D6" xml:space="preserve">
+    <value>Old (source)</value>
+    <comment>Eski (kaynak)</comment>
+  </data>
+  <data name="s1B3CAEC5EE864874" xml:space="preserve">
+    <value>Plays or pauses (Space). When paused, frames are shown at full resolution.</value>
+    <comment>Oynatır ya da duraklatır (Boşluk). Durunca kareler tam çözünürlükte gösterilir.</comment>
+  </data>
+  <data name="s69B4246D06726569" xml:space="preserve">
+    <value>−1 frame</value>
+    <comment>−1 kare</comment>
+  </data>
+  <data name="s3DFBB8DCDFD79593" xml:space="preserve">
+    <value>+1 frame</value>
+    <comment>+1 kare</comment>
+  </data>
+  <data name="s8EB67FF23A055126" xml:space="preserve">
+    <value>One frame back (,)</value>
+    <comment>Bir kare geri (,)</comment>
+  </data>
+  <data name="s59131EBE95FC0410" xml:space="preserve">
+    <value>One frame forward (.)</value>
+    <comment>Bir kare ileri (.)</comment>
+  </data>
+  <data name="s1D3781A22C6B6EC4" xml:space="preserve">
+    <value>Measure quality</value>
+    <comment>Kaliteyi ölç</comment>
+  </data>
+  <data name="s666D61BC43B21CC2" xml:space="preserve">
+    <value>Stop measuring</value>
+    <comment>Ölçümü durdur</comment>
+  </data>
+  <data name="sB0B0A2A81F69EC03" xml:space="preserve">
+    <value>Compare with the old one…</value>
+    <comment>Eskisiyle karşılaştır…</comment>
+  </data>
+  <data name="s33E3366FE397F1D0" xml:space="preserve">
+    <value>Compare with the old one</value>
+    <comment>Eskisiyle karşılaştır</comment>
+  </data>
+  <data name="sEAC79FEE87C1B7E1" xml:space="preserve">
+    <value>Plays the old and new video side by side, in sync (Ctrl+E)</value>
+    <comment>Eski ve yeni videoyu yan yana, aynı anda oynatır (Ctrl+E)</comment>
+  </data>
+  <data name="sB32562C5E6909685" xml:space="preserve">
+    <value>The source file is no longer there; the old video to compare with was not found.</value>
+    <comment>Kaynak dosya artık yerinde değil; karşılaştırılacak eski video bulunamadı.</comment>
+  </data>
 </root>

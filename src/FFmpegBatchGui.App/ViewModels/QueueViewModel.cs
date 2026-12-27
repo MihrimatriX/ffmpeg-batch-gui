@@ -823,6 +823,22 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         _ = page.RenderAsync();
     }
 
+    /// <summary>Eski ve yeni videoyu yan yana oynatan sayfayı açar.</summary>
+    [RelayCommand]
+    private void OpenCompare(object? row)
+    {
+        if ((row as JobViewModel ?? SelectedJob) is not { } vm) return;
+        SelectedJob = vm;
+        if (vm.Job.Media is null)
+        {
+            _nav.ShowBanner(Loc.T("Karşılaştırma için dosyanın analiz edilmiş olması gerekir."), BannerKind.Info);
+            return;
+        }
+        var page = new CompareViewModel(_services, _nav, vm);
+        _nav.Navigate(page);
+        _ = page.StartAsync();
+    }
+
     [RelayCommand] private void ToggleCommand() => ShowCommand = !ShowCommand;
 
     [RelayCommand]

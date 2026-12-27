@@ -652,6 +652,7 @@ public sealed class BatchEngine
                 var aside = SetAside(job.SourcePath, options, keepMeansRename: true);
                 job.AppendLog(aside.Message);
                 RememberOwnFile(aside.MovedTo);
+                (job.SourceMovedTo, job.SourceSetAside) = (aside.MovedTo, aside.Ok);
                 if (!aside.Ok && sameFile)
                 {
                     job.Error = Loc.T("Orijinal dosya kenara alınamadığı için çıktı yerine konmadı: ") + aside.Message;
@@ -798,6 +799,7 @@ public sealed class BatchEngine
             }
 
             s.Video.Quality = found.Quality;
+            job.FoundQuality = found.Quality;
             job.EncoderUsed = $"{request.Encoder!.Name} · {scale.Label} {found.Quality}";
             var estimated = QualitySearch.EstimateVideoBytes(found, samples, s, request.Media);
             var megabytes = estimated / 1048576.0;
@@ -890,6 +892,9 @@ public sealed class BatchEngine
             var aside = SetAside(source, o, keepMeansRename: false);
             job.AppendLog(aside.Message);
             RememberOwnFile(aside.MovedTo);
+            if (!aside.Ok) continue;
+            job.SourceSetAside = true;
+            if (!job.IsMerged) job.SourceMovedTo = aside.MovedTo;
         }
     }
 

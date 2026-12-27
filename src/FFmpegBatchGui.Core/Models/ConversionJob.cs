@@ -70,8 +70,17 @@ public sealed partial class ConversionJob : ObservableObject
     /// <summary>Önerilen düzeltme tek tıkla uygulanabiliyorsa ne yapılacağı.</summary>
     [ObservableProperty] private FixAction _fixAction;
     [ObservableProperty] private string? _outputPath;
+    /// <summary>
+    /// İş bitince kaynak kenara alındıysa yeni yeri (arşiv klasörü ya da ".orijinal" adı); yerindeyse null. Orijinalin
+    /// yerine yazılan işte <see cref="SourcePath"/> artık çıktının kendisidir; eski video yalnızca buradan bulunur.
+    /// </summary>
+    [ObservableProperty] private string? _sourceMovedTo;
+    /// <summary>İş bitince kaynak eski yerinden alındı mı (taşındı ya da geri dönüşüme gönderildi)?</summary>
+    [ObservableProperty] private bool _sourceSetAside;
     [ObservableProperty] private long _outputSize;
     [ObservableProperty] private string? _encoderUsed;
+    /// <summary>"Hedef kalite" aramasının bulduğu kalite değeri; arama yapılmadıysa null.</summary>
+    [ObservableProperty] private int? _foundQuality;
     [ObservableProperty] private string? _thumbnailPath;
     [ObservableProperty] private DateTime? _startedAt;
     [ObservableProperty] private DateTime? _finishedAt;
@@ -110,7 +119,7 @@ public sealed partial class ConversionJob : ObservableObject
     public void ResetForRun()
     {
         Progress = 0; Fps = 0; Speed = 0; Remaining = null; Error = null; SuggestedFix = null; FixAction = FixAction.None;
-        OutputSize = 0; OutputPath = null; StartedAt = null; FinishedAt = null; Phase = null; Command = "";
+        OutputSize = 0; OutputPath = null; SourceMovedTo = null; SourceSetAside = false; FoundQuality = null; StartedAt = null; FinishedAt = null; Phase = null; Command = "";
     }
 
     /// <param name="keepTrim">Dosyaya özel kesim noktaları kalsın mı? (Toplu uygulamada kalır, "Ön ayara sıfırla"da silinir.)</param>
