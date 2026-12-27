@@ -9,5 +9,10 @@
     <Version>0.1.0</Version>
     <!-- Linux/macOS'ta da derlenebilsin (çalıştırma yalnızca Windows'ta) -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- Güvenlik denetimi: doğrudan ve dolaylı paketlerde bilinen bir açık (NU1901–NU1904) varsa derleme durur. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
   </PropertyGroup>
 </Project>

@@ -18,7 +18,7 @@ public sealed class MergeIntegrationTests : IAsyncLifetime
     private readonly FFmpegLocator _locator = new();
     private string _a = "", _b = "", _vertical = "", _silent = "", _mp3 = "", _flac = "";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         if (!_locator.IsAvailable) return;
         Directory.CreateDirectory(_dir);
@@ -51,10 +51,10 @@ public sealed class MergeIntegrationTests : IAsyncLifetime
         Assert.True(code == 0, err);
     }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         try { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); } catch (IOException) { }
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     private async Task<(BatchEngine Engine, MediaProbe Probe)> CreateEngine()

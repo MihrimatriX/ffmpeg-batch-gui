@@ -1,20 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- xUnit v3: test projesi kendi başına çalışan bir programdır. -->
+    <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
-    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- xUnit1051: testler iptal belirtecini bilerek kendileri seçer (CancellationToken.None). -->
+    <NoWarn>$(NoWarn);WPF0001;xUnit1051</NoWarn>
     <!-- Gerçek pencere açan testler: yalnızca Windows'ta çalışır. Linux/macOS'ta proje derlenir ama "dotnet test" atlar. -->
     <IsTestProject Condition="'$(OS)' != 'Windows_NT'">false</IsTestProject>
+    <IsTestingPlatformApplication Condition="'$(OS)' != 'Windows_NT'">false</IsTestingPlatformApplication>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
-    <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 
   <ItemGroup>

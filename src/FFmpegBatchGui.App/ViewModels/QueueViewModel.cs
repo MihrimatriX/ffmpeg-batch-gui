@@ -345,7 +345,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     /// Dosya ve klasörleri kuyruğa ekler, analiz eder. Kuyruk o sırada çalışıyorsa eklenenler beklemeden
     /// çalışan tura katılır. Eklenen satırları döndürür.
     /// </summary>
-    public async Task<IReadOnlyList<JobViewModel>> AddPathsAsync(IEnumerable<string> paths, Preset? preset = null)
+    /// <param name="outputFolder">Doluysa bu dosyaların çıktısı dışa aktarma ayarı yerine bu klasöre yazılır.</param>
+    public async Task<IReadOnlyList<JobViewModel>> AddPathsAsync(IEnumerable<string> paths, Preset? preset = null, string? outputFolder = null)
     {
         preset ??= _services.Presets.Default(_services.Settings.DefaultPresetId);
         var input = paths.ToList();
@@ -376,7 +377,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         var existing = new HashSet<string>(Jobs.Select(j => j.SourcePath), StringComparer.OrdinalIgnoreCase);
         var added = new List<JobViewModel>();
         foreach (var (file, root) in found)
-            if (existing.Add(file)) added.Add(Add(new ConversionJob(file, preset, root)));
+            if (existing.Add(file)) added.Add(Add(new ConversionJob(file, preset, root) { OutputFolder = outputFolder }));
 
         if (added.Count == 0)
         {
@@ -398,6 +399,16 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             }
         }
         return added;
+    }
+
+    /// <summary>
+    /// Bu dosyanın bitmiş satırını listeden kaldırır (Geçmiş'te durur). İzlenen klasöre aynı adla yeni bir kayıt
+    /// düştüğünde eski satır yüzünden "zaten kuyrukta" sayılmasın diye.
+    /// </summary>
+    public void ForgetFinished(string path)
+    {
+        foreach (var j in Jobs.Where(j => j.Job.IsFinished && !j.Job.IsMerged && string.Equals(j.SourcePath, path, StringComparison.OrdinalIgnoreCase)).ToList())
+            Jobs.Remove(j);
     }
 
     private JobViewModel Add(ConversionJob job)
@@ -584,9 +595,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             foreach (var j in targets)
             {
                 if (!j.CanEdit) { blocked++; continue; }
-                j.Job.ApplyPreset(value);
                 j.MarkEdited();
-                j.Job.IsCustomized = false;
+                j.Job.ApplyPreset(value, keepTrim: true);
                 j.Refresh();
             }
             if (blocked > 0) _nav.ShowBanner(Loc.T("Dönüştürülmekte olan dosyanın ön ayarı değiştirilemez."), BannerKind.Info);
@@ -624,7 +634,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         var count = 0;
         foreach (var j in Jobs.Where(j => j.CanEdit && !j.Job.IsFinished))
         {
-            j.Job.ApplyPreset(preset);
+            j.Job.ApplyPreset(preset, keepTrim: true);
             j.Refresh();
             count++;
         }
@@ -737,14 +747,61 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             _nav.ShowBanner(Loc.T("Dönüştürülmekte olan dosyanın ayarları değiştirilemez. Önce durdurun ya da bitmesini bekleyin."), BannerKind.Info);
             return;
         }
+        var selected = _selection.ToList();
         var page = new SettingsViewModel(_services, _nav, Loc.T("{0} için ayarlar", vm.FileName),
             Loc.T("Ön ayar: {0} · değişiklikler yalnızca bu dosyaya uygulanır", vm.Job.Preset.Name),
             () => vm.Job.Settings, vm.Job.Media,
             () => { if (vm.CanEdit) vm.MarkEdited(); ScheduleSave(); },
-            Jobs.ToList(),
             job: vm,
+            applyToAll: () => CopySettings(vm, Jobs.Where(j => j.Job.Status is not (JobStatus.Completed or JobStatus.Skipped))),
+            applyToSelected: selected.Count > 1 && selected.Contains(vm) ? () => CopySettings(vm, selected.Where(Jobs.Contains)) : null,
+            selectedCount: selected.Count,
             openPreview: vm.Job.Media is { HasVideo: true } ? () => OpenPreviewFor(vm, fromSettings: true) : null);
         _nav.Navigate(page);
+    }
+
+    /// <summary>
+    /// Bir dosyanın ayarlarını ötekilere verir (kesim noktaları hariç). Sorunlu ve iptal edilmiş dosyalar da
+    /// yeni ayarlarla "Hazır"a döner: "Tümünü başlat" onları da çalıştırır, eski ayarla kalmamalılar.
+    /// </summary>
+    private void CopySettings(JobViewModel source, IEnumerable<JobViewModel> targets)
+    {
+        var others = targets.Where(j => !ReferenceEquals(j, source)).ToList();
+        var rows = others.Where(j => j.CanEdit).ToList();
+        var busy = others.Count - rows.Count;
+        if (rows.Count == 0)
+        {
+            _nav.ShowBanner(Loc.T("Uygulanacak başka dosya yok."), BannerKind.Info);
+            return;
+        }
+        var before = rows.Select(j => (Row: j, j.Job.Preset, j.Job.Settings, j.Job.IsCustomized)).ToList();
+        foreach (var j in rows)
+        {
+            j.MarkEdited();
+            j.Job.CopySettingsFrom(source.Job);
+            j.Refresh();
+        }
+        Changed();
+        var text = Loc.T("Ayarlar {0} dosyaya daha uygulandı.", rows.Count);
+        if (busy > 0) text += " " + Loc.T("Dönüştürülmekte olan {0} dosya değişmedi.", busy);
+        _nav.ShowBanner(text, BannerKind.Success, Loc.T("Geri al"), () =>
+        {
+            foreach (var (row, preset, settings, customized) in before.Where(b => b.Row.CanEdit))
+            {
+                (row.Job.Preset, row.Job.Settings, row.Job.IsCustomized) = (preset, settings, customized);
+                row.Refresh();
+            }
+            Changed();
+        });
+
+        void Changed()
+        {
+            OnPropertyChanged(nameof(SelectedPreset));
+            NotifySelection();
+            BuildQualityLevels();
+            RefreshTotals();
+            ScheduleSave();
+        }
     }
 
     /// <summary>Seçili dosyanın şimdiki ayarlarla nasıl görüneceğini gösteren sayfayı açar ve ilk önizlemeyi başlatır.</summary>
@@ -764,6 +821,22 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         var page = new PreviewViewModel(_services, _nav, vm, openSettings: fromSettings ? null : () => OpenSettingsFor(vm));
         _nav.Navigate(page);
         _ = page.RenderAsync();
+    }
+
+    /// <summary>Eski ve yeni videoyu yan yana oynatan sayfayı açar.</summary>
+    [RelayCommand]
+    private void OpenCompare(object? row)
+    {
+        if ((row as JobViewModel ?? SelectedJob) is not { } vm) return;
+        SelectedJob = vm;
+        if (vm.Job.Media is null)
+        {
+            _nav.ShowBanner(Loc.T("Karşılaştırma için dosyanın analiz edilmiş olması gerekir."), BannerKind.Info);
+            return;
+        }
+        var page = new CompareViewModel(_services, _nav, vm);
+        _nav.Navigate(page);
+        _ = page.StartAsync();
     }
 
     [RelayCommand] private void ToggleCommand() => ShowCommand = !ShowCommand;
@@ -1186,14 +1259,14 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     // ------------------------------------------------------------ kalıcılık
 
     /// <param name="Parts">Birleştirilmiş işte bütün parçalar; tek dosyada null (eski kayıtlarda da yoktur).</param>
-    private sealed record SavedJob(string SourcePath, string? SourceRoot, string PresetId, EncodeSettings Settings, bool IsCustomized, List<string>? Parts = null);
+    private sealed record SavedJob(string SourcePath, string? SourceRoot, string PresetId, EncodeSettings Settings, bool IsCustomized, List<string>? Parts = null, string? OutputFolder = null);
 
     public void SaveQueue()
     {
         // Bitenler Geçmiş'te durur; yarım kalan, bekleyen ve sorunlu olanlar bir sonraki açılışta geri gelir.
         var items = Jobs.Where(j => j.Job.Status is not (JobStatus.Completed or JobStatus.Skipped))
                         .Select(j => new SavedJob(j.SourcePath, j.Job.SourceRoot, j.Job.Preset.Id, j.Job.Settings, j.Job.IsCustomized,
-                            j.Job.IsMerged ? j.Job.Parts.ToList() : null))
+                            j.Job.IsMerged ? j.Job.Parts.ToList() : null, j.Job.OutputFolder))
                         .ToList();
         _services.Store.Save("queue.json", items);
     }
@@ -1224,7 +1297,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             foreach (var i in items.Where(i => i.SourcePath is not null && File.Exists(i.SourcePath)))
             {
                 var preset = _services.Presets.Find(i.PresetId) ?? _services.Presets.Default(null);
-                var job = i.Parts is { Count: > 1 } parts ? new ConversionJob(parts, preset) : new ConversionJob(i.SourcePath, preset, i.SourceRoot);
+                var job = i.Parts is { Count: > 1 } parts ? new ConversionJob(parts, preset) : new ConversionJob(i.SourcePath, preset, i.SourceRoot) { OutputFolder = i.OutputFolder };
                 job.Settings = i.Settings ?? preset.Settings.Clone();
                 job.IsCustomized = i.IsCustomized;
                 restored.Add(Add(job));

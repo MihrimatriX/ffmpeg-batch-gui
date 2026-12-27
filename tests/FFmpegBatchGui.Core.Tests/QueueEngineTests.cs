@@ -134,7 +134,7 @@ public sealed class QueueClips : IAsyncLifetime
     public string Short { get; private set; } = "";
     public EncoderCatalog Catalog { get; private set; } = EncoderCatalog.SoftwareOnly;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         if (!Locator.IsAvailable) return;
         Directory.CreateDirectory(Dir);
@@ -151,10 +151,10 @@ public sealed class QueueClips : IAsyncLifetime
         Assert.True(code == 0, err);
     }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         try { if (Directory.Exists(Dir)) Directory.Delete(Dir, true); } catch (IOException) { }
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 }
 
@@ -300,6 +300,67 @@ public sealed class QueueEngineTests : IClassFixture<QueueClips>
         Assert.Equal(JobStatus.Ready, waiting.Status);
         var outDir = Path.Combine(_dir, "çıktı");
         Assert.Empty(Directory.Exists(outDir) ? Directory.GetFiles(outDir) : []);
+    }
+
+    [FactIfFFmpeg]
+    public async Task Counter_in_the_file_name_follows_the_list()
+    {
+        var options = Options(cpu: 2);
+        options.NameTemplate = "Bölüm {sayaç:000}";
+        var jobs = Enumerable.Range(0, 3).Select(i => ShortJob("s" + i, i)).ToArray();
+        await _engine.RunAsync(jobs, options);
+
+        foreach (var j in jobs) Assert.True(j.Status == JobStatus.Completed, j.Error + "\n" + j.LogText);
+        Assert.Equal(["Bölüm 001", "Bölüm 002", "Bölüm 003"], jobs.Select(j => Path.GetFileNameWithoutExtension(j.OutputPath)));
+    }
+
+    [FactIfFFmpeg]
+    public async Task Retried_job_keeps_its_own_output_name()
+    {
+        // İlk deneme çıktı adı ayrıldıktan sonra başarısız olur; ikincisi aynı adı kullanabilmeli. "Atla" seçiliyken
+        // işin kendi ayırdığı ad "zaten var" sayılırsa yeniden deneme sessizce atlanır.
+        var options = Options();
+        options.OnError = ErrorPolicy.RetryOnce;
+        options.Conflict = ConflictPolicy.Skip;
+        var job = ShortJob("tekrar", 0);
+        job.Settings.Custom.OutputArgs = "-olmayan_secenek 1";
+        job.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ConversionJob.Status) && job.Status == JobStatus.Failed) job.Settings.Custom.OutputArgs = "";
+        };
+        await _engine.RunAsync([job], options);
+
+        Assert.True(job.Status == JobStatus.Completed, job.Error + "\n" + job.LogText);
+        Assert.EndsWith("_tekrar.mp4", job.OutputPath);
+    }
+
+    [FactIfFFmpeg]
+    public async Task Watched_folder_does_not_convert_its_own_output_again()
+    {
+        var folder = Path.Combine(_dir, "izlenen");
+        Directory.CreateDirectory(folder);
+        var options = new BatchOptions { Source = SourceAction.MoveToArchive }; // çıktı ve arşiv izlenen klasörün altında
+        var seen = new List<string>();
+        using var watch = new WatchFolderService(TimeSpan.FromMilliseconds(200), _engine.IsOwnFile);
+        watch.FileReady += (path, _) => { lock (seen) seen.Add(path); };
+        watch.Apply([new WatchFolderRule { Folder = folder }]);
+
+        var source = Path.Combine(folder, "yeni.mp4");
+        File.Copy(_short, source);
+        await Until(() => { lock (seen) return seen.Count == 1; });
+
+        var job = Job(source, Fast, 0);
+        await _engine.RunAsync([job], options);
+        Assert.True(job.Status == JobStatus.Completed, job.Error + "\n" + job.LogText);
+        Assert.StartsWith(folder, job.OutputPath);
+        Assert.True(_engine.IsOwnFile(job.OutputPath!));
+
+        await Task.Delay(3500);
+        lock (seen) Assert.Equal([source], seen);
+
+        // Aynı adın üzerine kullanıcı başka bir dosya koyarsa o artık uygulamanın dosyası değildir.
+        await File.AppendAllTextAsync(job.OutputPath!, "x");
+        Assert.False(_engine.IsOwnFile(job.OutputPath!));
     }
 
     [FactIfFFmpeg]

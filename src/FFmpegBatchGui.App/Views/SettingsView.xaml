@@ -70,12 +70,10 @@
         <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="24,12,24,16">
             <DockPanel>
                 <!-- Arama başlık çubuğundadır (Ctrl+K); burada yalnızca Basit / Uzman seçimi durur -->
-                <Border DockPanel.Dock="Right" VerticalAlignment="Bottom" Background="{DynamicResource SunkenBrush}" CornerRadius="8" Padding="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="16,0,0,0">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton Style="{StaticResource SegmentRadio}" l:Tr.Content="Basit" GroupName="mode" IsChecked="{Binding ExpertMode, Converter={StaticResource Not}}" />
-                        <RadioButton Style="{StaticResource SegmentRadio}" l:Tr.Content="Uzman" GroupName="mode" IsChecked="{Binding ExpertMode}" />
-                    </StackPanel>
-                </Border>
+                <ListBox DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="16,0,0,0" Style="{StaticResource SegmentedList}" SelectedIndex="{Binding ModeIndex}" l:Tr.Name="Ayar kipi">
+                    <ListBoxItem l:Tr.Content="Basit" />
+                    <ListBoxItem l:Tr.Content="Uzman" />
+                </ListBox>
                 <StackPanel>
                     <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-8,0,0,2" Command="{Binding BackCommand}">
                         <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72B;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,7,0" /><TextBlock l:Tr.Text="Geri dön" FontSize="13" /></StackPanel>
@@ -279,7 +277,11 @@
                                     </StackPanel>
                                 </Button>
                             </Grid>
+                            <Button Style="{StaticResource SecondaryButton}" Margin="0,8,0,0" HorizontalAlignment="Stretch" Content="{Binding ApplyToSelectedLabel}"
+                                    l:Tr.ToolTip="Kodlama ve çıktı ayarlarının tamamı aynı olur. Her dosyanın kendi başlangıç ve bitiş noktası korunur."
+                                    Command="{Binding ApplyToSelectedCommand}" Visibility="{Binding CanApplyToSelected, Converter={StaticResource BoolToVis}}" />
                             <Button Style="{StaticResource SecondaryButton}" Margin="0,8,0,0" HorizontalAlignment="Stretch" l:Tr.Content="Kuyruktaki diğer dosyalara da uygula"
+                                    l:Tr.ToolTip="Kodlama ve çıktı ayarlarının tamamı aynı olur. Her dosyanın kendi başlangıç ve bitiş noktası korunur."
                                     Command="{Binding ApplyToAllCommand}" Visibility="{Binding IsJobMode, Converter={StaticResource BoolToVis}}" />
 
                             <WrapPanel Margin="0,8,0,0">

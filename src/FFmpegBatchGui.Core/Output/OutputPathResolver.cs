@@ -18,6 +18,8 @@ public sealed record OutputRequest
     /// hiçbir parçanın üzerine yazılmaz.
     /// </summary>
     public IReadOnlyList<string> OtherParts { get; init; } = [];
+    /// <summary>Aynı kuyruktaki öteki işlerin kaynakları; "üzerine yaz" seçili olsa da üzerlerine yazılmaz.</summary>
+    public IReadOnlyCollection<string> OtherSources { get; init; } = [];
     public int Counter { get; init; } = 1;
     public DateTime Now { get; init; } = DateTime.Now;
 }
@@ -61,13 +63,16 @@ public static partial class OutputPathResolver
         for (var i = 1; IsSource(candidate) && i < 10_000; i++)
             candidate = Path.Combine(dir, $"{name}_{i}{ext}");
 
-        bool Taken(string p) => exists(p) || (reserved?.Contains(p) ?? false);
+        bool Reserved(string p) => (reserved?.Contains(p) ?? false) || r.OtherSources.Any(s => PathEquals(p, s));
+        bool Taken(string p) => exists(p) || Reserved(p);
 
         if (!Taken(candidate)) { reserved?.Add(candidate); return candidate; }
 
         switch (o.Conflict)
         {
-            case ConflictPolicy.Overwrite:
+            // "Üzerine yaz" eski çıktılar içindir. Ad aynı kuyruktaki başka bir işe ayrıldıysa ya da onun kaynağıysa
+            // (film.mov ve film.mkv aynı klasördeyse) üzerine yazmak o işin dosyasını yok eder; numara eklenir.
+            case ConflictPolicy.Overwrite when !Reserved(candidate):
                 reserved?.Add(candidate);
                 return candidate;
             case ConflictPolicy.Skip:
@@ -76,7 +81,8 @@ public static partial class OutputPathResolver
                 for (var i = 2; i < 10_000; i++)
                 {
                     var numbered = Path.Combine(dir, $"{name}_{i}{ext}");
-                    if (!Taken(numbered) && !IsSource(numbered)) { reserved?.Add(numbered); return numbered; }
+                    var busy = o.Conflict == ConflictPolicy.Overwrite ? Reserved(numbered) : Taken(numbered);
+                    if (!busy && !IsSource(numbered)) { reserved?.Add(numbered); return numbered; }
                 }
                 return null;
         }

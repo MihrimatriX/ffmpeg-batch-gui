@@ -458,6 +458,13 @@ public static class ArgumentBuilder
                         else a.AddRange(["-crf", q]);
                         break;
 
+                    case "libaom-av1":
+                        // Varsayılan hız (cpu-used 1) saatler sürer; row-mt olmadan da çekirdeklerin çoğu boş kalır.
+                        a.AddRange(["-cpu-used", vs.Speed switch { SpeedPreset.Fast => "8", SpeedPreset.Slow => "4", _ => "6" }, "-row-mt", "1"]);
+                        if (usesBitrate) a.AddRange(["-b:v", K(bitrateKbps)]);
+                        else a.AddRange(["-crf", q, "-b:v", "0"]);
+                        break;
+
                     case "libvpx-vp9":
                         a.AddRange(["-deadline", "good", "-cpu-used", vs.Speed switch { SpeedPreset.Fast => "4", SpeedPreset.Slow => "1", _ => "2" }, "-row-mt", "1"]);
                         if (usesBitrate) a.AddRange(["-b:v", K(bitrateKbps)]);
@@ -500,7 +507,7 @@ public static class ArgumentBuilder
             var fps = OutputFps(s, v);
             a.AddRange(["-g", Math.Max(1, (int)Math.Round(ks * fps)).ToString(CultureInfo.InvariantCulture)]);
         }
-        if (vs.BFrames is int bf && !intraOnly && name is not ("libvpx-vp9" or "libsvtav1"))
+        if (vs.BFrames is int bf && !intraOnly && name is not ("libvpx-vp9" or "libsvtav1" or "libaom-av1"))
             a.AddRange(["-bf", bf.ToString(CultureInfo.InvariantCulture)]);
         if (!string.IsNullOrWhiteSpace(vs.Profile) && enc.Codec is VideoCodec.H264 or VideoCodec.Hevc)
             a.AddRange(["-profile:v", ProfileFor(name, vs.Profile)]);

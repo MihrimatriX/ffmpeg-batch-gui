@@ -157,7 +157,8 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     private readonly INavigator _nav;
     private readonly Func<EncodeSettings> _target;
     private readonly Action _onChanged;
-    private readonly IReadOnlyList<JobViewModel> _jobs;
+    private readonly Action? _applyToAll;
+    private readonly Action? _applyToSelected;
     private readonly Preset? _preset;
     private readonly JobViewModel? _job;
     private readonly Action? _openPreview;
@@ -169,7 +170,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
 
     public SettingsViewModel(AppServices services, INavigator nav, string title, string subtitle,
                              Func<EncodeSettings> target, MediaInfo? media, Action onChanged,
-                             IReadOnlyList<JobViewModel>? jobs = null, Preset? preset = null,
+                             Preset? preset = null, Action? applyToAll = null, Action? applyToSelected = null, int selectedCount = 0,
                              JobViewModel? job = null, Action? openPreview = null)
     {
         _services = services;
@@ -177,7 +178,9 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
         _target = target;
         _media = media;
         _onChanged = onChanged;
-        _jobs = jobs ?? [];
+        _applyToAll = applyToAll;
+        _applyToSelected = applyToSelected;
+        ApplyToSelectedLabel = Loc.T("Seçili {0} dosyanın hepsine uygula", selectedCount);
         _preset = preset;
         _job = job;
         _openPreview = openPreview;
@@ -235,7 +238,9 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     public string Title { get; }
     public string Subtitle { get; }
     public ObservableCollection<SettingSectionViewModel> Sections { get; } = [];
-    public bool IsJobMode => _jobs.Count > 0;
+    public bool IsJobMode => _applyToAll is not null;
+    public bool CanApplyToSelected => _applyToSelected is not null;
+    public string ApplyToSelectedLabel { get; }
     public bool IsPresetMode => _preset is not null;
     public bool CanPreview => _openPreview is not null;
 
@@ -265,10 +270,18 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
         ? Loc.T("Uzman modunda her ayar ve karşılık gelen FFmpeg bayrağı görünür.")
         : Loc.T("Basit modda en çok kullanılan ayarlar var. Uzman’a geçince gelişmiş ayarlar da açılır; arama ikisini birden tarar.");
 
+    /// <summary>Basit / Uzman seçicisi. Aynı değere bağlı iki radyo düğmesi birbirinin seçimini geri yazıp ikisi de boş kalabiliyordu.</summary>
+    public int ModeIndex
+    {
+        get => ExpertMode ? 1 : 0;
+        set { if (value >= 0) ExpertMode = value == 1; }
+    }
+
     partial void OnExpertModeChanged(bool value)
     {
         _services.Settings.ExpertMode = value;
         OnPropertyChanged(nameof(ModeHint));
+        OnPropertyChanged(nameof(ModeIndex));
         ApplyFilter();
     }
 
@@ -280,8 +293,6 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
 
     partial void OnTrimSummaryChanged(string value) => OnPropertyChanged(nameof(HasTrimSummary));
 
-    [RelayCommand] private void SetBasic() => ExpertMode = false;
-    [RelayCommand] private void SetExpert() => ExpertMode = true;
     [RelayCommand] private void ClearSearch() => SearchText = "";
 
     public void SetActiveSection(SettingSectionViewModel? active)
@@ -358,7 +369,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
         var codec = s.Video.Codec == VideoCodec.None || EncodeSettings.IsAudioOnly(s.Container)
             ? Loc.T("{0} ses", s.Audio.Codec)
             : s.Container == Container.Gif ? Loc.T("256 renk")
-            : $"{s.Video.Codec}{(s.Video.TenBit ? " 10-bit" : "")}";
+            : $"{CodecNames.Pretty(s.Video.Codec)}{(s.Video.TenBit ? " 10-bit" : "")}";
         ResultText = $"{codec} · {s.Container.ToString().ToUpperInvariant()}";
         SourceText = _media is null ? "—" : $"{_media.ShortDescription} · {Format.Bytes(_media.SizeBytes)}";
 
@@ -478,18 +489,6 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
         _nav.ShowBanner(Loc.T("“{0}” ön ayarı kaydedildi.", name), BannerKind.Success);
     }
 
-    [RelayCommand]
-    private void ApplyToAll()
-    {
-        var count = 0;
-        foreach (var j in _jobs.Where(j => !j.Job.IsFinished && j.Job.Status is not JobStatus.Running and not JobStatus.Paused))
-        {
-            if (ReferenceEquals(j.Job.Settings, _target())) continue;
-            j.Job.Settings = _target().Clone();
-            j.Job.IsCustomized = true;
-            j.Refresh();
-            count++;
-        }
-        _nav.ShowBanner(count == 0 ? Loc.T("Uygulanacak başka dosya yok.") : Loc.T("Ayarlar {0} dosyaya daha uygulandı.", count), BannerKind.Success);
-    }
+    [RelayCommand] private void ApplyToAll() => _applyToAll?.Invoke();
+    [RelayCommand] private void ApplyToSelected() => _applyToSelected?.Invoke();
 }

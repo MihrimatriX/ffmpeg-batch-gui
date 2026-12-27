@@ -57,6 +57,16 @@ public sealed class BatchOptions
     public bool OpenOutputFolder { get; set; }
     public bool WriteReport { get; set; }
     public PowerAction Power { get; set; } = PowerAction.None;
+
+    /// <summary>İşin kendi çıktı klasörü varsa ona göre uyarlanmış kopya; yoksa ayarların kendisi.</summary>
+    public BatchOptions ForJob(ConversionJob job)
+    {
+        if (string.IsNullOrWhiteSpace(job.OutputFolder)) return this;
+        var copy = (BatchOptions)MemberwiseClone();
+        copy.Destination = DestinationMode.SingleFolder;
+        copy.OutputRoot = job.OutputFolder;
+        return copy;
+    }
 }
 
 public sealed class WatchFolderRule

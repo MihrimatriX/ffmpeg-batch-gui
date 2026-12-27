@@ -276,6 +276,126 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     }
 
     [Fact]
+    public void Basic_and_expert_switch_always_shows_which_mode_is_on()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("basit-uzman");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            var window = Show(main);
+            try
+            {
+                ListBox Switch() => FindAll<ListBox>(Find<SettingsView>(window)!).Single(l => l.Items.Count == 2 && l.Items[0] is ListBoxItem);
+                void Check(string when, bool expert)
+                {
+                    WpfHost.Pump();
+                    var view = Find<SettingsView>(window)!;
+                    var page = Assert.IsType<SettingsViewModel>(view.DataContext);
+                    var items = FindAll<ListBoxItem>(Switch()).Select(i => (Text: (string)i.Content, i.IsSelected)).ToList();
+                    Assert.True(page.ExpertMode == expert, when + ": kip yanlış.");
+                    Assert.Equal([("Basit", !expert), ("Uzman", expert)], items);
+                }
+
+                main.Queue.SelectedJob = rows[0];
+                main.Queue.OpenSettingsCommand.Execute(null);
+                Check("Açılınca", expert: false);
+                var settings = (SettingsViewModel)Find<SettingsView>(window)!.DataContext;
+                settings.ExpertMode = true;
+                Check("Uzman'a geçince", expert: true);
+                settings.ExpertMode = false;
+                Check("Basit'e dönünce", expert: false);
+
+                // Fareyle seçim
+                ((ListBoxItem)Switch().Items[1]).IsSelected = true;
+                Check("Uzman'a tıklayınca", expert: true);
+                main.GoBack();
+                WpfHost.Pump();
+                main.Queue.OpenSettingsCommand.Execute(null);
+                Check("Yeniden açınca", expert: true);
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Basit / Uzman");
+    }
+
+    [Fact]
+    public void Settings_of_one_file_can_be_applied_to_the_selected_files_or_the_whole_queue()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("hepsine-uygula");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services); // hazır, dönüştürülüyor, sorunlu, bitti, okunamadı
+            var (source, running, failed, done) = (rows[0], rows[1], rows[2], rows[3]);
+            var second = new JobViewModel(new ConversionJob("C:\\Videolar\\ikinci.mov", services.Presets.Find("instagram-reels")!)
+                { Media = FFprobeParser.Parse("C:\\Videolar\\ikinci.mov", VideoJson), Status = JobStatus.Ready }, services);
+            second.Job.Settings.TrimStart = 7;
+            main.Queue.Jobs.Add(second);
+            var window = Show(main);
+            try
+            {
+                SettingsViewModel Open(params JobViewModel[] selection)
+                {
+                    main.Queue.SelectedJob = source;
+                    WpfHost.Pump();
+                    main.Queue.SetSelection(selection);
+                    main.Queue.OpenSettingsCommand.Execute(null);
+                    WpfHost.Pump();
+                    return Assert.IsType<SettingsViewModel>(main.CurrentPage);
+                }
+
+                source.Job.Settings.Video.Codec = VideoCodec.Hevc;
+                source.Job.Settings.Video.Quality = 21;
+                source.Job.Settings.Audio.BitrateKbps = 256;
+                source.Job.Settings.TrimStart = 12;
+                source.Job.Settings.TrimEnd = 30;
+                source.MarkEdited();
+
+                // Yalnızca seçililer
+                var oldPreset = second.Job.Preset;
+                var page = Open(source, second);
+                Assert.True(page.CanApplyToSelected);
+                page.ApplyToSelectedCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Equal((VideoCodec.Hevc, 21, 256), (second.Job.Settings.Video.Codec, second.Job.Settings.Video.Quality, second.Job.Settings.Audio.BitrateKbps));
+                Assert.Equal((7d, null), (second.Job.Settings.TrimStart, second.Job.Settings.TrimEnd)); // kendi kesimi
+                Assert.Same(source.Job.Preset, second.Job.Preset); // çıktı adındaki etiket de aynı
+                Assert.NotEqual(VideoCodec.Hevc, failed.Job.Settings.Video.Codec);
+
+                // Geri al
+                main.BannerActionCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Same(oldPreset, second.Job.Preset);
+                Assert.NotEqual(256, second.Job.Settings.Audio.BitrateKbps);
+                main.GoBack();
+
+                // Bütün kuyruk: sorunlu dosya da yeni ayarla hazır olur; süren ve bitmiş dosyaya dokunulmaz
+                page = Open(source);
+                Assert.False(page.CanApplyToSelected);
+                page.ApplyToAllCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Equal(VideoCodec.Hevc, second.Job.Settings.Video.Codec);
+                Assert.Equal((VideoCodec.Hevc, JobStatus.Ready), (failed.Job.Settings.Video.Codec, failed.Job.Status));
+                Assert.Null(failed.Job.Settings.TrimEnd);
+                Assert.NotEqual(VideoCodec.Hevc, running.Job.Settings.Video.Codec);
+                Assert.Equal(JobStatus.Completed, done.Job.Status);
+                Assert.NotSame(source.Job.Settings, second.Job.Settings); // sonradan birini değiştirmek ötekini etkilemez
+                main.GoBack();
+                WpfHost.Pump();
+
+                // Çoklu seçimde ön ayar değiştirmek de kesimi korur
+                main.Queue.SetSelection([source, second]);
+                main.Queue.SelectedPreset = services.Presets.Find("youtube-1080-h264");
+                Assert.Equal((7d, 12d), (second.Job.Settings.TrimStart, source.Job.Settings.TrimStart));
+                Assert.Equal(source.Job.Preset, second.Job.Preset);
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Hepsine uygula");
+    }
+
+    [Fact]
     public void Preset_box_still_shows_the_preset_after_visiting_another_page()
     {
         // Sayfa değişirken ön ayar listesi boşaltılıp yeniden dolduruluyordu; açılır liste o an seçimini bırakıyor,
@@ -1137,6 +1257,157 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
         AssertNoErrors("Önizleme");
     }
 
+    [FactIfFFmpeg]
+    public void Old_and_new_video_play_in_sync_before_and_after_the_conversion()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("karsilastirma");
+            services.Settings.Batch.Notify = false;
+            var detecting = services.DetectEncodersAsync();
+            PumpUntil(() => detecting.IsCompleted, 90, "Kodlayıcı denetimi");
+            var clip = MakeClip(services, "karşılaştırma klibi.mp4", "testsrc2=s=640x360:r=30:d=6");
+            var main = new MainViewModel(services);
+            var window = Show(main);
+            try
+            {
+                var adding = main.Queue.AddPathsAsync([clip], services.Presets.Find("youtube-1080-h264"));
+                PumpUntil(() => adding.IsCompleted, 90, "Dosya analizi");
+                var row = Assert.Single(adding.GetAwaiter().GetResult());
+                main.Queue.SelectedJob = row;
+
+                // 1. Henüz dönüştürülmemiş dosya: bölüm şimdi kodlanır ve döngüde oynar
+                main.Queue.OpenCompareCommand.Execute(null);
+                var page = Assert.IsType<CompareViewModel>(main.CurrentPage);
+                Assert.True(main.CanGoBack);
+                Assert.True(page.IsBusy);
+                Assert.False(page.CanFollow);
+                PumpUntil(() => page.HasFrames || (!page.IsBusy && page.HasStatus), 180, "İlk karşılaştırma");
+                Assert.True(page.HasFrames, "Karşılaştırma açılmadı: " + page.Status);
+                Assert.Equal("Yeni (şimdi kodlandı)", page.AfterLabel);
+                Assert.Equal((640, 360), (page.Before!.PixelWidth, page.After!.PixelHeight));
+                Assert.True(page.IsPlaying);
+                var first = new WriteableBitmap(page.Before);
+                PumpUntil(() => page.Position > 1, 60, "Oynatma");
+                Assert.True(Difference(page.Before, page.After) < Difference(first, page.Before) / 2, "Eski ile yeni aynı kare değil gibi.");
+
+                // Kare kare: durur, bir kare ilerler, iki taraf yine aynı karededir
+                page.PlayPauseCommand.Execute(null);
+                PumpUntil(() => !page.IsPlaying, 30, "Duraklatma");
+                var stopped = page.Position;
+                page.StepForwardCommand.Execute(null);
+                Assert.Equal(stopped + 1 / 30.0, page.Position, 6);
+
+                // Görünüm: yan yana iki resim ya da bölme çizgisi
+                var view = Find<CompareView>(window)!;
+                var side = (FrameworkElement)view.FindName("SideBySide");
+                var stage = (FrameworkElement)view.FindName("Stage");
+                Assert.Equal((Visibility.Visible, Visibility.Collapsed), (side.Visibility, stage.Visibility));
+                page.LayoutIndex = 1;
+                WpfHost.Pump();
+                Assert.Equal((Visibility.Collapsed, Visibility.Visible), (side.Visibility, stage.Visibility));
+                view.Split = 0.25;
+                Assert.Equal(Math.Round(stage.ActualWidth * 0.25), ((RectangleGeometry)((Image)view.FindName("AfterImage")).Clip).Rect.X);
+
+                page.BackCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Same(main.Queue, main.CurrentPage);
+                Assert.False(page.IsPlaying);
+                PumpUntil(() => Directory.GetDirectories(AppPaths.Temp, "ffbatch_karsilastir_*").Length == 0, 30, "Geçici bölümlerin silinmesi");
+
+                // 2. Dönüştürülmüş dosya: yeni taraf çıktının kendisidir
+                var run = main.Queue.StartJobsAsync([row], quiet: true);
+                PumpUntil(() => run.IsCompleted, 180, "Dönüştürme");
+                Assert.True(row.IsCompleted, row.Job.Error);
+                main.Queue.OpenCompareCommand.Execute(row);
+                page = Assert.IsType<CompareViewModel>(main.CurrentPage);
+                PumpUntil(() => page.HasFrames || (!page.IsBusy && page.HasStatus), 120, "Çıktının karşılaştırılması");
+                Assert.True(page.HasFrames, "Karşılaştırma açılmadı: " + page.Status);
+                Assert.Equal("Yeni (çıktı)", page.AfterLabel);
+                Assert.StartsWith("Eski: ", page.Info);
+                PumpUntil(() => !page.IsPlaying, 60, "Videonun sonu");
+                Assert.InRange(page.Position, 5.5, 6.1);
+                Assert.Equal("", page.Status);
+
+                // Puan: ölçüldükçe çubuklar eklenir, en kötüsü işaretlidir; tıklayınca o ana gidilir
+                if (services.Encoders.CanMeasureVmaf)
+                {
+                    page.ScoreCommand.Execute(null);
+                    Assert.True(page.IsScoring);
+                    PumpUntil(() => !page.IsScoring, 180, "VMAF ölçümü");
+                    Assert.Equal(3, page.Bars.Count);
+                    Assert.Single(page.Bars, b => b.IsWorst);
+                    Assert.StartsWith("Ortalama VMAF ", page.ScoreText);
+                    page.GoToCommand.Execute(page.Bars[1]);
+                    Assert.Equal(page.Bars[1].At, page.Position);
+                    WpfHost.Pump();
+                }
+                main.SelectedNav = main.NavItems.First(n => n.Key == "history");
+                WpfHost.Pump();
+                Assert.False(main.CanGoBack);
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Karşılaştırma");
+    }
+
+    [FactIfFFmpeg]
+    public void Comparison_never_holds_a_source_that_the_running_job_will_move()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("karsilastirma-tasima");
+            var clip = MakeClip(services, "taşınacak klip.mp4", "testsrc2=s=320x180:r=30:d=6");
+            var main = new MainViewModel(services);
+            var window = Show(main);
+            try
+            {
+                var adding = main.Queue.AddPathsAsync([clip], services.Presets.Find("youtube-1080-h264"));
+                PumpUntil(() => adding.IsCompleted, 90, "Dosya analizi");
+                var row = Assert.Single(adding.GetAwaiter().GetResult());
+                main.Queue.OpenCompareCommand.Execute(row);
+                var page = Assert.IsType<CompareViewModel>(main.CurrentPage);
+                PumpUntil(() => page.IsPlaying && page.HasFrames, 120, "Karşılaştırma");
+
+                // Sayfa açıkken kuyruk başladı ve kaynak iş bitince arşive taşınacak: oynatma bırakılır
+                services.Settings.Batch.Source = SourceAction.MoveToArchive;
+                row.Job.Status = JobStatus.Running;
+                PumpUntil(() => !page.IsPlaying, 30, "Kaynağın bırakılması");
+                Assert.Contains("iş bitince açılır", page.Status);
+                PumpUntil(() =>
+                {
+                    try { using var _ = File.Open(clip, FileMode.Open, FileAccess.ReadWrite, FileShare.None); return true; }
+                    catch (IOException) { return false; }
+                }, 15, "Kaynağın serbest kalması");
+
+                // Kaynak yerinde kalacaksa dönüştürme sürerken de bakılabilir; bölüm kodlamanın geldiği yerden alınır
+                services.Settings.Batch.Source = SourceAction.Keep;
+                row.Job.Progress = 0.5;
+                Assert.True(page.CanFollow);
+                page.Following = true;
+                PumpUntil(() => page.IsPlaying, 120, "Kodlamayı izleme");
+                Assert.True(page.Following);
+                page.BackCommand.Execute(null);
+                row.Job.Status = JobStatus.Ready;
+                WpfHost.Pump();
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Karşılaştırma (taşınacak kaynak)");
+    }
+
+    private string MakeClip(AppServices services, string name, string picture)
+    {
+        var folder = Path.Combine(host.DataFolder, "karşılaştırma klipleri");
+        Directory.CreateDirectory(folder);
+        var clip = Path.Combine(folder, name);
+        var made = Task.Run(() => ProcessRunner.CaptureAsync(services.Locator.FFmpeg!,
+            ["-hide_banner", "-y", "-f", "lavfi", "-i", picture, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", clip],
+            CancellationToken.None, TimeSpan.FromMinutes(2))).GetAwaiter().GetResult();
+        Assert.True(made.ExitCode == 0 && File.Exists(clip), "Test klibi üretilemedi:\n" + made.Stderr);
+        return clip;
+    }
+
     [Fact]
     public void Tray_menu_and_tooltip_follow_the_queue()
     {
@@ -1578,6 +1849,12 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     Collect();
                     preview.BackCommand.Execute(null);
                     WpfHost.Pump();
+                    main.Queue.OpenCompareCommand.Execute(rows[0]);
+                    var compare = Assert.IsType<CompareViewModel>(main.CurrentPage);
+                    PumpUntil(() => !compare.IsBusy, 60, "İngilizce karşılaştırma");
+                    Collect();
+                    compare.BackCommand.Execute(null);
+                    WpfHost.Pump();
 
                     Go("export");
                     Go("presets");
@@ -1794,6 +2071,56 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     }
 
     [Fact]
+    public void Watch_rule_can_have_its_own_output_folder()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("izleme-ciktisi");
+            var rule = new WatchFolderRule { Folder = "C:\\Videolar\\Gelen", PresetId = services.Settings.DefaultPresetId, Enabled = false };
+            services.Settings.WatchFolders.Add(rule);
+            var main = new MainViewModel(services);
+            var window = Show(main);
+            try
+            {
+                main.NavigateByKey("export");
+                WpfHost.Pump();
+                var row = Assert.Single(main.Export.WatchRules);
+                Assert.False(row.HasOutputFolder);
+                row.OutputFolder = "C:\\Videolar\\Hazır";
+                WpfHost.Pump();
+                Assert.True(row.HasOutputFolder);
+                Assert.Equal("C:\\Videolar\\Hazır", row.OutputText);
+                Assert.Equal("C:\\Videolar\\Hazır", services.Store.Load("settings.json", () => new AppSettings()).WatchFolders.Single().OutputFolder);
+
+                // Kuraldan gelen iş, genel düzen ne olursa olsun bu klasöre yazılır; yan panel de orayı gösterir.
+                services.Settings.Batch.Destination = DestinationMode.ReplaceSource;
+                var source = "C:\\Videolar\\Gelen\\klip.mp4";
+                var job = new ConversionJob(source, services.Presets.Default(null))
+                {
+                    OutputFolder = rule.OutputFolder, Media = FFprobeParser.Parse(source, VideoJson), Status = JobStatus.Ready
+                };
+                var vm = new JobViewModel(job, services);
+                Assert.Equal("C:\\Videolar\\Hazır", vm.OutputFolder);
+                Assert.False(vm.ReplacesSource);
+
+                row.ClearOutputCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.False(row.HasOutputFolder);
+
+                // Aynı adlı yeni kayıt gelince bitmiş eski satır yolu kapatmaz; bekleyen satıra dokunulmaz.
+                main.Queue.Jobs.Add(vm);
+                main.Queue.ForgetFinished(source);
+                Assert.Single(main.Queue.Jobs);
+                job.Status = JobStatus.Completed;
+                main.Queue.ForgetFinished(source.ToUpperInvariant());
+                Assert.Empty(main.Queue.Jobs);
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("İzleme kuralının çıktı klasörü");
+    }
+
+    [Fact]
     public void Capture_screenshots_when_requested()
     {
         var outDir = Environment.GetEnvironmentVariable("FFMPEG_BATCH_GUI_SCREENSHOT_DIR");
@@ -1806,8 +2133,19 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             if (services.Locator.IsAvailable)
                 Task.Run(services.DetectEncodersAsync).GetAwaiter().GetResult();
 
+            var watchPreset = services.Settings.DefaultPresetId;
+            services.Settings.WatchFolders.Add(new WatchFolderRule { Folder = "D:\\Kamera\\Gelen", PresetId = watchPreset });
+            services.Settings.WatchFolders.Add(new WatchFolderRule { Folder = "D:\\Ekran kayıtları", PresetId = "youtube-1080-h264", OutputFolder = "E:\\Arşiv\\Ekran kayıtları" });
+
             var main = new MainViewModel(services);
             var window = Show(main);
+            // Windows pencereyi ekrandan büyük yapmaz ve derleme makinesinin ekranı küçüktür. İçerik, boyutu
+            // sınırlamayan bir tuvale alınır; görüntüler her makinede uygulamanın varsayılan boyutunda çıkar.
+            var content = (FrameworkElement)window.Content;
+            window.Content = null;
+            content.Width = 1440;
+            content.Height = 900;
+            window.Content = new Canvas { Children = { content } };
             try
             {
                 static void Settle()
@@ -1817,13 +2155,18 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     WpfHost.Pump();
                 }
 
-                void Snap(string fileName, bool jpeg = false)
+                void Snap(string fileName, bool jpeg = false, bool light = false)
                 {
                     Settle();
                     var root = (FrameworkElement)window.FindName("Root");
                     var w = Math.Max(1, (int)Math.Round(root.ActualWidth));
                     var h = Math.Max(1, (int)Math.Round(root.ActualHeight));
-                    var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+                    var rtb = new RenderTargetBitmap(w * 2, h * 2, 192, 192, PixelFormats.Pbgra32); // yüksek çözünürlüklü ekranda da net dursun
+                    // Başlık çubuğu ve şerit saydamdır (arkasında Mica durur); görüntüde yerine Mica'nın temel rengi konur.
+                    var backdrop = new DrawingVisual();
+                    using (var dc = backdrop.RenderOpen())
+                        dc.DrawRectangle(new SolidColorBrush(light ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x20, 0x20, 0x20)), null, new Rect(0, 0, w, h));
+                    rtb.Render(backdrop);
                     rtb.Render(root);
                     BitmapEncoder enc = jpeg ? new JpegBitmapEncoder { QualityLevel = 92 } : new PngBitmapEncoder();
                     enc.Frames.Add(BitmapFrame.Create(rtb));
@@ -1934,7 +2277,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
 
                 // 2. Kuyruk (Açık tema)
                 AppTheme.Apply(ThemeChoice.Light);
-                Snap("kuyruk-acik-tema.png");
+                Snap("kuyruk-acik-tema.png", light: true);
                 AppTheme.Apply(ThemeChoice.Dark);
 
                 // 3. Tüm ayarlar
@@ -1945,6 +2288,12 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 // 4. Dışa aktarma
                 main.NavigateByKey("export");
                 Snap("disa-aktarma.png");
+                WpfHost.Pump();
+                if (Find<ExportView>(window) is { } exportView && Find<ScrollViewer>(exportView) is { } exportScroll)
+                {
+                    exportScroll.ScrollToEnd();
+                    Snap("izlenen-klasorler.png");
+                }
 
                 // 5. Ön ayarlar (hem ★ varsayılan hem Özel rozeti görünür)
                 main.NavigateByKey("presets");
@@ -1996,6 +2345,27 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                                 Snap("onizleme.jpg", jpeg: true);
                             }
                             preview.BackCommand.Execute(null);
+
+                            // 9. Eski ve yeni video yan yana (dönüştürülmüş dosya, VMAF varsa puan şeridiyle)
+                            var detecting = services.DetectEncodersAsync();
+                            PumpUntil(() => detecting.IsCompleted, 90, "Kodlayıcı denetimi");
+                            services.Settings.Batch.Notify = false;
+                            var converting = main.Queue.StartJobsAsync([clipRow], quiet: true);
+                            PumpUntil(() => converting.IsCompleted, 180, "Klibin dönüştürülmesi");
+                            main.CloseBannerCommand.Execute(null);
+                            main.Queue.OpenCompareCommand.Execute(clipRow);
+                            var compare = Assert.IsType<CompareViewModel>(main.CurrentPage);
+                            PumpUntil(() => compare.Position > 2 || (!compare.IsBusy && compare.HasStatus), 120, "Karşılaştırma");
+                            compare.PlayPauseCommand.Execute(null);
+                            if (compare.ScoreCommand.CanExecute(null))
+                            {
+                                compare.ScoreCommand.Execute(null);
+                                PumpUntil(() => !compare.IsScoring, 180, "VMAF ölçümü");
+                            }
+                            Snap("karsilastirma.jpg", jpeg: true);
+                            compare.LayoutIndex = 1;
+                            Snap("karsilastirma-cizgi.jpg", jpeg: true);
+                            compare.BackCommand.Execute(null);
                         }
                     }
                 }

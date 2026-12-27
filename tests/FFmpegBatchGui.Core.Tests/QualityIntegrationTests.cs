@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using FFmpegBatchGui.Core.Models;
@@ -20,7 +21,7 @@ public sealed class FactIfVmafAttribute : FactAttribute
         return EncoderCatalog.ParseFilterList(stdout).Contains("libvmaf");
     });
 
-    public FactIfVmafAttribute()
+    public FactIfVmafAttribute([CallerFilePath] string? file = null, [CallerLineNumber] int line = -1) : base(file, line)
     {
         if (!Available.Value) Skip = "ffmpeg bulunamadı ya da libvmaf ile derlenmemiş";
     }
@@ -37,7 +38,7 @@ public sealed partial class QualityIntegrationTests : IAsyncLifetime
     private readonly FFmpegLocator _locator = new();
     private string _clip = "", _long = "", _partA = "", _partB = "", _logo = "";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         if (!_locator.IsAvailable) return;
         Directory.CreateDirectory(_dir);
@@ -69,10 +70,10 @@ public sealed partial class QualityIntegrationTests : IAsyncLifetime
         Assert.True(code == 0, err);
     }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         try { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); } catch (IOException) { }
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     private async Task<(int ExitCode, string Stderr)> Run(IReadOnlyList<string> args, CancellationToken ct)

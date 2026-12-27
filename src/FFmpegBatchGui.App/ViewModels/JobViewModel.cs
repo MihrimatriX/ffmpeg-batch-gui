@@ -172,8 +172,9 @@ public sealed class JobViewModel : ObservableObject
                     Preset = Job.Preset,
                     Settings = Current.Settings,
                     Media = media,
-                    OtherParts = Job.IsMerged ? Job.Parts.Skip(1).ToList() : []
-                }, _services.Settings.Batch);
+                    OtherParts = Job.IsMerged ? Job.Parts.Skip(1).ToList() : [],
+                    Counter = Job.ListNumber
+                }, _services.Settings.Batch.ForJob(Job));
             }
             catch (Exception ex) when (ex is ArgumentException or System.IO.IOException or NotSupportedException) { return null; }
         }
@@ -181,7 +182,7 @@ public sealed class JobViewModel : ObservableObject
     public string OutputFileName => OutputLocation is { } path ? System.IO.Path.GetFileName(path) : Job.Media is null ? "—" : Loc.T("(atlanacak: aynı adlı dosya var)");
     public string OutputFolder => OutputLocation is { } path ? System.IO.Path.GetDirectoryName(path) ?? "" : "";
     /// <summary>Çıktı kaynağın yerini mi alacak (dışa aktarma düzeni "Orijinalin yerine")?</summary>
-    public bool ReplacesSource => _services.Settings.Batch.Destination == DestinationMode.ReplaceSource && !Job.IsMerged && !Job.IsFinished;
+    public bool ReplacesSource => _services.Settings.Batch.ForJob(Job).Destination == DestinationMode.ReplaceSource && !Job.IsMerged && !Job.IsFinished;
     public string FromText => Job.Media is { Merge: MergeMode.Filter } ? Loc.T("Farklı biçimler") : Job.Media?.ShortDescription ?? "—";
 
     // ---- medya ayrıntıları
@@ -229,11 +230,7 @@ public sealed class JobViewModel : ObservableObject
                 return Loc.T("{0} ses", s.Audio.Codec.ToString().ToUpperInvariant());
             var res = s.Picture.MaxHeight is int h && (Job.Media?.PrimaryVideo?.DisplayHeight ?? 0) > h ? $" {h}p" : "";
             if (s.Container == Core.Models.Container.Gif) return $"GIF{res}";
-            var codec = s.Video.Codec switch
-            {
-                VideoCodec.H264 => "H.264", VideoCodec.Hevc => "HEVC", VideoCodec.Av1 => "AV1", VideoCodec.Vp9 => "VP9",
-                VideoCodec.ProRes => "ProRes", VideoCodec.DnxHr => "DNxHR", VideoCodec.Ffv1 => "FFV1", _ => Loc.T("Kopya")
-            };
+            var codec = CodecNames.Pretty(s.Video.Codec);
             var bit = s.Video.TenBit && s.Video.Codec is VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9 ? " 10-bit" : "";
             var extra = (s.ChangesSpeed ? $" {s.Speed:0.##}×" : "") + (s.Picture.CropAspect is { } aspect ? $" {aspect}" : "");
             return $"{codec}{bit}{res}{extra} · {container}";

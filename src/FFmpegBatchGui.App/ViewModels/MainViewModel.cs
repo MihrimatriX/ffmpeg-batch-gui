@@ -86,7 +86,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         !Queue.IsRunning ? System.Windows.Shell.TaskbarItemProgressState.None
         : Queue.IsPaused ? System.Windows.Shell.TaskbarItemProgressState.Paused
         : System.Windows.Shell.TaskbarItemProgressState.Normal;
-    public bool CanGoBack => _back.Count > 0 && CurrentPage is SettingsViewModel or PreviewViewModel;
+    public bool CanGoBack => _back.Count > 0 && CurrentPage is SettingsViewModel or PreviewViewModel or CompareViewModel;
 
     public string SearchPlaceholder => (CurrentPage as ISearchable)?.SearchPlaceholder ?? Loc.T("Kuyrukta ara");
 
@@ -107,9 +107,13 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
     }
 
     /// <summary>
-    /// Önizleme arka planda kodlama yapıyor olabilir; sayfadan nasıl çıkılırsa çıkılsın (geri, menü, arama) bırakılır.
+    /// Önizleme ve karşılaştırma arka planda kodlama yapıyor olabilir; sayfadan nasıl çıkılırsa çıkılsın (geri, menü, arama) bırakılır.
     /// </summary>
-    partial void OnCurrentPageChanged(object? oldValue, object newValue) => (oldValue as PreviewViewModel)?.Cancel();
+    partial void OnCurrentPageChanged(object? oldValue, object newValue)
+    {
+        (oldValue as PreviewViewModel)?.Cancel();
+        (oldValue as CompareViewModel)?.Cancel();
+    }
 
     partial void OnSelectedNavChanged(NavItem? value)
     {
@@ -310,7 +314,8 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         Application.Current.Dispatcher.BeginInvoke(async () =>
         {
             var preset = _services.Presets.Find(rule.PresetId) ?? _services.Presets.Default(_services.Settings.DefaultPresetId);
-            var added = await Queue.AddPathsAsync([path], preset);
+            Queue.ForgetFinished(path);
+            var added = await Queue.AddPathsAsync([path], preset, rule.OutputFolder);
             if (added.Count == 0) return;
             ShowBanner(Loc.T("İzlenen klasörden eklendi: {0}", Path.GetFileName(path)));
             // Kuyruk çalışıyorsa dosya zaten ona katıldı. Çalışmıyorsa yalnızca bu dosya başlatılır;

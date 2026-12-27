@@ -114,6 +114,14 @@ public sealed record SubtitleStreamInfo
 
 public static class CodecNames
 {
+    /// <summary>Hedef codec'in ekranda yazılan adı ("Av1", "Hevc" gibi kod adları kullanıcıya gösterilmez).</summary>
+    public static string Pretty(VideoCodec codec) => codec switch
+    {
+        VideoCodec.DnxHr => "DNxHR",
+        VideoCodec.Copy => Loc.T("Kopya"),
+        _ => Pretty(codec.ToString().ToLowerInvariant())
+    };
+
     public static string Pretty(string codec) => codec switch
     {
         "h264" => "H.264",

@@ -12,7 +12,7 @@ public sealed record QualityScale(string Label, int Best, int Worst)
     {
         null => null,
         { Name: "libx264" or "libx265" } => new("CRF", 12, 40),
-        { Name: "libsvtav1" } => new("CRF", 16, 56),
+        { Name: "libsvtav1" or "libaom-av1" } => new("CRF", 16, 56),
         { Name: "libvpx-vp9" } => new("CRF", 14, 54),
         // AMF'nin AV1 kodlayıcısında QP 0–255 arasındadır; diğerlerinde 0–51.
         { Name: "av1_amf" } => new("QP", 40, 200),
@@ -330,7 +330,7 @@ public static class QualitySearch
         return (long)(result.Bytes * Math.Max(0, end - start) / sampled);
     }
 
-    internal static string LastLine(string text) =>
+    public static string LastLine(string text) =>
         text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? Loc.T("ffmpeg bir açıklama yazmadı");
 
     private static double Round(double seconds) => Math.Round(seconds, 3);

@@ -12,16 +12,16 @@ public sealed class PreviewTests : IAsyncLifetime
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "ffbatch-oi-" + Guid.NewGuid().ToString("N"));
     private readonly FFmpegLocator _locator = new();
 
-    public Task InitializeAsync()
+    public ValueTask InitializeAsync()
     {
         Directory.CreateDirectory(_dir);
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         try { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); } catch (IOException) { }
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     private static MediaInfo Clip(double seconds, string path = "film.mkv") => FFprobeParser.Parse(path, $$"""

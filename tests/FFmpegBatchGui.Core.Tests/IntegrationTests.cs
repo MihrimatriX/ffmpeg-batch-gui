@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using FFmpegBatchGui.Core.Models;
 using FFmpegBatchGui.Core.Presets;
 using FFmpegBatchGui.Core.Probing;
@@ -10,7 +11,7 @@ namespace FFmpegBatchGui.Core.Tests;
 /// <summary>PATH'te ffmpeg yoksa atlanır.</summary>
 public sealed class FactIfFFmpegAttribute : FactAttribute
 {
-    public FactIfFFmpegAttribute()
+    public FactIfFFmpegAttribute([CallerFilePath] string? file = null, [CallerLineNumber] int line = -1) : base(file, line)
     {
         if (!new FFmpegLocator().IsAvailable) Skip = "ffmpeg/ffprobe PATH'te bulunamadı";
     }
@@ -24,7 +25,7 @@ public sealed class IntegrationTests : IAsyncLifetime
     private string _clip = "";
     private string _letterbox = "";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         if (!_locator.IsAvailable) return;
         Directory.CreateDirectory(Path.Combine(_dir, "Kaynak", "Alt Klasör"));
@@ -44,10 +45,10 @@ public sealed class IntegrationTests : IAsyncLifetime
         Assert.True(code == 0, err);
     }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         try { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); } catch (IOException) { }
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     private async Task<(BatchEngine Engine, MediaProbe Probe)> CreateEngine()
@@ -119,6 +120,74 @@ public sealed class IntegrationTests : IAsyncLifetime
         Assert.Single(archive.Subtitles); // yanındaki .srt MKV'ye eklendi
 
         Assert.Single(Directory.GetFiles(Path.Combine(_dir, "Çıktı", "Alt Klasor"), "rapor_*.csv"));
+    }
+
+    [FactIfFFmpeg]
+    public async Task Default_av1_preset_works_on_a_build_without_svt_av1()
+    {
+        // gyan.dev "essentials" derlemesi böyledir: SVT-AV1 yok, libaom var. Varsayılan ön ayar orada da çalışmalı.
+        var detected = await EncoderCatalog.DetectAsync(_locator.FFmpeg!, CancellationToken.None);
+        if (!detected.Has("libaom-av1")) Assert.Skip("Bu ffmpeg'de libaom-av1 yok");
+        var small = new EncoderCatalog(detected.Available.Where(e => e is not ("libsvtav1" or "av1_nvenc" or "av1_qsv" or "av1_amf")));
+        var probe = new MediaProbe(_locator);
+        var engine = new BatchEngine(_locator, probe, () => small);
+        var job = new ConversionJob(_clip, BuiltInPresets.All.First(p => p.Id == "youtube-4k-av1")) { Status = JobStatus.Ready };
+        job.Settings.TrimEnd = 1;
+
+        await engine.RunAsync([job], new BatchOptions { Destination = DestinationMode.SingleFolder, OutputRoot = Path.Combine(_dir, "aom") });
+
+        Assert.True(job.Status == JobStatus.Completed, job.Error + "\n" + job.LogText);
+        Assert.Contains("-c:v libaom-av1", job.Command);
+        var output = await probe.ProbeAsync(job.OutputPath!, CancellationToken.None);
+        Assert.Equal("av1", output.PrimaryVideo!.Codec);
+        Assert.Equal(10, output.PrimaryVideo.BitDepth);
+    }
+
+    [FactIfFFmpeg]
+    public async Task One_files_settings_give_the_same_kind_of_output_for_a_mixed_batch()
+    {
+        // Birbirine benzemeyen kaynaklar: farklı kapsayıcı, codec, yön, kare hızı; biri sessiz, ikisi aynı adlı.
+        var src = Directory.CreateDirectory(Path.Combine(_dir, "Karışık")).FullName;
+        var sub = Directory.CreateDirectory(Path.Combine(src, "alt")).FullName;
+        string dikey = Path.Combine(src, "dikey.webm"), sessiz = Path.Combine(src, "sessiz.mov"), ayni = Path.Combine(sub, "dikey.mp4");
+        await Task.WhenAll(
+            Gen(["-f", "lavfi", "-i", "testsrc2=s=360x640:r=25:d=3", "-f", "lavfi", "-i", "sine=d=3", "-c:v", "libvpx", "-deadline", "realtime", "-c:a", "libopus", dikey]),
+            Gen(["-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24:d=3", "-c:v", "mpeg4", sessiz]),
+            Gen(["-f", "lavfi", "-i", "testsrc2=s=640x480:r=30:d=3", "-f", "lavfi", "-i", "sine=d=3:r=44100", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", ayni]));
+
+        var (engine, probe) = await CreateEngine();
+        string[] ids = ["youtube-1080-h264", "web-vp9", "prores-422-hq", "audio-mp3"]; // başta hepsi başka ayarda
+        var jobs = new[] { _clip, dikey, sessiz, ayni }.Select((path, i) =>
+            new ConversionJob(path, BuiltInPresets.All.First(p => p.Id == ids[i])) { Status = JobStatus.Ready, QueuePosition = i }).ToList();
+        var first = jobs[0];
+        first.Settings.Container = Container.Mkv;
+        first.Settings.Video.Codec = VideoCodec.Hevc;
+        first.Settings.Video.Backend = EncoderBackend.Cpu;
+        first.Settings.Video.Speed = SpeedPreset.Fast;
+        first.Settings.Picture.MaxHeight = 240;
+        first.Settings.Audio.Codec = AudioCodec.Ac3;
+        first.Settings.Subtitles.Mode = SubtitleMode.Drop;
+        first.Settings.TrimEnd = 1;
+        first.IsCustomized = true;
+        jobs[2].Settings.TrimEnd = 2;
+        foreach (var j in jobs.Skip(1)) j.CopySettingsFrom(first);
+
+        var output = Path.Combine(_dir, "Hepsi");
+        var summary = await engine.RunAsync(jobs, new BatchOptions { Destination = DestinationMode.SingleFolder, OutputRoot = output, CpuParallel = 2 });
+
+        foreach (var j in jobs) Assert.True(j.Status == JobStatus.Completed, $"{j.FileName}: {j.Error}\n{j.LogText}");
+        Assert.Equal(4, summary.Completed);
+        Assert.Equal(4, Directory.GetFiles(output, "*.mkv").Length); // aynı adlılar birbirini ezmedi
+        double[] seconds = [1, 3, 2, 3]; // kesim dosyaya özel
+        for (var i = 0; i < jobs.Count; i++)
+        {
+            Assert.Contains(first.Preset.Tag, Path.GetFileName(jobs[i].OutputPath!));
+            var media = await probe.ProbeAsync(jobs[i].OutputPath!, CancellationToken.None);
+            Assert.Equal("hevc", media.PrimaryVideo!.Codec);
+            Assert.Equal(240, media.PrimaryVideo.Height);
+            Assert.Equal(i == 2 ? [] : ["ac3"], media.Audio.Select(a => a.Codec));
+            Assert.InRange(media.Duration.TotalSeconds, seconds[i] - 0.2, seconds[i] + 0.2);
+        }
     }
 
     [FactIfFFmpeg]

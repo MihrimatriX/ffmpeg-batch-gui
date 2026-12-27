@@ -343,6 +343,7 @@
                             <KeyBinding Key="End" Modifiers="Alt" Command="{Binding MoveCommand}" CommandParameter="bottom" />
                             <KeyBinding Key="M" Modifiers="Control" Command="{Binding MergeSelectedCommand}" />
                             <KeyBinding Key="P" Modifiers="Control" Command="{Binding OpenPreviewCommand}" />
+                            <KeyBinding Key="E" Modifiers="Control" Command="{Binding OpenCompareCommand}" />
                         </ListBox.InputBindings>
                         <ListBox.ContextMenu>
                             <ContextMenu>
@@ -359,6 +360,7 @@
                                 <Separator />
                                 <MenuItem l:Tr.Header="Tüm ayarlar…" Command="{Binding OpenSettingsCommand}" />
                                 <MenuItem l:Tr.Header="Önizle…" Command="{Binding OpenPreviewCommand}" InputGestureText="Ctrl+P" />
+                                <MenuItem l:Tr.Header="Eskisiyle karşılaştır…" Command="{Binding OpenCompareCommand}" InputGestureText="Ctrl+E" />
                                 <MenuItem l:Tr.Header="Kaynağı klasörde göster" Command="{Binding OpenSourceCommand}" />
                                 <MenuItem l:Tr.Header="Çıktıyı klasörde göster" Command="{Binding OpenOutputCommand}" />
                                 <MenuItem l:Tr.Header="Yeniden dönüştürmeye hazırla" Command="{Binding ResetSelectedCommand}" />
@@ -436,6 +438,11 @@
                                                             Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}"
                                                             Command="{Binding DataContext.StopRowCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}">
                                                         <TextBlock Text="&#xE71A;" Style="{StaticResource Icon}" FontSize="11.5" Foreground="{DynamicResource WarningBrush}" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource CompactIconButton}" l:Tr.ToolTip="Eskisiyle karşılaştır…" l:Tr.Name="Eskisiyle karşılaştır"
+                                                            Visibility="{Binding CanPreviewRow, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding DataContext.OpenCompareCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}">
+                                                        <TextBlock Text="&#xE89A;" Style="{StaticResource Icon}" FontSize="13" />
                                                     </Button>
                                                     <Button Style="{StaticResource CompactIconButton}" l:Tr.ToolTip="Önizle…" l:Tr.Name="Önizle"
                                                             Visibility="{Binding CanPreviewRow, Converter={StaticResource BoolToVis}}"
@@ -945,6 +952,10 @@
                                     </Button>
                                 </Grid>
                             </UniformGrid>
+                            <Button Style="{StaticResource SecondaryButton}" Margin="0,8,0,0" HorizontalAlignment="Stretch" Command="{Binding OpenCompareCommand}"
+                                    l:Tr.ToolTip="Eski ve yeni videoyu yan yana, aynı anda oynatır (Ctrl+E)">
+                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE89A;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Eskisiyle karşılaştır…" /></StackPanel>
+                            </Button>
                         </StackPanel>
                     </Border>
                 </Grid>

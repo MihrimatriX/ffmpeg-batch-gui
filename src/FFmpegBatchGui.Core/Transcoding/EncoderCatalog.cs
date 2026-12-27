@@ -20,6 +20,7 @@ public sealed record ResolvedEncoder(string Name, EncoderBackend Backend, VideoC
             "libx264" => Loc.T("x264 · işlemci"),
             "libx265" => Loc.T("x265 · işlemci"),
             "libsvtav1" => Loc.T("SVT-AV1 · işlemci"),
+            "libaom-av1" => Loc.T("libaom-AV1 · işlemci"),
             "libvpx-vp9" => Loc.T("libvpx · işlemci"),
             "prores_ks" => Loc.T("ProRes · işlemci"),
             "ffv1" => Loc.T("FFV1 · işlemci"),
@@ -98,6 +99,9 @@ public sealed class EncoderCatalog
             if (Names.TryGetValue((codec, backend), out var name) && _available.Contains(name))
                 return new ResolvedEncoder(name, backend, codec);
         }
+        // Küçük ("essentials") derlemelerde SVT-AV1 yoktur ama libaom vardır: daha yavaştır, dosya yine AV1'dir.
+        if (codec == VideoCodec.Av1 && _available.Contains("libaom-av1"))
+            return new ResolvedEncoder("libaom-av1", EncoderBackend.Cpu, codec);
         // Hiçbiri doğrulanmadıysa yazılım kodlayıcısını adıyla dene; hata ffmpeg'den anlaşılır biçimde döner.
         return Names.TryGetValue((codec, EncoderBackend.Cpu), out var fallback)
             ? new ResolvedEncoder(fallback, EncoderBackend.Cpu, codec)
