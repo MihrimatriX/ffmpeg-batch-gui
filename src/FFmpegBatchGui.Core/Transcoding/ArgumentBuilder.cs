@@ -107,7 +107,7 @@ public static class ArgumentBuilder
         foreach (var sub in subtitleMaps) a.AddRange(["-map", $"0:{sub.Index}"]);
         if (sidecar is not null) a.AddRange(["-map", "1:0"]);
         // MKV'ye gömülü yazı tipleri: ASS altyazılar bunlar olmadan yanlış görünür.
-        if (!firstPass && s.Container == Container.Mkv && s.Subtitles.Mode == SubtitleMode.Keep && m.AttachmentCount > 0 && subtitleMaps.Count > 0)
+        if (!firstPass && !filterMerge && TrackSelector.KeepsAttachments(s, m))
             a.AddRange(["-map", "0:t"]);
 
         // ---- Video ----

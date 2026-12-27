@@ -149,6 +149,14 @@ public static class TrackSelector
     }
 
     /// <summary>
+    /// Gömülü ek dosyalar (altyazı yazı tipleri, belgeler) çıktıya taşınır mı? Yalnızca MKV ek taşır. Altyazı yoksa ekler
+    /// yalnızca meta veri korunurken alınır: ekin adı ve türü etiketlerinde durur, onlar olmadan MKV yazılamaz.
+    /// </summary>
+    public static bool KeepsAttachments(EncodeSettings s, MediaInfo m) =>
+        m.AttachmentCount > 0 && s.Container == Container.Mkv && s.Subtitles.Mode == SubtitleMode.Keep
+        && (Subtitles(s, m).Count > 0 || (s.Metadata.KeepMetadata && !m.IsMerged));
+
+    /// <summary>
     /// Videoya yakılacak gömülü altyazı ve "subtitles" filtresinin beklediği sıra numarası (dosyadaki tüm altyazı
     /// akışları arasındaki konumu). Yalnızca metin tabanlı altyazı yakılabilir; istenen dil yoksa ilk metin altyazı alınır.
     /// </summary>

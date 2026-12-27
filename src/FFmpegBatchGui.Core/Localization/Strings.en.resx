@@ -4690,4 +4690,16 @@ Yine de çıkılsın mı?</comment>
     <value>The source file is no longer there; the old video to compare with was not found.</value>
     <comment>Kaynak dosya artık yerinde değil; karşılaştırılacak eski video bulunamadı.</comment>
   </data>
+  <data name="s6E58C6CB4EEF9A69" xml:space="preserve">
+    <value>The cover art embedded in the file will not be carried over to the output.</value>
+    <comment>Dosyaya gömülü kapak resmi çıktıya taşınmayacak.</comment>
+  </data>
+  <data name="s8B9848D307336FE0" xml:space="preserve">
+    <value>{0} data {0|stream|streams} in the source (such as camera telemetry or GPS) will not be carried over to the output.</value>
+    <comment>Kaynaktaki {0} veri akışı (kamera telemetrisi, GPS gibi) çıktıya taşınmayacak.</comment>
+  </data>
+  <data name="sB3214A32C7378194" xml:space="preserve">
+    <value>{0} {0|attachment|attachments} embedded in the source (mostly subtitle fonts) will not be carried over to the output; only MKV carries attachments.</value>
+    <comment>Kaynağa gömülü {0} ek dosya (çoğunlukla altyazı yazı tipleri) çıktıya taşınmayacak; ekleri yalnızca MKV taşır.</comment>
+  </data>
 </root>
