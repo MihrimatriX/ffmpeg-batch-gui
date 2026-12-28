@@ -2139,6 +2139,8 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
 
             var main = new MainViewModel(services);
             var window = Show(main);
+            // Görüntü iki kat çözünürlükte çizilir; yazı da pencerenin %200 ölçekte kullandığı kiple yerleşsin.
+            TextOptions.SetTextFormattingMode(window, TextFormattingMode.Ideal);
             // Windows pencereyi ekrandan büyük yapmaz ve derleme makinesinin ekranı küçüktür. İçerik, boyutu
             // sınırlamayan bir tuvale alınır; görüntüler her makinede uygulamanın varsayılan boyutunda çıkar.
             var content = (FrameworkElement)window.Content;

@@ -73,7 +73,7 @@
         </Border>
 
         <!-- Karşılaştırma: solda kaynak, sağda çıktı; çizgi fareyle sürüklenir -->
-        <Border Grid.Row="1" Margin="24,16,24,0" CornerRadius="10" Background="{DynamicResource SunkenBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" ClipToBounds="True">
+        <Border Grid.Row="1" Margin="24,16,24,0" CornerRadius="12" Background="{DynamicResource SunkenBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" ClipToBounds="True">
             <Grid>
                 <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" Focusable="False"
                               Visibility="{Binding HasFrames, Converter={StaticResource BoolToVis}}">

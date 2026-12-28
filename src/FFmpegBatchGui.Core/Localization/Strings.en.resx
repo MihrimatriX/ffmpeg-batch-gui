@@ -4742,4 +4742,8 @@ Yine de çıkılsın mı?</comment>
     <value>{0} {0|attachment|attachments} embedded in the source (mostly subtitle fonts) will not be carried over to the output; only MKV carries attachments.</value>
     <comment>Kaynağa gömülü {0} ek dosya (çoğunlukla altyazı yazı tipleri) çıktıya taşınmayacak; ekleri yalnızca MKV taşır.</comment>
   </data>
+  <data name="sD356DEEDAC55B562" xml:space="preserve">
+    <value>Compare</value>
+    <comment>Karşılaştır</comment>
+  </data>
 </root>

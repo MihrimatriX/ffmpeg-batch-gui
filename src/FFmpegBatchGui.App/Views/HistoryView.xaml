@@ -85,14 +85,14 @@
                 </ListBox.ItemTemplate>
             </ListBox>
 
-            <Border CornerRadius="10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource PanelBrush}" ClipToBounds="True">
+            <Border CornerRadius="12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource PanelBrush}" ClipToBounds="True">
                 <Grid>
                     <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource JobRow}" Background="Transparent" BorderThickness="0" Padding="0"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" l:Tr.Name="Geçmiş">
                         <ListBox.Template>
                             <ControlTemplate TargetType="ListBox">
-                                <ScrollViewer Focusable="False"><ItemsPresenter /></ScrollViewer>
+                                <ScrollViewer Focusable="False"><ItemsPresenter Margin="0,6" /></ScrollViewer>
                             </ControlTemplate>
                         </ListBox.Template>
                         <ListBox.InputBindings>
@@ -132,7 +132,7 @@
                     <!-- Boş durum (hiç kayıt yok) -->
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="40"
                                 Visibility="{Binding HasNoHistory, Converter={StaticResource BoolToVis}}">
-                        <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center">
+                        <Border Width="72" Height="72" CornerRadius="22" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center">
                             <TextBlock Text="&#xE81C;" Style="{StaticResource Icon}" FontSize="26" Foreground="{DynamicResource AccentSoftTextBrush}" HorizontalAlignment="Center" />
                         </Border>
                         <TextBlock l:Tr.Text="Henüz kayıt yok" Style="{StaticResource SectionTitleText}" FontSize="18" HorizontalAlignment="Center" Margin="0,18,0,6" />

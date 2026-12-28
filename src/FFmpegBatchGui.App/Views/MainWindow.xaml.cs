@@ -69,8 +69,22 @@ public partial class MainWindow : Window
             });
         }
         WindowHelper.EnableSnapLayouts(this, MaxButton);
+        ApplyTextMode(System.Windows.Media.VisualTreeHelper.GetDpi(this));
         UpdateMaximizeState();
     }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        ApplyTextMode(newDpi);
+    }
+
+    /// <summary>
+    /// "Display" kipi harfleri tam piksele oturtur: %100 ölçekte keskin durur, yüksek ölçekte harf aralarını bozar.
+    /// %125 ve üstünde yazı tipinin kendi aralıkları ("Ideal") kullanılır.
+    /// </summary>
+    private void ApplyTextMode(DpiScale dpi) => System.Windows.Media.TextOptions.SetTextFormattingMode(this,
+        dpi.DpiScaleX >= 1.25 ? System.Windows.Media.TextFormattingMode.Ideal : System.Windows.Media.TextFormattingMode.Display);
 
     /// <summary>Oturum kapanırken (Windows'u kapat, oturumu kapat) soru sorulmaz.</summary>
     public bool SkipCloseConfirmation { get; set; }

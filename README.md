@@ -37,7 +37,7 @@ Uygulamanın asıl kullanım amacı: eldeki bir video arşivini **en çok sıkı
 ## Arayüz
 
 - **Gezinme şeridi** solda, dardır (simge ve adı); yer dosya listesine kalır. Ayarlar şeridin en altındadır. Arama başlık çubuğundadır (`Ctrl+K`) ve açık olan sayfayı arar: kuyrukta dosya, “Tüm ayarlar”da ayar, geçmişte kayıt.
-- **Kuyruk** iki bölümdür: solda dosyalar (küçük resim, kaynak, çıktı, ilerleme, durum), sağda seçili dosyanın paneli. Paneldeki eylemler (Tüm ayarlar, Önizle, Şimdi dönüştür, Durdur) panelin altına sabittir; içerik kaydırılsa da yerinde durur. Pencere daralınca “Çıktı” sütunu gizlenir ve yer dosya adına kalır. Boş kuyrukta bütün alan bırakma bölgesidir; dışarıdan dosya sürüklenirken ekranın tamamı “buraya bırakın” diye işaretlenir.
+- **Kuyruk** iki bölümdür: solda dosyalar (küçük resim, kaynak, çıktı, ilerleme, durum), sağda seçili dosyanın paneli. Paneldeki eylemler panelin altına sabittir; içerik kaydırılsa da yerinde durur: üstte araçlar (Tüm ayarlar, Önizle, Karşılaştır), altta o an yapılabilecek iş (Şimdi dönüştür; dönüştürülürken Durdur; bitince Çıktıyı göster). Pencere daralınca “Çıktı” sütunu gizlenir ve yer dosya adına kalır. Boş kuyrukta bütün alan bırakma bölgesidir; dışarıdan dosya sürüklenirken ekranın tamamı “buraya bırakın” diye işaretlenir.
 - **Ayar ekranları** aynı düzendedir: solda ayarın adı ve bir satırlık açıklaması, sağda denetimi. Seçenek sayısı azsa hepsi yan yana görünür (tek tıkla seçilir), çoksa açılır listedir.
 - **Bildirimler** altta, ortada belirir; sayfanın düğmelerini örtmez.
 - **Çıktının yeri** yan panelde, dosya adının hemen altında yazar: başlatmadan önce dosyanın nereye ve hangi adla gideceği görülür; orijinalin yerine yazılacaksa ayrıca belirtilir.
