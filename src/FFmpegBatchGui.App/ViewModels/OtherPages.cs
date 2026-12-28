@@ -693,6 +693,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         new("Alt+← / Esc", Loc.T("Alt sayfalardan geri dön")),
         new("Ctrl+O", Loc.T("Kuyruğa dosya ekle")),
         new("Ctrl+Enter", Loc.T("Seçili dosyaları hemen dönüştür")),
+        new("Ctrl+D", Loc.T("Kuyrukta ayrıntı panelini aç veya kapat")),
         new("Ctrl+P", Loc.T("Seçili dosya için Önizleme aç")),
         new("Ctrl+E", Loc.T("Seçili dosyayı eskisiyle karşılaştır")),
         new("Ctrl+M", Loc.T("Seçili dosyaları birleştir")),

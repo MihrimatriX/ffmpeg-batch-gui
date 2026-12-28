@@ -97,6 +97,10 @@ public sealed class AppSettings
     public ThemeChoice Theme { get; set; } = ThemeChoice.Dark;
     /// <summary>Arayüz dili; değişiklik uygulama yeniden açılınca geçerli olur.</summary>
     public AppLanguage Language { get; set; } = AppLanguage.System;
+    /// <summary>Kuyruktaki ayrıntı paneli açık mı? Kapalı başlar: kuyruk sayfanın bütün yüksekliğini kullanır.</summary>
+    public bool QueueDetailsOpen { get; set; }
+    /// <summary>Ayrıntı panelinin, kullanıcının üst kenarını sürükleyerek verdiği yükseklik.</summary>
+    public double QueueDetailsHeight { get; set; } = 240;
 
     /// <summary>Bildirim alanında (sistem tepsisi) simge gösterilir; ilerleme ve bildirimler oradan izlenir.</summary>
     public bool TrayIcon { get; set; } = true;

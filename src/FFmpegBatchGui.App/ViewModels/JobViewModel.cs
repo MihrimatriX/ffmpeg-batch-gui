@@ -53,6 +53,7 @@ public sealed class JobViewModel : ObservableObject
             case nameof(ConversionJob.Command):
                 OnPropertyChanged(nameof(Command));
                 OnPropertyChanged(nameof(CommandText));
+                OnPropertyChanged(nameof(CommandLine));
                 break;
             case nameof(ConversionJob.Media):
             case nameof(ConversionJob.Settings):
@@ -147,6 +148,9 @@ public sealed class JobViewModel : ObservableObject
             return ArgSplitter.ToCommandLine("ffmpeg", args);
         }
     }
+
+    /// <summary>Aynı komut satır sonları olmadan: geniş ve alçak ayrıntı panelinde kaydırmadan okunur.</summary>
+    public string CommandLine => CommandText.Replace("\n  ", " ");
 
     /// <summary>
     /// Bu dosyanın şimdiki ayarları ve seçilecek kodlayıcıyla oluşacak iş; analiz bitmediyse null. Önizleme gibi
@@ -328,6 +332,8 @@ public sealed class JobViewModel : ObservableObject
         : 0;
 
     public string EstimatedText => Job.Status == JobStatus.Completed ? Format.Bytes(Job.OutputSize) + Loc.T(" (gerçek)") : EstimatedBytes > 0 ? "≈ " + Format.Bytes(EstimatedBytes) : "—";
+    /// <summary>Çıktının kaynağa oranı (0–1): ayrıntı panelindeki ikinci boyut çubuğunun uzunluğu.</summary>
+    public double SizeRatio => Job.Media?.SizeBytes is > 0 and var src ? Math.Clamp(EstimatedBytes / (double)src, 0.02, 1) : 0;
     public bool HasSizeDelta => Job.Media?.SizeBytes > 0 && EstimatedBytes > 0;
     public bool IsEstimateLarger => Job.Media?.SizeBytes is > 0 and var src && EstimatedBytes > src;
     public string SizeDeltaText
