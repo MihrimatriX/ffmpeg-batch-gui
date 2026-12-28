@@ -1,0 +1,106 @@
+/* Renkler uygulamanın iki paletinden alınmıştır (Themes/Colors.Dark.xaml ve Colors.Light.xaml). */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f8fb, #15181e);
+  --sunken: light-dark(#e9edf3, #101318);
+  --ink: light-dark(#151a21, #f3f5f8);
+  --ink2: light-dark(#414a57, #c2c8d2);
+  --line: light-dark(#c8d0dc, #3a4250);
+  --track: light-dark(#dae0e9, #303743);
+  --accent: light-dark(#0067c0, #4cc2ff);
+  --on-accent: light-dark(#fff, #0b1a24);
+  --good: light-dark(#17621c, #a6e6a2);
+  --bad: light-dark(#8a3a0c, #ffc2a6);
+}
+* { box-sizing: border-box; min-width: 0 }
+html { scroll-behavior: smooth }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; overflow-x: clip }
+h1, h2, h3, p, ul, dl, dd, figure { margin: 0 }
+h1, h2 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-weight: 650; line-height: 1.08; letter-spacing: -.02em; text-wrap: balance }
+h1 { font-size: clamp(36px, 5.2vw, 64px) }
+h2 { font-size: clamp(28px, 3.4vw, 42px) }
+h3 { font-size: 19px; line-height: 1.3 }
+a { color: inherit; text-underline-offset: 3px }
+a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 6px }
+img { display: block; width: 100%; height: auto }
+code { font-family: "Cascadia Mono", Consolas, monospace; font-size: .9em; overflow-wrap: anywhere }
+.wrap { max-width: 1240px; margin-inline: auto; padding-inline: max(20px, 4vw) }
+.band { padding-block: clamp(56px, 8vw, 112px) }
+.lead { color: var(--ink2); max-width: 62ch; margin-top: 16px }
+
+/* Üst bölüm: uygulamanın vurgu rengi, ekran görüntüsü alttaki bölüme taşar */
+.hero { background: linear-gradient(var(--accent) calc(100% - clamp(90px, 18vw, 260px)), var(--bg) 0) }
+.hero, .get { color: var(--on-accent) }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; padding-block: 18px }
+nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none }
+nav a:hover { text-decoration: underline }
+nav .brand { gap: 12px; font-weight: 650; margin-right: auto }
+.pitch { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 28px 64px; align-items: end; padding-block: clamp(28px, 5vw, 64px) clamp(32px, 4vw, 56px) }
+.pitch p { font-size: 19px }
+.buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px }
+.button { display: inline-flex; align-items: center; min-height: 52px; padding: 10px 22px; border-radius: 8px; border: 2px solid var(--on-accent); font-weight: 650; text-decoration: none }
+.button.main { background: var(--on-accent); color: var(--accent) }
+.button:hover { text-decoration: underline }
+.meta { margin-top: 14px; font-size: 15px !important }
+.shot { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 24px 60px -24px rgb(0 0 0 / .55) }
+
+/* Arşiv küçültmenin dört adımı */
+.steps { list-style: none; padding: 0; margin-top: clamp(32px, 5vw, 64px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 32px }
+.steps p { color: var(--ink2); margin-top: 8px; font-size: 16px }
+.pic { height: 132px; margin-bottom: 20px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; font-size: 14px; border-bottom: 1px solid var(--line); padding-bottom: 16px }
+.bar { height: 26px; border-radius: 5px; background: var(--track); position: relative; overflow: hidden }
+.bar i { position: absolute; inset-block: 0; background: var(--accent) }
+.tries { flex-direction: row; align-items: flex-end; gap: 10px }
+.tries span { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; color: var(--ink2) }
+.tries i { display: block; border-radius: 5px 5px 0 0; background: var(--track); margin-top: 4px }
+.tries .pick { color: var(--ink); font-weight: 650 }
+.tries .pick i { background: var(--accent) }
+.file { display: flex; justify-content: space-between; gap: 12px }
+.good { color: var(--good) }
+.bad { color: var(--bad) }
+
+.sunken { background: var(--sunken) }
+.split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 36px 56px; align-items: center }
+.split + .split { margin-top: clamp(56px, 8vw, 112px) }
+.split.flip { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr) }
+.split.flip .text { order: 2 }
+
+.list { margin-top: clamp(28px, 4vw, 52px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 48px }
+.list dt { font-weight: 650; font-size: 19px }
+.list dd { color: var(--ink2); margin-top: 6px; font-size: 16px }
+
+/* Sık sorulanlar */
+.faq { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 28px 56px; align-items: start }
+details { border-top: 1px solid var(--line) }
+details:last-child { border-bottom: 1px solid var(--line) }
+summary { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 60px; padding-block: 12px; cursor: pointer; font-weight: 650; font-size: 19px; list-style: none }
+summary::-webkit-details-marker { display: none }
+summary::after { content: ""; flex: none; width: 10px; height: 10px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-3px) rotate(45deg) }
+details[open] summary::after { transform: translateY(3px) rotate(225deg) }
+summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px }
+details p, details ul { color: var(--ink2); max-width: 68ch; padding-bottom: 20px }
+details ul { padding-left: 20px; display: grid; gap: 8px }
+details b { color: var(--ink) }
+
+.get { background: var(--accent) }
+.get .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 64px }
+.get ul { padding-left: 20px; display: grid; gap: 12px; align-content: start }
+footer { padding-block: 32px; font-size: 15px; color: var(--ink2) }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 28px }
+footer a { display: inline-flex; align-items: center; min-height: 32px }
+footer p { flex-basis: 100% }
+
+@media (max-width: 960px) {
+  .pitch, .split, .split.flip, .faq, .get .cols { grid-template-columns: minmax(0, 1fr) }
+  .split.flip .text { order: 0 }
+  .steps, .list { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@media (max-width: 600px) {
+  .steps, .list { grid-template-columns: minmax(0, 1fr) }
+  nav { column-gap: 20px }
+  nav .brand { width: 100% }
+  .button { width: 100%; justify-content: center }
+  /* Ekran görüntüsünün tamamı telefonda okunmaz; sol üstü gösterilir */
+  .hero .shot { aspect-ratio: 1; object-fit: cover; object-position: left top }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
