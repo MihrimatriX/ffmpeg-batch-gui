@@ -33,7 +33,7 @@ public sealed class JobViewModel : ObservableObject
         switch (e.PropertyName)
         {
             // Sık gelenler: yalnızca ilgili metinler yenilenir. Hepsini yenilemek her ilerleme satırında
-            // tüm satırı ve yan paneli (komut önizlemesi, boyut tahmini) baştan hesaplatır.
+            // tüm satırı ve ayrıntı kartını (komut önizlemesi, boyut tahmini) baştan hesaplatır.
             case nameof(ConversionJob.LogText):
                 OnPropertyChanged(nameof(LogText));
                 OnPropertyChanged(nameof(HasLog));
@@ -53,6 +53,7 @@ public sealed class JobViewModel : ObservableObject
             case nameof(ConversionJob.Command):
                 OnPropertyChanged(nameof(Command));
                 OnPropertyChanged(nameof(CommandText));
+                OnPropertyChanged(nameof(CommandLine));
                 break;
             case nameof(ConversionJob.Media):
             case nameof(ConversionJob.Settings):
@@ -147,6 +148,9 @@ public sealed class JobViewModel : ObservableObject
             return ArgSplitter.ToCommandLine("ffmpeg", args);
         }
     }
+
+    /// <summary>Aynı komut satır sonları olmadan: geniş ve alçak bir alanda (kuyruğun altındaki kart) kaydırmadan okunur.</summary>
+    public string CommandLine => CommandText.Replace("\n  ", " ");
 
     /// <summary>
     /// Bu dosyanın şimdiki ayarları ve seçilecek kodlayıcıyla oluşacak iş; analiz bitmediyse null. Önizleme gibi

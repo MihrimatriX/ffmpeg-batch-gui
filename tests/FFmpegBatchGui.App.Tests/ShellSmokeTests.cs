@@ -195,15 +195,17 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             var window = Show(main);
             try
             {
-                // Kuyruk: her durumdan satır, yan panel her biri için ayrı ayrı
+                // Kuyruk: her durumdan satır, ayrıntı kartının her sekmesi her biri için ayrı ayrı
                 Assert.NotNull(Find<QueueView>(window));
-                foreach (var row in rows)
+                foreach (var tab in main.Queue.PanelTabs.Reverse())
                 {
-                    main.Queue.SelectedJob = row;
-                    WpfHost.Pump();
+                    main.Queue.SelectedPanelTab = tab;
+                    foreach (var row in rows)
+                    {
+                        main.Queue.SelectedJob = row;
+                        WpfHost.Pump();
+                    }
                 }
-                main.Queue.ToggleCommandCommand.Execute(null);
-                WpfHost.Pump();
                 visited.Add("queue");
 
                 // Tüm ayarlar (dosyaya özel)
@@ -562,7 +564,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     }
 
     [Fact]
-    public void Side_panel_shows_where_the_output_will_be_written()
+    public void Detail_card_shows_where_the_output_will_be_written()
     {
         host.Run(() =>
         {
@@ -583,7 +585,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.False(row.ReplacesSource);
                 Assert.Contains(FindAll<TextBlock>(Find<QueueView>(window)!), t => t.Text == row.OutputFileName && t.IsVisible);
 
-                // Dışa aktarma sayfasında düzen değişir; kuyruğa dönünce panel yenisini gösterir
+                // Dışa aktarma sayfasında düzen değişir; kuyruğa dönünce kart yenisini gösterir
                 main.SelectedNav = main.NavItems.First(n => n.Key == "export");
                 WpfHost.Pump();
                 main.Export.SelectedDestination = main.Export.DestinationOptions.First(x => Equals(x.Value, DestinationMode.ReplaceSource));
@@ -701,6 +703,88 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     }
 
     [Fact]
+    public void Detail_card_sits_below_the_list_and_fits_every_window_size()
+    {
+        host.Run(() =>
+        {
+            using var services = NewServices("ayrinti-karti");
+            var main = new MainViewModel(services);
+            var rows = Fill(main.Queue, services);
+            var window = Show(main);
+            // Derleme makinesinin ekranı küçüktür: içerik, boyutu sınırlamayan bir tuvalde denenir.
+            var content = (FrameworkElement)window.Content;
+            window.Content = null;
+            window.Content = new Canvas { Children = { content } };
+            try
+            {
+                (content.Width, content.Height) = (1440, 900);
+                WpfHost.Pump();
+                var view = Find<QueueView>(window)!;
+                var list = FindAll<ListBox>(view).Single(l => l.ContextMenu is not null);
+                var card = (FrameworkElement)view.FindName("DetailPanel");
+                Rect Bounds(FrameworkElement e) => e.TransformToAncestor(view).TransformBounds(new Rect(e.RenderSize));
+
+                foreach (var (width, height, leastRows) in new[] { (1440d, 900d, 4), (1280d, 720d, 2), (window.MinWidth, window.MinHeight, 2), (2560d, 1400d, 5) })
+                {
+                    (content.Width, content.Height) = (width, height);
+                    foreach (var tab in main.Queue.PanelTabs)
+                    {
+                        main.Queue.SelectedPanelTab = tab;
+                        foreach (var row in rows)
+                        {
+                            main.Queue.SelectedJob = row;
+                            WpfHost.Pump();
+                            var where = $"{width}×{height}, {tab.Key}, {row.FileName}";
+                            var (listBox, cardBox) = (Bounds(list), Bounds(card));
+                            Assert.True(cardBox.Top >= listBox.Bottom, $"{where}: kart listenin altında değil.");
+                            Assert.True(cardBox.Bottom <= view.ActualHeight, $"{where}: kart pencereden taşıyor.");
+                            Assert.True(Math.Abs(cardBox.Width - listBox.Width) < 4, $"{where}: kart listeyle aynı genişlikte değil.");
+                            Assert.True(listBox.Height >= (main.Queue.FFmpegMissing ? leastRows - 1 : leastRows) * 58, $"{where}: listeye {listBox.Height:0} piksel kaldı.");
+                            // Eylemler sekmelerin üstüne binmez, kartın dışına taşmaz
+                            var tabs = FindAll<ListBox>(card).Single(l => ReferenceEquals(l.ItemsSource, main.Queue.PanelTabs));
+                            Assert.True(tabs.ActualHeight < 44, $"{where}: sekmeler ikinci satıra taştı.");
+                            var buttons = FindAll<Button>(card).Where(b => b.IsVisible && Bounds(b).Top < cardBox.Top + 50).Select(Bounds).ToList();
+                            Assert.True(buttons.Count >= 4, $"{where}: üst şeritte {buttons.Count} düğme var.");
+                            Assert.All(buttons, b => Assert.True(b.Left >= Bounds(tabs).Right && b.Right <= cardBox.Right, $"{where}: eylem düğmeleri sığmadı."));
+                        }
+                    }
+                }
+
+                // Komut tek parça akar: geniş kartta satır satır alt alta dizilmez, ama hiçbir argümanı eksilmez
+                Assert.DoesNotContain('\n', rows[0].CommandLine);
+                Assert.Equal(rows[0].CommandText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), rows[0].CommandLine.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+                // Kart kapanınca yer listeye geçer, dosyanın adı ve eylemler kalır; tercih kaydedilir
+                (content.Width, content.Height) = (1440, 900);
+                main.Queue.SelectedJob = rows[0];
+                WpfHost.Pump();
+                var before = list.ActualHeight;
+                main.Queue.TogglePanelCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.True(list.ActualHeight > before + 150);
+                Assert.Contains(FindAll<TextBlock>(card), x => x.IsVisible && x.Text == "hazir.mp4");
+                Assert.False(services.Store.Load("settings.json", () => new AppSettings()).QueuePanelOpen);
+                Assert.False(new MainViewModel(services).Queue.PanelOpen);
+                main.Queue.TogglePanelCommand.Execute(null);
+                WpfHost.Pump();
+                Assert.Equal(before, list.ActualHeight, 1.0);
+
+                // Birden çok dosya seçiliyken tek dosyaya ait sekmeler gizlenir, toplam görünür
+                main.Queue.SelectedPanelTab = main.Queue.PanelTabs.Single(x => x.Key == "log");
+                list.SelectedItems.Clear();
+                foreach (var row in rows.Take(3)) list.SelectedItems.Add(row);
+                WpfHost.Pump();
+                Assert.True(main.Queue.IsMultiSelected);
+                Assert.DoesNotContain(FindAll<ListBox>(card), l => l.IsVisible && ReferenceEquals(l.ItemsSource, main.Queue.PanelTabs));
+                Assert.Contains(FindAll<TextBlock>(card), x => x.IsVisible && x.Text == main.Queue.SelectionText);
+                Assert.Contains(FindAll<TextBlock>(card), x => x.IsVisible && x.Text == main.Queue.MultiSelectionDetail);
+            }
+            finally { window.Close(); }
+        });
+        AssertNoErrors("Ayrıntı kartı");
+    }
+
+    [Fact]
     public void Dragged_rows_land_before_or_after_the_row_under_the_pointer()
     {
         host.Run(() =>
@@ -794,14 +878,15 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             {
                 main.Queue.SelectedJob = rows[0];
                 WpfHost.Pump();
-                var expander = FindAll<Expander>(window).Single(e => Equals(e.Header, "Medya ayrıntıları"));
-                Assert.Equal(Visibility.Visible, expander.Visibility);
-                Assert.False(expander.IsExpanded);          // kapalı başlar: yan panel kalabalıklaşmasın
+                // Kart "Özet" ile açılır; parçalar kendi sekmesindedir
+                ItemsControl? Details() => FindAll<ItemsControl>(window).SingleOrDefault(i => System.Windows.Automation.AutomationProperties.GetName(i) == "Medya ayrıntıları listesi" && i.IsVisible);
+                Assert.Equal("summary", main.Queue.SelectedPanelTab.Key);
+                Assert.Null(Details());
 
-                main.Queue.ShowDetails = true;
+                var media = main.Queue.PanelTabs.Single(x => x.Key == "media");
+                main.Queue.SelectedPanelTab = media;
                 WpfHost.Pump();
-                Assert.True(expander.IsExpanded);
-                var list = FindAll<ItemsControl>(expander).Single(i => System.Windows.Automation.AutomationProperties.GetName(i) == "Medya ayrıntıları listesi");
+                var list = Assert.IsType<ItemsControl>(Details());
                 Assert.Equal(["Dosya", "Video", "Ses", "Altyazı"], list.Items.Cast<MediaDetailRow>().Select(r => r.Label));
                 // Satırlar gerçekten çizildi: etiket solda, ayrıntı sağda
                 var texts = FindAll<TextBlock>(list).Select(t => t.Text).ToList();
@@ -814,7 +899,8 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 // Açık kalır: başka dosyaya geçince o dosyanın ayrıntıları görünür
                 main.Queue.SelectedJob = rows[3];
                 WpfHost.Pump();
-                Assert.True(expander.IsExpanded);
+                Assert.Same(media, main.Queue.SelectedPanelTab);
+                Assert.Same(list, Details());
                 Assert.Same(rows[3].Details, list.ItemsSource);
                 // İlerleme ve durum değişiklikleri listeyi baştan kurdurmaz
                 var before = rows[3].Details;
@@ -825,13 +911,14 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 // Analiz edilemeyen dosyada gösterilecek ayrıntı yoktur
                 main.Queue.SelectedJob = rows[4];
                 WpfHost.Pump();
-                Assert.Equal(Visibility.Collapsed, expander.Visibility);
+                Assert.Null(Details());
+                Assert.Contains(FindAll<TextBlock>(window), x => x.IsVisible && x.Text == "Bu dosyanın ayrıntıları okunamadı ya da henüz okunmadı.");
                 Assert.Empty(rows[4].Details);
 
                 // Analiz sonradan biterse ayrıntılar gelir
                 rows[4].Job.Media = FFprobeParser.Parse(rows[4].Job.SourcePath, VideoJson);
                 WpfHost.Pump();
-                Assert.Equal(Visibility.Visible, expander.Visibility);
+                Assert.Same(list, Details());
                 Assert.Equal(4, list.Items.Count);
             }
             finally { window.Close(); }
@@ -1004,7 +1091,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.Contains("-f concat -safe 0", command);
                 Assert.Contains("hazir_birlesik.mp4", command);
 
-                // Seçim yeni satıra geçer; yan panel parça listesini gösterir
+                // Seçim yeni satıra geçer; ayrıntı kartı parça listesini gösterir
                 Assert.Same(merged, main.Queue.SelectedJob);
                 Assert.True(main.Queue.IsMergedSelected);
                 Assert.False(main.Queue.CanMerge);
@@ -1821,15 +1908,20 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                         Collect();
                     }
 
-                    // Kuyruk: her durumdan satır ve her biri için yan panel
+                    // Kuyruk: her durumdan satır ve her biri için ayrıntı kartının bütün sekmeleri; bir de kart kapalıyken
                     Collect();
-                    foreach (var row in rows)
+                    foreach (var tab in main.Queue.PanelTabs.Reverse())
                     {
-                        main.Queue.SelectedJob = row;
-                        Collect();
+                        main.Queue.SelectedPanelTab = tab;
+                        foreach (var row in rows)
+                        {
+                            main.Queue.SelectedJob = row;
+                            Collect();
+                        }
                     }
-                    main.Queue.ToggleCommandCommand.Execute(null);
+                    main.Queue.TogglePanelCommand.Execute(null);
                     Collect();
+                    main.Queue.TogglePanelCommand.Execute(null);
 
                     // Dosyaya özel ayarlar: basit ve uzman kip
                     main.Queue.SelectedJob = rows[0];
@@ -2092,7 +2184,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.Equal("C:\\Videolar\\Hazır", row.OutputText);
                 Assert.Equal("C:\\Videolar\\Hazır", services.Store.Load("settings.json", () => new AppSettings()).WatchFolders.Single().OutputFolder);
 
-                // Kuraldan gelen iş, genel düzen ne olursa olsun bu klasöre yazılır; yan panel de orayı gösterir.
+                // Kuraldan gelen iş, genel düzen ne olursa olsun bu klasöre yazılır; ayrıntı kartı da orayı gösterir.
                 services.Settings.Batch.Destination = DestinationMode.ReplaceSource;
                 var source = "C:\\Videolar\\Gelen\\klip.mp4";
                 var job = new ConversionJob(source, services.Presets.Default(null))
@@ -2282,6 +2374,24 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Snap("kuyruk-acik-tema.png", light: true);
                 AppTheme.Apply(ThemeChoice.Dark);
 
+                // Ayrıntı kartının öteki halleri: sekmeler, çoklu seçim, kapalı
+                foreach (var tab in main.Queue.PanelTabs.Where(x => x.Key != "summary"))
+                {
+                    main.Queue.SelectedPanelTab = tab;
+                    if (tab.Key == "log") main.Queue.SelectedJob = done;
+                    Snap($"kuyruk-{tab.Key switch { "media" => "medya", "command" => "komut", _ => "gunluk" }}.png");
+                }
+                main.Queue.SelectedPanelTab = main.Queue.PanelTabs[0];
+                Snap("kuyruk-biten.png");
+                var rowList = FindAll<ListBox>(Find<QueueView>(window)!).Single(l => l.ContextMenu is not null);
+                foreach (var row in main.Queue.Jobs.Take(3)) rowList.SelectedItems.Add(row);
+                Snap("kuyruk-coklu.png");
+                rowList.SelectedItems.Clear();
+                main.Queue.SelectedJob = kapadokya;
+                main.Queue.PanelOpen = false;
+                Snap("kuyruk-kart-kapali.png");
+                main.Queue.PanelOpen = true;
+
                 // 3. Tüm ayarlar
                 main.Queue.OpenSettingsCommand.Execute(null);
                 Snap("tum-ayarlar.png");
@@ -2322,8 +2432,8 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     sv.ScrollToHome();
                 }
 
-                // En küçük pencere: "Çıktı" sütunu gizlenir, süzgeç çubuğu ikiye bölünür, Ayarlar tek sütuna iner.
-                // Seçili satır dönüştürülüyor: panelde "Durdur" görünür.
+                // En küçük pencere: ayrıntı kartında boyut bölümü ve düğme adları gizlenir, Ayarlar tek sütuna iner.
+                // Seçili satır dönüştürülüyor: kartta "Durdur" görünür.
                 (content.Width, content.Height) = (window.MinWidth, window.MinHeight);
                 Snap("ayarlar-dar.png");
                 main.NavigateByKey("queue");

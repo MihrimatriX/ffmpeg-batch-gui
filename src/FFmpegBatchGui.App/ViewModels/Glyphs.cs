@@ -8,7 +8,8 @@ public static class Glyphs
 {
     public static IValueConverter PauseResume { get; } = new BoolText("", "");
     public static IValueConverter PauseResumeLabel { get; } = new BoolText(() => Loc.T("Devam et"), () => Loc.T("Duraklat"));
-    public static IValueConverter CommandLabel { get; } = new BoolText(() => Loc.T("FFmpeg komutunu gizle"), () => Loc.T("FFmpeg komutunu göster"));
+    public static IValueConverter PanelArrow { get; } = new BoolText("\uE70D", "\uE70E");
+    public static IValueConverter PanelLabel { get; } = new BoolText(() => Loc.T("Ayrıntıları gizle"), () => Loc.T("Ayrıntıları göster"));
 
     /// <summary>Metin her dönüşümde sorulur: dönüştürücü bir kez kurulur ama yazı geçerli dilde gelmelidir.</summary>
     private sealed class BoolText(Func<string> whenTrue, Func<string> whenFalse) : IValueConverter

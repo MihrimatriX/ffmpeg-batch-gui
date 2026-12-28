@@ -406,6 +406,14 @@
     <value>Copies the details to the clipboard as plain text</value>
     <comment>Ayrıntıları düz metin olarak panoya kopyalar</comment>
   </data>
+  <data name="sD1A9E84682F1C5B4" xml:space="preserve">
+    <value>Hide details</value>
+    <comment>Ayrıntıları gizle</comment>
+  </data>
+  <data name="s60A6B60AFEEEDC49" xml:space="preserve">
+    <value>Show details</value>
+    <comment>Ayrıntıları göster</comment>
+  </data>
   <data name="s69AC3E797F7C8EEB" xml:space="preserve">
     <value>Split</value>
     <comment>Ayır</comment>
@@ -674,6 +682,10 @@
     <value>These files are already in the queue.</value>
     <comment>Bu dosyalar zaten kuyrukta.</comment>
   </data>
+  <data name="s0E2E7D608196B9BD" xml:space="preserve">
+    <value>This file's details could not be read, or have not been read yet.</value>
+    <comment>Bu dosyanın ayrıntıları okunamadı ya da henüz okunmadı.</comment>
+  </data>
   <data name="sBC0A037EA276A984" xml:space="preserve">
     <value>This folder does not contain ffmpeg.exe and ffprobe.exe.</value>
     <comment>Bu klasörde ffmpeg.exe ve ffprobe.exe yok.</comment>
@@ -869,10 +881,6 @@
   <data name="s1C7E405AF81B6B9C" xml:space="preserve">
     <value>The file was added to the running queue.</value>
     <comment>Dosya çalışan kuyruğa eklendi.</comment>
-  </data>
-  <data name="sFC800CCC667B1BB1" xml:space="preserve">
-    <value>The video, audio and subtitle tracks in the file</value>
-    <comment>Dosyadaki video, ses ve altyazı parçaları</comment>
   </data>
   <data name="s344BED3AD4593752" xml:space="preserve">
     <value>The files are not in the same format ({0}). All of them are brought to the first file's size and frame rate and re-encoded; files with a different aspect ratio get black bars.</value>
@@ -1214,14 +1222,6 @@ Yine de çıkılsın mı?</comment>
     <value>FFmpeg command</value>
     <comment>FFmpeg komutu</comment>
   </data>
-  <data name="sF906D36191708203" xml:space="preserve">
-    <value>Hide the FFmpeg command</value>
-    <comment>FFmpeg komutunu gizle</comment>
-  </data>
-  <data name="s22F82B1086552196" xml:space="preserve">
-    <value>Show the FFmpeg command</value>
-    <comment>FFmpeg komutunu göster</comment>
-  </data>
   <data name="sAACB522A6376E908" xml:space="preserve">
     <value>Update FFmpeg</value>
     <comment>FFmpeg'i güncelle</comment>
@@ -1414,9 +1414,17 @@ Yine de çıkılsın mı?</comment>
     <value>Log</value>
     <comment>Günlük</comment>
   </data>
+  <data name="s1F02F73960CE0C22" xml:space="preserve">
+    <value>The log is still empty. What FFmpeg writes appears here once the file is converted.</value>
+    <comment>Günlük henüz boş. Dosya dönüştürülünce FFmpeg'in yazdıkları burada görünür.</comment>
+  </data>
   <data name="sADBED21C6E7B92ED" xml:space="preserve">
     <value>Check the log or open the settings.</value>
     <comment>Günlüğü inceleyin ya da ayarları açın.</comment>
+  </data>
+  <data name="s5EFADF7DD3D6B538" xml:space="preserve">
+    <value>Copy the log to the clipboard</value>
+    <comment>Günlüğü panoya kopyala</comment>
   </data>
   <data name="s7BC712A5BAE03515" xml:space="preserve">
     <value>Check the log; the source file may be damaged.</value>
@@ -2106,10 +2114,6 @@ Yine de çıkılsın mı?</comment>
     <value>Store trailer: 1080p, 5 Mbps.</value>
     <comment>Mağaza fragmanı: 1080p, 5 Mbps.</comment>
   </data>
-  <data name="sBFC60FBDE00E5D12" xml:space="preserve">
-    <value>Media details</value>
-    <comment>Medya ayrıntıları</comment>
-  </data>
   <data name="s50B16C6F3CF04136" xml:space="preserve">
     <value>Media details list</value>
     <comment>Medya ayrıntıları listesi</comment>
@@ -2193,10 +2197,6 @@ Yine de çıkılsın mı?</comment>
   <data name="s3ECAC2A1FDCB3288" xml:space="preserve">
     <value>The clipboard is unavailable right now; try again.</value>
     <comment>Pano şu anda kullanılamıyor; yeniden deneyin.</comment>
-  </data>
-  <data name="sCFCE69A58BEF38CD" xml:space="preserve">
-    <value>Copy to clipboard</value>
-    <comment>Panoya kopyala</comment>
   </data>
   <data name="s1D1C98810EF151FC" xml:space="preserve">
     <value>Track selection, codec, quality, channels and volume</value>
@@ -2426,6 +2426,10 @@ Yine de çıkılsın mı?</comment>
     <value>Merge selected into one file</value>
     <comment>Seçilenleri tek dosyada birleştir</comment>
   </data>
+  <data name="s26B7F6EE8D4796FF" xml:space="preserve">
+    <value>Total of the selected files</value>
+    <comment>Seçilenlerin toplamı</comment>
+  </data>
   <data name="s9B77F20868A51AA8" xml:space="preserve">
     <value>No suitable encoder was found for the selected codec.</value>
     <comment>Seçili codec için uygun kodlayıcı bulunamadı.</comment>
@@ -2445,6 +2449,10 @@ Yine de çıkılsın mı?</comment>
   <data name="sB2080E26EE2C7C43" xml:space="preserve">
     <value>Joins the selected files end to end in list order (Ctrl+M)</value>
     <comment>Seçili dosyaları listedeki sırayla uç uca ekler (Ctrl+M)</comment>
+  </data>
+  <data name="s0CA8BC3A967EC720" xml:space="preserve">
+    <value>Details of the selected file</value>
+    <comment>Seçili dosyanın ayrıntıları</comment>
   </data>
   <data name="s0E9DD0939B168C77" xml:space="preserve">
     <value>The selected row is not a merged job.</value>
@@ -3102,6 +3110,10 @@ Yine de çıkılsın mı?</comment>
     <value>10-bit was turned on for the main10 profile.</value>
     <comment>main10 profili için 10-bit açıldı.</comment>
   </data>
+  <data name="s44E8AFB0FF16613B" xml:space="preserve">
+    <value>Media</value>
+    <comment>Medya</comment>
+  </data>
   <data name="s2CDA111B28E2B60C" xml:space="preserve">
     <value>text</value>
     <comment>metin</comment>
@@ -3449,6 +3461,10 @@ Yine de çıkılsın mı?</comment>
   <data name="sFD9328BDF423BEBF" xml:space="preserve">
     <value>Save as preset</value>
     <comment>Ön ayar olarak kaydet</comment>
+  </data>
+  <data name="sA0A3F9ECC0ED2029" xml:space="preserve">
+    <value>Preset and quality</value>
+    <comment>Ön ayar ve kalite</comment>
   </data>
   <data name="s790B42B483ABF316" xml:space="preserve">
     <value>Preset: {0}</value>
@@ -4469,10 +4485,6 @@ Yine de çıkılsın mı?</comment>
   <data name="s27C9E1E88456A2C4" xml:space="preserve">
     <value>Copy command to clipboard</value>
     <comment>Komutu panoya kopyala</comment>
-  </data>
-  <data name="s7FE5EB86C06FDB83" xml:space="preserve">
-    <value>Copy log</value>
-    <comment>Günlüğü kopyala</comment>
   </data>
   <data name="sCF146C16DBF81B07" xml:space="preserve">
     <value>Encodes a short sample of the video with the current settings and shows source and output side by side (Ctrl+P)</value>
