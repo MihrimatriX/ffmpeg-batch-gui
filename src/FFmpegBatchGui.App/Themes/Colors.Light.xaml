@@ -7,7 +7,7 @@
     <SolidColorBrush x:Key="ShellBrush" Color="#FFEDF0F5" />   <!-- pencere kabuğu: başlık çubuğu ve menü -->
     <SolidColorBrush x:Key="ContentBrush" Color="#FFF6F8FB" />   <!-- sayfa zemini -->
     <SolidColorBrush x:Key="CardBrush" Color="#FFFFFFFF" />   <!-- kart -->
-    <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFFFF" />   <!-- liste ve yan panel zemini -->
+    <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFFFF" />   <!-- liste ve ayrıntı kartı zemini -->
     <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFFFF" />   <!-- düğme ve giriş kutusu -->
     <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#FFEBEFF5" />
     <SolidColorBrush x:Key="SunkenBrush" Color="#FFE9EDF3" />   <!-- içe gömük alan (segment zemini, önizleme alanı) -->

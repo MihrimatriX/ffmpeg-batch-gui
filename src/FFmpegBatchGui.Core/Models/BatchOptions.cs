@@ -94,6 +94,8 @@ public sealed class AppSettings
     public BatchOptions Batch { get; set; } = new();
     public List<WatchFolderRule> WatchFolders { get; set; } = [];
     public bool ExpertMode { get; set; }
+    /// <summary>Kuyruğun altındaki ayrıntı kartı açık mı (kapalıyken yalnızca başlık şeridi görünür).</summary>
+    public bool QueuePanelOpen { get; set; } = true;
     public ThemeChoice Theme { get; set; } = ThemeChoice.Dark;
     /// <summary>Arayüz dili; değişiklik uygulama yeniden açılınca geçerli olur.</summary>
     public AppLanguage Language { get; set; } = AppLanguage.System;

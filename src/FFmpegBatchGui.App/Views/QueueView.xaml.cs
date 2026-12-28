@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using FFmpegBatchGui.App.ViewModels;
 
 namespace FFmpegBatchGui.App.Views;
@@ -81,11 +82,18 @@ public partial class QueueView : UserControl
         e.Handled = true;
     }
 
-    private void OnHeroClick(object sender, MouseButtonEventArgs e)
+    private void OnThumbClick(object sender, MouseButtonEventArgs e)
     {
         if (Vm?.SelectedJob is { CanPreviewRow: true })
             Vm.OpenPreviewCommand.Execute(null);
     }
+
+    /// <summary>Kart açılınca liste kısalır; seçili satır altta kaldıysa yeniden görünür yere kaydırılır.</summary>
+    private void OnPanelToggled(object sender, RoutedEventArgs e) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (JobList.SelectedItem is { } row) JobList.ScrollIntoView(row);
+        });
 
     private void OnListPreviewMouseMove(object sender, MouseEventArgs e)
     {

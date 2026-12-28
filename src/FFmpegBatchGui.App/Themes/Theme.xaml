@@ -179,7 +179,7 @@
         </Setter>
     </Style>
 
-    <!-- İkinci derecede vurgulu eylem: yan paneldeki "Şimdi dönüştür". Sayfanın asıl düğmesiyle yarışmaz -->
+    <!-- İkinci derecede vurgulu eylem: ayrıntı kartındaki "Şimdi dönüştür". Sayfanın asıl düğmesiyle yarışmaz -->
     <Style x:Key="TonalButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
         <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource AccentSoftTextBrush}" />
@@ -204,14 +204,6 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
-    </Style>
-
-    <!-- Simgesi üstte, adı altında duran döşeme düğme (yan paneldeki araçlar) -->
-    <Style x:Key="TileButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-        <Setter Property="MinHeight" Value="52" />
-        <Setter Property="Padding" Value="4,0" />
-        <Setter Property="FontSize" Value="12.5" />
-        <Setter Property="HorizontalAlignment" Value="Stretch" />
     </Style>
 
     <Style x:Key="GhostButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">

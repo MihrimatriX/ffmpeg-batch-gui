@@ -44,6 +44,9 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             new("done", Loc.T("Bitti")), new("err", Loc.T("Sorunlu"))
         ];
         _selectedFilter = Filters[0];
+        PanelTabs = [new("summary", Loc.T("Özet")), new("media", Loc.T("Medya")), new("command", Loc.T("FFmpeg komutu")), new("log", Loc.T("Günlük"))];
+        _selectedPanelTab = PanelTabs[0];
+        _panelOpen = services.Settings.QueuePanelOpen;
         Presets = new ObservableCollection<Preset>(services.Presets.All);
         PresetsView = Grouping.ByGroup(Presets);
         Jobs.CollectionChanged += (_, _) =>
@@ -74,6 +77,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     public ObservableCollection<JobViewModel> Jobs { get; } = [];
     public ICollectionView View { get; }
     public IReadOnlyList<FilterOption> Filters { get; }
+    public IReadOnlyList<PanelTab> PanelTabs { get; }
     public ObservableCollection<Preset> Presets { get; }
     /// <summary>Ön ayarlar, gruplarına ayrılmış halde (açılır listenin kaynağı).</summary>
     public ICollectionView PresetsView { get; }
@@ -106,9 +110,10 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     [ObservableProperty] private JobViewModel? _selectedJob;
     [ObservableProperty] private bool _isRunning;
     [ObservableProperty] private bool _isPaused;
-    [ObservableProperty] private bool _showCommand;
-    /// <summary>"Medya ayrıntıları" açık mı? Seçim değişse de açık kalır: dosyaları sırayla incelemek için.</summary>
-    [ObservableProperty] private bool _showDetails;
+    /// <summary>Ayrıntı kartının açık sekmesi. Seçim değişse de aynı kalır: dosyaları sırayla incelemek için.</summary>
+    [ObservableProperty] private PanelTab _selectedPanelTab;
+    /// <summary>Ayrıntı kartı açık mı? Kapalıyken yalnızca dosyanın adı ve eylemler kalır, yer listeye geçer.</summary>
+    [ObservableProperty] private bool _panelOpen;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HeaderSubtitle))]
     private string _summaryText = Loc.T("Dosya ekleyerek başlayın.");
     [ObservableProperty] private double _overallProgress;
@@ -130,7 +135,14 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     public bool HasSelection => SelectedJob is not null;
     public bool IsMultiSelected => _selection.Count > 1;
     public string SelectionText => _selection.Count > 1 ? Loc.T("{0} dosya seçili", _selection.Count) : Loc.T("Seçili dosya");
-    /// <summary>Birden çok satır seçiliyken yan panelde "birleştir" düğmesi görünür.</summary>
+    // Birden çok dosya seçiliyken sekme yoktur: komut, günlük ve medya bilgisi tek bir dosyaya aittir.
+    public bool ShowPanelTabs => PanelOpen && !IsMultiSelected;
+    public bool ShowPanelFile => !PanelOpen && !IsMultiSelected;
+    public bool ShowSummaryTab => IsMultiSelected || SelectedPanelTab.Key == "summary";
+    public bool ShowMediaTab => !IsMultiSelected && SelectedPanelTab.Key == "media";
+    public bool ShowCommandTab => !IsMultiSelected && SelectedPanelTab.Key == "command";
+    public bool ShowLogTab => !IsMultiSelected && SelectedPanelTab.Key == "log";
+    /// <summary>Birden çok satır seçiliyken ayrıntı kartında "birleştir" düğmesi görünür.</summary>
     public bool CanMerge => _selection.Count > 1;
     public string MergeLabel => Loc.T("{0} dosyayı tek dosyada birleştir", _selection.Count);
     public bool IsMergedSelected => !IsMultiSelected && SelectedJob?.Job.IsMerged == true;
@@ -172,6 +184,25 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         OnPropertyChanged(nameof(HasNoMatches));
         OnPropertyChanged(nameof(HasActiveFilter));
         OnPropertyChanged(nameof(NoMatchesText));
+    }
+
+    partial void OnSelectedPanelTabChanged(PanelTab value) => NotifyPanel();
+
+    partial void OnPanelOpenChanged(bool value)
+    {
+        _services.Settings.QueuePanelOpen = value;
+        _services.SaveSettings();
+        NotifyPanel();
+    }
+
+    private void NotifyPanel()
+    {
+        OnPropertyChanged(nameof(ShowPanelTabs));
+        OnPropertyChanged(nameof(ShowPanelFile));
+        OnPropertyChanged(nameof(ShowSummaryTab));
+        OnPropertyChanged(nameof(ShowMediaTab));
+        OnPropertyChanged(nameof(ShowCommandTab));
+        OnPropertyChanged(nameof(ShowLogTab));
     }
 
     partial void OnSearchTextChanged(string value)
@@ -233,6 +264,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         OnPropertyChanged(nameof(HasMixedPresets));
         OnPropertyChanged(nameof(MultiPresetHint));
         OnPropertyChanged(nameof(MultiSelectionDetail));
+        NotifyPanel();
     }
 
     private IEnumerable<JobViewModel> Targets => _selection.Count > 0 ? _selection : SelectedJob is null ? [] : [SelectedJob];
@@ -880,7 +912,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         _ = page.StartAsync();
     }
 
-    [RelayCommand] private void ToggleCommand() => ShowCommand = !ShowCommand;
+    [RelayCommand] private void TogglePanel() => PanelOpen = !PanelOpen;
 
     [RelayCommand]
     private void CopyDetails()

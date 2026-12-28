@@ -85,4 +85,7 @@ public sealed partial class FilterOption(string key, string label) : ObservableO
     [ObservableProperty] private int _count;
 }
 
+/// <summary>Kuyruğun altındaki ayrıntı kartının bir sekmesi.</summary>
+public sealed record PanelTab(string Key, string Label);
+
 public sealed record NavItem(string Key, string Label, string Glyph, string? ToolTip = null);
