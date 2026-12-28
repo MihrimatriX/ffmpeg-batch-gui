@@ -667,6 +667,20 @@
         </Setter>
     </Style>
 
+    <!-- JobRow listesi (kuyruk, geçmiş). Kaydırma çubuğu içeriğin üstünde durur; göründüğünde satırlar daralır ki köşeleri altında kalmasın.
+         Tag="scrolling": sütun başlığı olan liste, başlığını buna bakarak satırlarla hizalar. -->
+    <ControlTemplate x:Key="RowListTemplate" TargetType="ListBox">
+        <ScrollViewer x:Name="Scroller" Focusable="False" Padding="0">
+            <ItemsPresenter x:Name="Rows" Margin="0,6" />
+        </ScrollViewer>
+        <ControlTemplate.Triggers>
+            <Trigger SourceName="Scroller" Property="ScrollViewer.ComputedVerticalScrollBarVisibility" Value="Visible">
+                <Setter TargetName="Rows" Property="Margin" Value="0,6,6,6" />
+                <Setter Property="Tag" Value="scrolling" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
     <!-- Yuvarlak köşeli, aralıklı satır (ön ayar listesi, bölüm menüsü) -->
     <Style x:Key="PillRow" TargetType="ListBoxItem">
         <Setter Property="FocusVisualStyle" Value="{StaticResource RowFocusRing}" />

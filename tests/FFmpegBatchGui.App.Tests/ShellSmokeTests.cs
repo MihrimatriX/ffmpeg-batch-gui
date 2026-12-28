@@ -2319,6 +2319,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 {
                     sv.ScrollToEnd();
                     Snap("ayarlar-kisayollar.png");
+                    sv.ScrollToHome();
                 }
 
                 // En küçük pencere: "Çıktı" sütunu gizlenir, süzgeç çubuğu ikiye bölünür, Ayarlar tek sütuna iner.

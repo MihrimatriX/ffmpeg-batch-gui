@@ -89,12 +89,7 @@
                 <Grid>
                     <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource JobRow}" Background="Transparent" BorderThickness="0" Padding="0"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" l:Tr.Name="Geçmiş">
-                        <ListBox.Template>
-                            <ControlTemplate TargetType="ListBox">
-                                <ScrollViewer Focusable="False"><ItemsPresenter Margin="0,6" /></ScrollViewer>
-                            </ControlTemplate>
-                        </ListBox.Template>
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" Template="{StaticResource RowListTemplate}" l:Tr.Name="Geçmiş">
                         <ListBox.InputBindings>
                             <KeyBinding Key="Delete" Command="{Binding RemoveCommand}" />
                         </ListBox.InputBindings>

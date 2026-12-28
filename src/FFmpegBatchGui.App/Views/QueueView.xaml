@@ -36,6 +36,14 @@
                     <Setter Property="Background" Value="{DynamicResource PauseSoftBrush}" />
                     <Setter Property="TextElement.Foreground" Value="{DynamicResource PauseTextBrush}" />
                 </DataTrigger>
+                <!-- Seçili satırın zemini de mavi: rozet orada nötr zemine geçer, yoksa kaybolur -->
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding StatusKind}" Value="run" />
+                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Background" Value="{DynamicResource PillBrush}" />
+                </MultiDataTrigger>
                 <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                     <Setter Property="Visibility" Value="Hidden" />
                 </DataTrigger>
@@ -78,12 +86,53 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Dar pencerede "Çıktı" sütunu gizlenir; yer dosya adına kalır (aynı bilgi yan panelde de var) -->
+        <!-- Dar pencerede "Çıktı" sütunu gizlenir, küçük resim ve ilerleme daralır; yer dosya adına kalır (aynı bilgi yan panelde de var) -->
         <Style x:Key="OutputColumn" TargetType="ColumnDefinition">
             <Setter Property="Width" Value="1.5*" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ActualWidth, ElementName=JobList, Converter={StaticResource LessThan}, ConverterParameter=700}" Value="True">
                     <Setter Property="Width" Value="0" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ProgressColumn" TargetType="ColumnDefinition">
+            <Setter Property="Width" Value="2.2*" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ActualWidth, ElementName=JobList, Converter={StaticResource LessThan}, ConverterParameter=700}" Value="True">
+                    <Setter Property="Width" Value="1.7*" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ThumbBox" TargetType="Grid">
+            <Setter Property="Width" Value="76" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Margin" Value="0,0,14,0" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ActualWidth, ElementName=JobList, Converter={StaticResource LessThan}, ConverterParameter=700}" Value="True">
+                    <Setter Property="Width" Value="56" />
+                    <Setter Property="Height" Value="34" />
+                    <Setter Property="Margin" Value="0,0,12,0" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ThumbImage" TargetType="Image">
+            <Setter Property="Clip">
+                <Setter.Value><RectangleGeometry Rect="0,0,76,44" RadiusX="7" RadiusY="7" /></Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ActualWidth, ElementName=JobList, Converter={StaticResource LessThan}, ConverterParameter=700}" Value="True">
+                    <Setter Property="Clip">
+                        <Setter.Value><RectangleGeometry Rect="0,0,56,34" RadiusX="7" RadiusY="7" /></Setter.Value>
+                    </Setter>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- Hata kutusu dosya adıyla aynı hizada başlar: küçük resim + boşluk -->
+        <Style x:Key="ErrorBox" TargetType="Border">
+            <Setter Property="Margin" Value="90,8,0,2" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ActualWidth, ElementName=JobList, Converter={StaticResource LessThan}, ConverterParameter=700}" Value="True">
+                    <Setter Property="Margin" Value="68,8,0,2" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -171,48 +220,49 @@
             </Grid.RowDefinitions>
 
             <!-- Başlık ve ana eylemler -->
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                    <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddFilesCommand}" Margin="0,0,8,0" ToolTip="Ctrl+O">
-                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Dosya ekle" /></StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddFolderCommand}" Margin="0,0,8,0">
-                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Klasör ekle" /></StackPanel>
-                    </Button>
-
-                    <!-- Çalışırken: duraklat / durdur -->
-                    <StackPanel Orientation="Horizontal" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">
-                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding PauseResumeCommand}" Margin="0,0,8,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0">
-                                    <TextBlock.Text>
-                                        <Binding Path="IsPaused" Converter="{x:Static vm:Glyphs.PauseResume}" />
-                                    </TextBlock.Text>
-                                </TextBlock>
-                                <TextBlock>
-                                    <TextBlock.Text>
-                                        <Binding Path="IsPaused" Converter="{x:Static vm:Glyphs.PauseResumeLabel}" />
-                                    </TextBlock.Text>
-                                </TextBlock>
-                            </StackPanel>
+            <StackPanel>
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddFilesCommand}" Margin="0,0,8,0" ToolTip="Ctrl+O">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Dosya ekle" /></StackPanel>
                         </Button>
-                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding StopCommand}">
-                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE71A;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Durdur" /></StackPanel>
+                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddFolderCommand}" Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Klasör ekle" /></StackPanel>
+                        </Button>
+
+                        <!-- Çalışırken: duraklat / durdur -->
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">
+                            <Button Style="{StaticResource SecondaryButton}" Command="{Binding PauseResumeCommand}" Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0">
+                                        <TextBlock.Text>
+                                            <Binding Path="IsPaused" Converter="{x:Static vm:Glyphs.PauseResume}" />
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                    <TextBlock>
+                                        <TextBlock.Text>
+                                            <Binding Path="IsPaused" Converter="{x:Static vm:Glyphs.PauseResumeLabel}" />
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource SecondaryButton}" Command="{Binding StopCommand}">
+                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE71A;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Durdur" /></StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}"
+                                Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE768;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Tümünü başlat" /></StackPanel>
                         </Button>
                     </StackPanel>
-                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}"
-                            Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE768;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Tümünü başlat" /></StackPanel>
-                    </Button>
-                </StackPanel>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock l:Tr.Text="Kuyruk" Style="{StaticResource TitleText}" />
-                    <TextBlock Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"
-                               ToolTip="{Binding HeaderSubtitle}">
-                        <Run Text="{Binding SummaryText, Mode=OneWay}" /><Run Text="{Binding BatchSizeSuffix, Mode=OneWay}" Foreground="{DynamicResource Text2Brush}" />
-                    </TextBlock>
-                </StackPanel>
-            </DockPanel>
+                    <TextBlock l:Tr.Text="Kuyruk" Style="{StaticResource TitleText}" VerticalAlignment="Center" />
+                </DockPanel>
+                <!-- Özet, düğmelerin yanında değil altında: dar pencerede de kesilmeden okunur -->
+                <TextBlock Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"
+                           ToolTip="{Binding HeaderSubtitle}">
+                    <Run Text="{Binding SummaryText, Mode=OneWay}" /><Run Text="{Binding BatchSizeSuffix, Mode=OneWay}" Foreground="{DynamicResource Text2Brush}" />
+                </TextBlock>
+            </StackPanel>
 
             <!-- Süzgeçler; dar pencerede eylem düğmeleri alt satıra iner, çipler yatay kalır -->
             <Grid x:Name="FilterBar" Grid.Row="1" Margin="0,16,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
@@ -299,11 +349,22 @@
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <Grid Margin="16,11">
+                    <Grid>
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Margin" Value="16,11" />
+                                <Style.Triggers>
+                                    <!-- RowListTemplate: kaydırma çubuğu açıkken satırlar 6 piksel daralır, başlık da onlarla hizalı kalır -->
+                                    <DataTrigger Binding="{Binding Tag, ElementName=JobList}" Value="scrolling">
+                                        <Setter Property="Margin" Value="16,11,22,11" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="3.1*" />
                             <ColumnDefinition Style="{StaticResource OutputColumn}" />
-                            <ColumnDefinition Width="2.2*" />
+                            <ColumnDefinition Style="{StaticResource ProgressColumn}" />
                             <ColumnDefinition Width="146" />
                         </Grid.ColumnDefinitions>
                         <Button Style="{StaticResource SortHeaderButton}" Command="{Binding SortCommand}" CommandParameter="name" l:Tr.ToolTip="Ada göre sırala">
@@ -326,14 +387,7 @@
                              PreviewMouseMove="OnListPreviewMouseMove" DragOver="OnListDragOver" DragLeave="OnListDragLeave" Drop="OnListDrop"
                              ItemContainerStyle="{StaticResource JobRow}" Background="Transparent" BorderThickness="0" Padding="0"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" l:Tr.Name="Kuyruktaki dosyalar">
-                        <ListBox.Template>
-                            <ControlTemplate TargetType="ListBox">
-                                <ScrollViewer Focusable="False" Padding="0">
-                                    <ItemsPresenter Margin="0,6" />
-                                </ScrollViewer>
-                            </ControlTemplate>
-                        </ListBox.Template>
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" Template="{StaticResource RowListTemplate}" l:Tr.Name="Kuyruktaki dosyalar">
                         <ListBox.InputBindings>
                             <KeyBinding Key="Delete" Command="{Binding RemoveSelectedCommand}" />
                             <KeyBinding Key="Enter" Modifiers="Control" Command="{Binding StartSelectedCommand}" />
@@ -376,21 +430,17 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="3.1*" />
                                             <ColumnDefinition Style="{StaticResource OutputColumn}" />
-                                            <ColumnDefinition Width="2.2*" />
+                                            <ColumnDefinition Style="{StaticResource ProgressColumn}" />
                                             <ColumnDefinition Width="146" />
                                         </Grid.ColumnDefinitions>
 
                                         <DockPanel>
-                                            <Grid Width="76" Height="44" Margin="0,0,14,0" DockPanel.Dock="Left">
+                                            <Grid Style="{StaticResource ThumbBox}" DockPanel.Dock="Left">
                                                 <Border CornerRadius="7" Background="{StaticResource ThumbFill}">
                                                     <TextBlock Text="&#xE714;" Style="{StaticResource Icon}" FontSize="16" Foreground="#99FFFFFF" HorizontalAlignment="Center" />
                                                 </Border>
                                                 <!-- Fırça (ImageBrush) yerine Image: fırçadaki bağlama, satır yeniden kullanılırken veri bağlamını kaybediyordu -->
-                                                <Image Source="{Binding ThumbnailPath, TargetNullValue={x:Null}}" Stretch="UniformToFill" Width="76" Height="44">
-                                                    <Image.Clip>
-                                                        <RectangleGeometry Rect="0,0,76,44" RadiusX="7" RadiusY="7" />
-                                                    </Image.Clip>
-                                                </Image>
+                                                <Image Source="{Binding ThumbnailPath, TargetNullValue={x:Null}}" Stretch="UniformToFill" Style="{StaticResource ThumbImage}" />
                                             </Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding SourceTooltip}" />
@@ -465,7 +515,7 @@
                                     </Grid>
 
                                     <!-- Satır içi hata ve önerilen düzeltme -->
-                                    <Border Margin="90,8,0,2" Padding="12,7,7,7" CornerRadius="8" Background="{DynamicResource ErrorSoftBrush}"
+                                    <Border Style="{StaticResource ErrorBox}" Padding="12,7,7,7" CornerRadius="8" Background="{DynamicResource ErrorSoftBrush}"
                                             Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
                                         <DockPanel>
                                             <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" MinHeight="28" Padding="12,0" Background="{DynamicResource ErrorButtonBrush}" BorderThickness="0"
@@ -615,8 +665,18 @@
         </Grid>
 
         <!-- ================= Sağ: seçili dosyanın hızlı ayarları ================= -->
-        <Border Grid.Column="1" Width="372" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0"
+        <Border Grid.Column="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0"
                 Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Width" Value="372" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource LessThan}, ConverterParameter=1080}" Value="True">
+                            <Setter Property="Width" Value="336" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <Grid>
                 <StackPanel VerticalAlignment="Center" Margin="32"
                             Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">

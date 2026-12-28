@@ -33,7 +33,7 @@
                         <ListBox.Template>
                             <ControlTemplate TargetType="ListBox">
                                 <ScrollViewer Focusable="False">
-                                    <ItemsPresenter Margin="0,0,4,8" />
+                                    <ItemsPresenter Margin="0,0,13,8" />
                                 </ScrollViewer>
                             </ControlTemplate>
                         </ListBox.Template>
