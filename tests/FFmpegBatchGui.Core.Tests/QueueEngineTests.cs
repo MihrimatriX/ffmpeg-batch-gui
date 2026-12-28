@@ -168,7 +168,6 @@ public sealed class QueueEngineTests : IClassFixture<QueueClips>
     private readonly MediaProbe _probe;
     private readonly BatchEngine _engine;
 
-    private static readonly Preset Slow = BuiltInPresets.All.First(p => p.Id == "archive-hevc-10");
     private static readonly Preset Fast = MakeFast();
 
     private static Preset MakeFast()
@@ -203,6 +202,18 @@ public sealed class QueueEngineTests : IClassFixture<QueueClips>
         return Job(_short, preset, position);
     }
 
+    /// <summary>
+    /// Sırayı meşgul eden uzun iş. Kaynağı gerçek hızında okur (<c>-re</c>): hemen ilerlemeye başlar, bir buçuk dakika
+    /// sürer ve işlemciyi yormaz. Ağır bir kodlayıcıyla (yavaş HEVC) dolu bir makinede ilk kare 60 saniyede gelmiyordu.
+    /// </summary>
+    private ConversionJob LongJob(double position)
+    {
+        var job = Job(_long, Fast, position);
+        job.Settings.Custom.InputArgs = "-re";
+        job.Settings.Picture.MaxHeight = 240;
+        return job;
+    }
+
     private static async Task Until(Func<bool> condition, int seconds = 60)
     {
         var deadline = DateTime.UtcNow.AddSeconds(seconds);
@@ -215,7 +226,7 @@ public sealed class QueueEngineTests : IClassFixture<QueueClips>
     [FactIfFFmpeg]
     public async Task Job_added_while_running_joins_the_same_run()
     {
-        var first = Job(_long, Slow, 1);
+        var first = LongJob(1);
         var finished = new List<ConversionJob>();
         _engine.JobFinished += j => { lock (finished) finished.Add(j); };
 
@@ -244,7 +255,7 @@ public sealed class QueueEngineTests : IClassFixture<QueueClips>
     [FactIfFFmpeg]
     public async Task Waiting_jobs_follow_queue_position_even_when_it_changes_mid_run()
     {
-        var blocker = Job(_long, Slow, 0);
+        var blocker = LongJob(0);
         var a = ShortJob("a", 1);
         var b = ShortJob("b", 2);
         var c = ShortJob("c", 3);
@@ -264,7 +275,7 @@ public sealed class QueueEngineTests : IClassFixture<QueueClips>
     [FactIfFFmpeg]
     public async Task Canceling_a_waiting_job_returns_it_to_ready_and_the_rest_continue()
     {
-        var blocker = Job(_long, Slow, 0);
+        var blocker = LongJob(0);
         var waiting = ShortJob("bekleyen", 1);
         var other = ShortJob("diger", 2);
         var finished = new List<ConversionJob>();
@@ -288,7 +299,7 @@ public sealed class QueueEngineTests : IClassFixture<QueueClips>
     [FactIfFFmpeg]
     public async Task Stopping_the_queue_leaves_no_partial_files_and_unstarted_jobs_stay_ready()
     {
-        var blocker = Job(_long, Slow, 0);
+        var blocker = LongJob(0);
         var waiting = ShortJob("bekleyen", 1);
         var run = _engine.RunAsync([blocker, waiting], Options());
         await Until(() => blocker.Status == JobStatus.Running && blocker.Progress > 0);
@@ -366,7 +377,7 @@ public sealed class QueueEngineTests : IClassFixture<QueueClips>
     [FactIfFFmpeg]
     public async Task Pause_freezes_progress_and_holds_back_waiting_jobs_until_resumed()
     {
-        var running = Job(_long, Slow, 0);
+        var running = LongJob(0);
         var waiting = ShortJob("bekleyen", 1);
         var run = _engine.RunAsync([running, waiting], Options());
         await Until(() => running.Status == JobStatus.Running && running.Progress > 0);
@@ -393,7 +404,7 @@ public sealed class QueueEngineTests : IClassFixture<QueueClips>
     [FactIfFFmpeg]
     public async Task Settings_changed_while_waiting_are_used_when_the_job_starts()
     {
-        var blocker = Job(_long, Slow, 0);
+        var blocker = LongJob(0);
         var waiting = ShortJob("degisen", 1);
         var run = _engine.RunAsync([blocker, waiting], Options());
         await Until(() => blocker.Status == JobStatus.Running && _engine.CpuGate.Waiting == 1);
