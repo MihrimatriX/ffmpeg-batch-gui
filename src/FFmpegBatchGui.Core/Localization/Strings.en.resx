@@ -370,10 +370,6 @@
     <value>Review the settings or try the CPU encoder.</value>
     <comment>Ayarları gözden geçirin ya da işlemci kodlayıcıyı deneyin.</comment>
   </data>
-  <data name="sA387BE9CDCEFE33C" xml:space="preserve">
-    <value>Select a file in the list to see its settings.</value>
-    <comment>Ayarlarını görmek için listeden bir dosya seçin.</comment>
-  </data>
   <data name="s30F69661DB0AE901" xml:space="preserve">
     <value>Mirror</value>
     <comment>Ayna görüntüsü</comment>
@@ -401,18 +397,6 @@
   <data name="s4519E1327B52F175" xml:space="preserve">
     <value>How many files at once, in what order</value>
     <comment>Aynı anda kaç dosya, hangi sırayla</comment>
-  </data>
-  <data name="s7EDFE5AC1C3EEA11" xml:space="preserve">
-    <value>Copies the details to the clipboard as plain text</value>
-    <comment>Ayrıntıları düz metin olarak panoya kopyalar</comment>
-  </data>
-  <data name="sD1A9E84682F1C5B4" xml:space="preserve">
-    <value>Hide details</value>
-    <comment>Ayrıntıları gizle</comment>
-  </data>
-  <data name="s60A6B60AFEEEDC49" xml:space="preserve">
-    <value>Show details</value>
-    <comment>Ayrıntıları göster</comment>
   </data>
   <data name="s69AC3E797F7C8EEB" xml:space="preserve">
     <value>Split</value>
@@ -633,10 +617,6 @@
   <data name="s983D544E867B77AB" xml:space="preserve">
     <value>Size</value>
     <comment>Boyut</comment>
-  </data>
-  <data name="s481B69E46772197F" xml:space="preserve">
-    <value>Size comparison</value>
-    <comment>Boyut karşılaştırması</comment>
   </data>
   <data name="s6D4F966C08CE970B" xml:space="preserve">
     <value>Size, frame rate, cropping and filters</value>
@@ -993,10 +973,6 @@ Yine de çıkılsın mı?</comment>
   <data name="s89F0BF74C3E4CF78" xml:space="preserve">
     <value>Converting</value>
     <comment>Dönüştürülüyor</comment>
-  </data>
-  <data name="s4C4BADDEF68AD856" xml:space="preserve">
-    <value>After conversion</value>
-    <comment>Dönüşümden sonra</comment>
   </data>
   <data name="s41C6C8B51E2DEC91" xml:space="preserve">
     <value>Fix applied; the file is ready to start again.</value>
@@ -2118,10 +2094,6 @@ Yine de çıkılsın mı?</comment>
     <value>Media details list</value>
     <comment>Medya ayrıntıları listesi</comment>
   </data>
-  <data name="sFAACBE94B63632C2" xml:space="preserve">
-    <value>Media details copied to the clipboard.</value>
-    <comment>Medya ayrıntıları panoya kopyalandı.</comment>
-  </data>
   <data name="sDC72A1ADA1007E71" xml:space="preserve">
     <value>The menu currently points to another copy ({0}). Turning the switch on links it to this copy.</value>
     <comment>Menü şu an başka bir kopyaya bağlı ({0}). Anahtarı açarsanız bu kopyaya bağlanır.</comment>
@@ -2426,10 +2398,6 @@ Yine de çıkılsın mı?</comment>
     <value>Merge selected into one file</value>
     <comment>Seçilenleri tek dosyada birleştir</comment>
   </data>
-  <data name="s26B7F6EE8D4796FF" xml:space="preserve">
-    <value>Total of the selected files</value>
-    <comment>Seçilenlerin toplamı</comment>
-  </data>
   <data name="s9B77F20868A51AA8" xml:space="preserve">
     <value>No suitable encoder was found for the selected codec.</value>
     <comment>Seçili codec için uygun kodlayıcı bulunamadı.</comment>
@@ -2449,10 +2417,6 @@ Yine de çıkılsın mı?</comment>
   <data name="sB2080E26EE2C7C43" xml:space="preserve">
     <value>Joins the selected files end to end in list order (Ctrl+M)</value>
     <comment>Seçili dosyaları listedeki sırayla uç uca ekler (Ctrl+M)</comment>
-  </data>
-  <data name="s0CA8BC3A967EC720" xml:space="preserve">
-    <value>Details of the selected file</value>
-    <comment>Seçili dosyanın ayrıntıları</comment>
   </data>
   <data name="s0E9DD0939B168C77" xml:space="preserve">
     <value>The selected row is not a merged job.</value>
@@ -3110,10 +3074,6 @@ Yine de çıkılsın mı?</comment>
     <value>10-bit was turned on for the main10 profile.</value>
     <comment>main10 profili için 10-bit açıldı.</comment>
   </data>
-  <data name="s44E8AFB0FF16613B" xml:space="preserve">
-    <value>Media</value>
-    <comment>Medya</comment>
-  </data>
   <data name="s2CDA111B28E2B60C" xml:space="preserve">
     <value>text</value>
     <comment>metin</comment>
@@ -3269,10 +3229,6 @@ Yine de çıkılsın mı?</comment>
   <data name="s1F5864537F5BDAE9" xml:space="preserve">
     <value>Merge {0} files into one</value>
     <comment>{0} dosyayı tek dosyada birleştir</comment>
-  </data>
-  <data name="s14276B6021F667C2" xml:space="preserve">
-    <value>Settings for {0}</value>
-    <comment>{0} için ayarlar</comment>
   </data>
   <data name="s372E4726902037DF" xml:space="preserve">
     <value>{0} {0|job|jobs} running · {1:0}%</value>
@@ -3461,10 +3417,6 @@ Yine de çıkılsın mı?</comment>
   <data name="sFD9328BDF423BEBF" xml:space="preserve">
     <value>Save as preset</value>
     <comment>Ön ayar olarak kaydet</comment>
-  </data>
-  <data name="sA0A3F9ECC0ED2029" xml:space="preserve">
-    <value>Preset and quality</value>
-    <comment>Ön ayar ve kalite</comment>
   </data>
   <data name="s790B42B483ABF316" xml:space="preserve">
     <value>Preset: {0}</value>
@@ -4442,10 +4394,6 @@ Yine de çıkılsın mı?</comment>
     <value>All settings</value>
     <comment>Tüm ayarlar</comment>
   </data>
-  <data name="sE5B5A48B2D6CA4B3" xml:space="preserve">
-    <value>You can drag and drop more files or folders. Double-click to open all settings; drag a row to change the order.</value>
-    <comment>Daha fazla dosya ya da klasör sürükleyip bırakabilirsiniz. Çift tıklayarak tüm ayarları açın; sırayı değiştirmek için satırı sürükleyin.</comment>
-  </data>
   <data name="s6AB6D7FABC0DC9B0" xml:space="preserve">
     <value>Join</value>
     <comment>Birleştir</comment>
@@ -4481,10 +4429,6 @@ Yine de çıkılsın mı?</comment>
   <data name="s9A40D0E71F1EB0AD" xml:space="preserve">
     <value>Discard custom changes and revert to the selected preset</value>
     <comment>Özel değişiklikleri kaldırır ve seçili ön ayara döner</comment>
-  </data>
-  <data name="s27C9E1E88456A2C4" xml:space="preserve">
-    <value>Copy command to clipboard</value>
-    <comment>Komutu panoya kopyala</comment>
   </data>
   <data name="sCF146C16DBF81B07" xml:space="preserve">
     <value>Encodes a short sample of the video with the current settings and shows source and output side by side (Ctrl+P)</value>
@@ -4757,5 +4701,73 @@ Yine de çıkılsın mı?</comment>
   <data name="sD356DEEDAC55B562" xml:space="preserve">
     <value>Compare</value>
     <comment>Karşılaştır</comment>
+  </data>
+  <data name="s8EE9320BDCF5BCE7" xml:space="preserve">
+    <value>Output: {0}</value>
+    <comment>Çıktı: {0}</comment>
+  </data>
+  <data name="sFAC0A94C1ACC68E4" xml:space="preserve">
+    <value>File info</value>
+    <comment>Dosya bilgisi</comment>
+  </data>
+  <data name="s0FEB46881A904C93" xml:space="preserve">
+    <value>File info copied to the clipboard.</value>
+    <comment>Dosya bilgisi panoya kopyalandı.</comment>
+  </data>
+  <data name="sA0B3C959B1EB6FFE" xml:space="preserve">
+    <value>File info…</value>
+    <comment>Dosya bilgisi…</comment>
+  </data>
+  <data name="sA0640C45B1976536" xml:space="preserve">
+    <value>Log…</value>
+    <comment>Günlük…</comment>
+  </data>
+  <data name="s27D9DCEBB82BEF17" xml:space="preserve">
+    <value>Copy the FFmpeg command</value>
+    <comment>FFmpeg komutunu kopyala</comment>
+  </data>
+  <data name="sFECDE80A2D9EE802" xml:space="preserve">
+    <value>Opens what FFmpeg wrote for this file</value>
+    <comment>FFmpeg'in bu dosya için yazdıklarını açar</comment>
+  </data>
+  <data name="sB8C193036D0E3454" xml:space="preserve">
+    <value>Opens the page of the file: all settings, file info and the log (double-click)</value>
+    <comment>Dosyanın sayfasını açar: bütün ayarlar, dosya bilgisi ve günlük (çift tıklama)</comment>
+  </data>
+  <data name="s96C4861D3FEDB7B1" xml:space="preserve">
+    <value>Different presets</value>
+    <comment>Farklı ön ayarlar</comment>
+  </data>
+  <data name="s2CAC4A116D8FEF1C" xml:space="preserve">
+    <value>Quality: automatic</value>
+    <comment>Kalite: otomatik</comment>
+  </data>
+  <data name="sD94FF2205736012D" xml:space="preserve">
+    <value>Select a file in the list to change its preset and quality.</value>
+    <comment>Ön ayarını ve kalitesini değiştirmek için listeden bir dosya seçin.</comment>
+  </data>
+  <data name="s26887901A576A056" xml:space="preserve">
+    <value>Page of the file</value>
+    <comment>Dosyanın sayfası</comment>
+  </data>
+  <data name="sC440F396DE1CDB8E" xml:space="preserve">
+    <value>Copies the file info to the clipboard as plain text</value>
+    <comment>Dosya bilgisini düz metin olarak panoya kopyalar</comment>
+  </data>
+  <data name="s9AF42CD70BD2C16A" xml:space="preserve">
+    <value>Source file</value>
+    <comment>Kaynak dosya</comment>
+  </data>
+  <data name="sCFBB8244477829CC" xml:space="preserve">
+    <value>The picture, every audio track and every subtitle on its own row</value>
+    <comment>Görüntü, her ses parçası ve her altyazı ayrı satırda</comment>
+  </data>
+  <data name="sE9A8F2AC0A580106" xml:space="preserve">
+    <value>The command that ran and what FFmpeg wrote; it streams live while the file is being converted.</value>
+    <comment>Çalıştırılan komut ve FFmpeg'in yazdıkları; dosya dönüştürülürken canlı akar.</comment>
+  </data>
+  <data name="sFB791B63999F02DB" xml:space="preserve">
+    <value>Location</value>
+    <comment>Dosyanın yeri</comment>
   </data>
 </root>

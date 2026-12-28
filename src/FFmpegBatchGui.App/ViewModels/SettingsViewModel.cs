@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FFmpegBatchGui.App.Infrastructure;
@@ -150,6 +149,7 @@ public sealed partial class SettingSectionViewModel(SectionInfo info) : Observab
 /// <summary>
 /// "Tüm ayarlar" ekranı. Bir işin (ya da bir ön ayarın) EncodeSettings nesnesini şemadan üretilen
 /// satırlarla düzenler. Basit modda Expert=true satırlar gizlenir; arama iki modu birden tarar.
+/// Kuyruktaki bir dosya için açıldığında o dosyanın sayfasıdır: medya bilgisi ve günlük öteki sekmelerdedir.
 /// </summary>
 public sealed partial class SettingsViewModel : ObservableObject, ISearchable
 {
@@ -186,6 +186,8 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
         _openPreview = openPreview;
         Title = title;
         Subtitle = subtitle;
+        Tabs = [new("settings", Loc.T("Ayarlar")), new("info", Loc.T("Dosya bilgisi")), new("log", Loc.T("Günlük"))];
+        _selectedTab = Tabs[0];
         _expertMode = services.Settings.ExpertMode;
         _initialSnapshot = target().Clone();
         _initialJson = System.Text.Json.JsonSerializer.Serialize(_initialSnapshot, Json.Options);
@@ -237,6 +239,17 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
 
     public string Title { get; }
     public string Subtitle { get; }
+    /// <summary>Sayfası açılan dosya; ön ayar düzenlenirken null.</summary>
+    public JobViewModel? Job => _job;
+    public bool HasJob => _job is not null;
+    public IReadOnlyList<PageTab> Tabs { get; }
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowSettings), nameof(ShowInfo), nameof(ShowLog))]
+    private PageTab _selectedTab;
+    public bool ShowSettings => SelectedTab.Key == "settings";
+    public bool ShowInfo => SelectedTab.Key == "info";
+    public bool ShowLog => SelectedTab.Key == "log";
+    public void OpenTab(string key) => SelectedTab = Tabs.First(t => t.Key == key);
+
     public ObservableCollection<SettingSectionViewModel> Sections { get; } = [];
     public bool IsJobMode => _applyToAll is not null;
     public bool CanApplyToSelected => _applyToSelected is not null;
@@ -287,6 +300,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
 
     partial void OnSearchTextChanged(string value)
     {
+        if (value.Length > 0) SelectedTab = Tabs[0];   // arama kutusu ayar arar: sonuçlar görünsün
         ApplyFilter();
         _nav.SyncSearch();
     }
@@ -466,11 +480,18 @@ public sealed partial class SettingsViewModel : ObservableObject, ISearchable
     [RelayCommand] private void OpenPreview() => _openPreview?.Invoke();
     [RelayCommand] private void Back() => _nav.GoBack();
 
+    [RelayCommand] private void CopyCommand() => _nav.Copy(CommandPreview, Loc.T("Komut panoya kopyalandı."));
+
     [RelayCommand]
-    private void CopyCommand()
+    private void CopyDetails()
     {
-        try { Clipboard.SetText(CommandPreview); _nav.ShowBanner(Loc.T("Komut panoya kopyalandı."), BannerKind.Success); }
-        catch (System.Runtime.InteropServices.COMException) { }
+        if (_job is { HasDetails: true }) _nav.Copy(_job.DetailsText, Loc.T("Dosya bilgisi panoya kopyalandı."));
+    }
+
+    [RelayCommand]
+    private void CopyLog()
+    {
+        if (_job is { HasLog: true }) _nav.Copy(_job.LogText, Loc.T("Günlük panoya kopyalandı."));
     }
 
     [RelayCommand]

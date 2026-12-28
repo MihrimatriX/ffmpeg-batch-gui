@@ -130,7 +130,7 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         if (page == Export) Export.RefreshPreview();
         if (page == Presets) Presets.RefreshOnEnter();
         if (page == History) History.Refresh();
-        // Dışa aktarma ayarları değişmiş olabilir: ayrıntı kartındaki "çıktının gideceği yer" ve boş ekran özeti yenilenir.
+        // Dışa aktarma ayarları değişmiş olabilir: çıktının gideceği yer ve boş ekran özeti yenilenir.
         if (page == Queue) Queue.RefreshAfterReturn();
         CurrentPage = page;
     }
