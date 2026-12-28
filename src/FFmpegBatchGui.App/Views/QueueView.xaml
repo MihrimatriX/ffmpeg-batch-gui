@@ -93,6 +93,14 @@
             <Setter Property="Margin" Value="0,0,8,0" />
             <Setter Property="Padding" Value="11,0" />
         </Style>
+        <!-- En dar pencerede çubuktan kalkan düğme: yer dosyanın adına kalır, eylem sağ tık menüsünde de vardır -->
+        <Style x:Key="BarSpareTool" TargetType="Button" BasedOn="{StaticResource BarTool}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ActualWidth, ElementName=SelectionBar, Converter={StaticResource LessThan}, ConverterParameter=1040}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="BarExtraText" TargetType="TextBlock">
             <Setter Property="Margin" Value="8,0,0,0" />
             <Style.Triggers>
@@ -135,6 +143,9 @@
         <Style x:Key="BarPreset" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
             <Setter Property="Width" Value="250" />
             <Style.Triggers>
+                <DataTrigger Binding="{Binding ActualWidth, ElementName=SelectionBar, Converter={StaticResource LessThan}, ConverterParameter=1480}" Value="True">
+                    <Setter Property="Width" Value="232" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding ActualWidth, ElementName=SelectionBar, Converter={StaticResource LessThan}, ConverterParameter=1040}" Value="True">
                     <Setter Property="Width" Value="190" />
                 </DataTrigger>
@@ -924,8 +935,10 @@
                                 <Grid VerticalAlignment="Center">
                                     <ListBox x:Name="DetailTabList" Style="{StaticResource SegmentedList}" ItemsSource="{Binding DetailTabs}" SelectedItem="{Binding SelectedDetailTab}" DisplayMemberPath="Label"
                                              l:Tr.Name="Ayrıntı panelinin bölümleri" Visibility="{Binding IsSingleSelected, Converter={StaticResource BoolToVis}}" />
-                                    <TextBlock Text="{Binding SelectionText}" Style="{StaticResource SectionTitleText}" VerticalAlignment="Center"
-                                               Visibility="{Binding IsMultiSelected, Converter={StaticResource BoolToVis}}" />
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding IsMultiSelected, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding SelectionText}" Style="{StaticResource SectionTitleText}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding SelectionTotals.DurationText}" Style="{StaticResource CaptionText}" FontSize="13.5" VerticalAlignment="Center" Margin="12,1,0,0" />
+                                    </StackPanel>
                                 </Grid>
                             </DockPanel>
                             <Grid>
@@ -1016,15 +1029,11 @@
 
                                     <!-- Tek dosya -->
                                     <StackPanel Orientation="Horizontal" Visibility="{Binding IsSingleSelected, Converter={StaticResource BoolToVis}}">
-                                        <!-- En dar pencerede yer dosyanın adına kalır: "Ayır" ayrıntı panelinde ve sağ tık menüsünde de var -->
                                         <Button Command="{Binding SplitSelectedCommand}" l:Tr.Name="Ayır" l:Tr.ToolTip="Birleştirmeyi geri alır; dosyalar yeniden ayrı satırlar olur">
                                             <Button.Style>
-                                                <Style TargetType="Button" BasedOn="{StaticResource BarTool}">
-                                                    <Setter Property="Visibility" Value="{Binding IsMergedSelected, Converter={StaticResource BoolToVis}}" />
+                                                <Style TargetType="Button" BasedOn="{StaticResource BarSpareTool}">
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding ActualWidth, ElementName=SelectionBar, Converter={StaticResource LessThan}, ConverterParameter=1040}" Value="True">
-                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsMergedSelected}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
                                             </Button.Style>
@@ -1051,7 +1060,7 @@
                                                 l:Tr.ToolTip="Seçili dosyaları listedeki sırayla uç uca ekler (Ctrl+M)">
                                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE71B;" Style="{StaticResource Icon}" FontSize="13" /><TextBlock l:Tr.Text="Birleştir" Style="{StaticResource BarExtraText}" /></StackPanel>
                                         </Button>
-                                        <Button Style="{StaticResource BarTool}" Command="{Binding RemoveSelectedCommand}" l:Tr.Name="Kaldır"
+                                        <Button Style="{StaticResource BarSpareTool}" Command="{Binding RemoveSelectedCommand}" l:Tr.Name="Kaldır"
                                                 l:Tr.ToolTip="Seçili dosyaları kuyruktan kaldırır (Del)">
                                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="13" /><TextBlock l:Tr.Text="Kaldır" Style="{StaticResource BarExtraText}" /></StackPanel>
                                         </Button>

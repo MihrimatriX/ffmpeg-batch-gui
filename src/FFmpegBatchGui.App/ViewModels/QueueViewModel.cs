@@ -168,7 +168,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             if (_selection.Count < 2) return "";
             var total = SelectionTotals;
             var size = total.HasSizeDelta ? $"{total.SourceSizeText} → {total.EstimatedText} ({total.SizeDeltaText})" : total.SourceSizeText;
-            return string.Join(" · ", new[] { total.DurationText, size }.Where(part => part.Length > 0));
+            return string.Join(" · ", new[] { size, total.DurationText }.Where(part => part.Length > 0));
         }
     }
 

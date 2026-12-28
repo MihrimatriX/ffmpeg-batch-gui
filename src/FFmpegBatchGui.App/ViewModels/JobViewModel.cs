@@ -54,6 +54,7 @@ public sealed class JobViewModel : ObservableObject
                 OnPropertyChanged(nameof(Command));
                 OnPropertyChanged(nameof(CommandText));
                 OnPropertyChanged(nameof(CommandLine));
+                OnPropertyChanged(nameof(EncoderText));
                 break;
             case nameof(ConversionJob.Media):
             case nameof(ConversionJob.Settings):
@@ -137,7 +138,7 @@ public sealed class JobViewModel : ObservableObject
     {
         get
         {
-            if (!string.IsNullOrEmpty(Job.Command) && (Job.IsFinished || Job.Status is JobStatus.Running or JobStatus.Paused)) return Job.Command;
+            if (HasRun) return Job.Command;
             if (Job.Media is not { } m) return Loc.T("Dosya analiz edilince komut burada görünür.");
             var plan = Current;
             var args = ArgumentBuilder.Build(new BuildRequest
@@ -400,12 +401,20 @@ public sealed class JobViewModel : ObservableObject
         return list;
     }
 
+    /// <summary>Komut gerçekten çalıştı mı? Öyleyse şimdiki ayarlarla ne olacağı değil, ne olduğu gösterilir.</summary>
+    private bool HasRun => !string.IsNullOrEmpty(Job.Command) && (Job.IsFinished || Job.Status is JobStatus.Running or JobStatus.Paused);
+
+    /// <summary>
+    /// Çalışmış işte kullanılan kodlayıcı, çalışmamış işte kullanılacak olan. İkisi farklı olabilir: ekran kartı
+    /// kodlayıcısı açılmayınca iş işlemciyle sürer.
+    /// </summary>
     public string EncoderText
     {
         get
         {
             var plan = Current;
             if (plan.Settings.Video.Codec == VideoCodec.None || Job.Media?.HasVideo == false) return Loc.T("Yalnızca ses");
+            if (HasRun && Job.EncoderUsed is { Length: > 0 } used) return ResolvedEncoder.DisplayNameOf(used);
             return plan.Encoder?.DisplayName ?? Loc.T("Uygun kodlayıcı yok");
         }
     }

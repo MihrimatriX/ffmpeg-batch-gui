@@ -884,6 +884,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             var content = (FrameworkElement)window.Content;
             window.Content = null;
             window.Content = new Canvas { Children = { content } };
+            WpfHost.Pump();
             try
             {
                 var queue = main.Queue;
@@ -995,6 +996,12 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     foreach (var text in new[] { row.FileName, row.PresetName, row.EncoderText, row.OutputFileName, row.OutputFolder, row.SourceSizeText, row.EstimatedText, row.SizeDeltaText })
                         Assert.Contains(text, Texts());
                 }
+
+                // Çalışmış işte planlanan değil, gerçekten kullanılan kodlayıcı yazar (ekran kartından işlemciye geçilmiş olabilir)
+                rows[3].Job.EncoderUsed = "h264_nvenc";
+                rows[3].Refresh();
+                WpfHost.Pump();
+                Assert.Contains("NVENC · ekran kartı", Texts());
 
                 // Günlük canlı akar ve sonu görünür; başka dosyaya geçince onun günlüğü gelir
                 queue.SelectedJob = rows[1];
@@ -2770,6 +2777,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 AppTheme.Apply(ThemeChoice.Dark);
                 main.Queue.DetailsOpen = false;
                 main.Queue.SelectedJob = kapadokya;
+                Settle();
 
                 // Açılan ön ayar ve kalite listeleri ayrı birer pencerededir; kendi resimleri alınır
                 foreach (var (box, file) in new[] { ("PresetBox", "liste-on-ayar.png"), ("QualityBox", "liste-kalite.png") })

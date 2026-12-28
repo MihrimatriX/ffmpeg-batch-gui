@@ -116,6 +116,17 @@ public class AnalyzerTests
 
 public class EncoderCatalogTests
 {
+    [Theory]
+    [InlineData("libsvtav1", "SVT-AV1 · işlemci")]
+    [InlineData("libsvtav1 · CRF 28", "SVT-AV1 · işlemci · CRF 28")]
+    [InlineData("hevc_nvenc", "NVENC · ekran kartı")]
+    [InlineData("h264_qsv", "Quick Sync · Intel")]
+    [InlineData("av1_amf · CQ 30", "AMF · AMD · CQ 30")]
+    [InlineData("copy", "Kopyala (yeniden kodlama yok)")]
+    [InlineData("baska_kodlayici", "baska_kodlayici")]
+    public void Recorded_encoder_is_shown_by_its_readable_name(string recorded, string shown) =>
+        Assert.Equal(shown, ResolvedEncoder.DisplayNameOf(recorded));
+
     private const string EncodersOutput = """
     Encoders:
      V..... = Video
