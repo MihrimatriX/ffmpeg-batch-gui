@@ -347,7 +347,8 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
+                        <!-- Alt şerit gizliyken de satırlar kartın yuvarlak köşelerine değmez -->
+                        <RowDefinition Height="Auto" MinHeight="6" />
                     </Grid.RowDefinitions>
                     <Grid>
                         <Grid.Style>
@@ -555,7 +556,7 @@
                                     <!-- Alçak pencerede ipucu gizlenir, yeri satırlara kalır -->
                                     <MultiDataTrigger>
                                         <MultiDataTrigger.Conditions>
-                                            <Condition Binding="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource LessThan}, ConverterParameter=720}" Value="True" />
+                                            <Condition Binding="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource LessThan}, ConverterParameter=860}" Value="True" />
                                             <Condition Binding="{Binding IsRunning}" Value="False" />
                                             <Condition Binding="{Binding IsMultiSelected}" Value="False" />
                                         </MultiDataTrigger.Conditions>
@@ -758,7 +759,7 @@
 
                             <!-- ===== Özet: dosya | ön ayar ve kalite | boyut ===== -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding ShowSummaryTab, Converter={StaticResource BoolToVis}}">
-                                <Grid Margin="20,12,20,10">
+                                <Grid Margin="16,12,16,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Style="{StaticResource PanelFileColumn}" />
                                         <ColumnDefinition Width="2.1*" MaxWidth="800" />
@@ -789,6 +790,8 @@
                                                     <Style TargetType="Grid">
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding SelectedJob.CanPreviewRow}" Value="True"><Setter Property="Cursor" Value="Hand" /></DataTrigger>
+                                                            <!-- En dar pencerede yer metne kalır; aynı resim hemen üstteki listede de var -->
+                                                            <DataTrigger Binding="{Binding ActualWidth, ElementName=DetailPanel, Converter={StaticResource LessThan}, ConverterParameter=1040}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </Grid.Style>
@@ -951,7 +954,7 @@
                                                 <Border Height="6" CornerRadius="3" Background="{DynamicResource StrongTrackBrush}" Margin="0,5,0,9" />
                                                 <DockPanel>
                                                     <ContentControl DockPanel.Dock="Right" Content="{Binding SelectedJob}" ContentTemplate="{StaticResource NewSize}" Focusable="False" />
-                                                    <TextBlock l:Tr.Text="Dönüşümden sonra" Style="{StaticResource CaptionText}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    <TextBlock l:Tr.Text="Sonra" Style="{StaticResource CaptionText}" FontSize="13" VerticalAlignment="Center" />
                                                 </DockPanel>
                                                 <ProgressBar Height="6" Value="{Binding SelectedJob.SizeRatio, Mode=OneWay}" Margin="0,5,0,2" Background="{DynamicResource PillBrush}">
                                                     <ProgressBar.Style>
@@ -976,7 +979,7 @@
                             </ScrollViewer>
 
                             <!-- ===== Medya: dosya, video, her ses ve altyazı parçası ayrı satırda ===== -->
-                            <DockPanel Margin="20,14,16,14" Visibility="{Binding ShowMediaTab, Converter={StaticResource BoolToVis}}">
+                            <DockPanel Margin="16,14" Visibility="{Binding ShowMediaTab, Converter={StaticResource BoolToVis}}">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" VerticalAlignment="Top" Margin="16,0,0,0" Command="{Binding CopyDetailsCommand}"
                                         Visibility="{Binding SelectedJob.HasDetails, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}"
                                         l:Tr.ToolTip="Ayrıntıları düz metin olarak panoya kopyalar">
@@ -1029,7 +1032,7 @@
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" /><TextBlock l:Tr.Text="Kopyala" /></StackPanel>
                                 </Button>
                                 <Grid>
-                                    <TextBlock l:Tr.Text="Günlük henüz boş. Dosya dönüştürülünce FFmpeg'in yazdıkları burada görünür." Style="{StaticResource BodyText}" Margin="4,0,0,0"
+                                    <TextBlock l:Tr.Text="Günlük henüz boş. Dosya dönüştürülünce FFmpeg'in yazdıkları burada görünür." Style="{StaticResource BodyText}"
                                                Visibility="{Binding SelectedJob.HasLog, Converter={StaticResource BoolToVis}, ConverterParameter=invert, FallbackValue=Collapsed}" />
                                     <TextBox Style="{StaticResource CodeBox}" Text="{Binding SelectedJob.LogText, Mode=OneWay}" l:Tr.Name="FFmpeg günlüğü"
                                              Visibility="{Binding SelectedJob.HasLog, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
