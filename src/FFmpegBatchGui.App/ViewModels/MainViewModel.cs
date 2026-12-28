@@ -59,6 +59,11 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         Queue.QueueCompleted += OnQueueCompleted;
         services.Watch.FileReady += OnWatchedFile;
         _bannerTimer.Tick += (_, _) => { _bannerTimer.Stop(); BannerText = null; };
+        AppSettings.Update.Ready += version =>
+        {
+            _readyUpdate = version;
+            if (BannerText is null) ShowReadyUpdate();
+        };
     }
 
     public QueueViewModel Queue { get; }
@@ -205,11 +210,32 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         if (action is null) _bannerTimer.Start();
     }
 
+    private Version? _readyUpdate;
+
+    /// <summary>
+    /// İnen güncelleme, o an duran bir bildirimin yerine geçmez: orada "Vazgeç" (bilgisayarı kapatma) gibi süreli bir
+    /// düğme olabilir. Bildirim kapanınca sırası gelir.
+    /// </summary>
+    partial void OnBannerTextChanged(string? value)
+    {
+        if (value is null) ShowReadyUpdate();
+    }
+
+    private void ShowReadyUpdate()
+    {
+        if (_readyUpdate is not { } version) return;
+        _readyUpdate = null;
+        ShowBanner(Loc.T("Yeni sürüm hazır: {0}. Uygulama yeniden açılınca kurulur.", version), BannerKind.Success,
+            Loc.T("Şimdi yeniden başlat"), AppSettings.Update.RestartToUpdate);
+    }
+
     [RelayCommand]
     private void BannerAction()
     {
-        _bannerAction?.Invoke();
+        // Önce kapanır: eylemin kendi gösterdiği bildirim hemen silinmesin.
+        var action = _bannerAction;
         BannerText = null;
+        action?.Invoke();
     }
 
     [RelayCommand] private void CloseBanner() => BannerText = null;

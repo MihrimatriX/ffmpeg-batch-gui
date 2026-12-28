@@ -4846,4 +4846,84 @@ Yine de çıkılsın mı?</comment>
     <value>Location</value>
     <comment>Dosyanın yeri</comment>
   </data>
+  <data name="s276AF3F747D6A98A" xml:space="preserve">
+    <value>The file list of the latest version could not be read.</value>
+    <comment>Son sürümün dosya listesi okunamadı.</comment>
+  </data>
+  <data name="s6C8890946D39C118" xml:space="preserve">
+    <value>The downloaded file does not match the published checksum.</value>
+    <comment>İndirilen dosya yayımlanan sağlama toplamıyla uyuşmuyor.</comment>
+  </data>
+  <data name="s6A4A10AB03D68F28" xml:space="preserve">
+    <value>This copy was built by hand; only published versions update themselves.</value>
+    <comment>Bu kopya elle derlenmiş; yalnızca yayımlanan sürümler kendini günceller.</comment>
+  </data>
+  <data name="s1C781C55005DE306" xml:space="preserve">
+    <value>Updates cannot be installed because the app's folder is not writable. You can get new versions from the download page.</value>
+    <comment>Uygulamanın klasörüne yazılamadığı için güncelleme kurulamaz. Yeni sürümü indirme sayfasından alabilirsiniz.</comment>
+  </data>
+  <data name="s2E959FAD7A919C9A" xml:space="preserve">
+    <value>A conversion is running. The new version is installed when the app is closed and reopened.</value>
+    <comment>Dönüştürme sürüyor. Yeni sürüm, uygulama kapanıp yeniden açılınca kurulur.</comment>
+  </data>
+  <data name="s6A8CE90761AE6825" xml:space="preserve">
+    <value>Looking for a new version…</value>
+    <comment>Yeni sürüm aranıyor…</comment>
+  </data>
+  <data name="sC75B1A03DDC1A37D" xml:space="preserve">
+    <value>You have the latest version.</value>
+    <comment>En yeni sürümü kullanıyorsunuz.</comment>
+  </data>
+  <data name="s70D62F07C49A0312" xml:space="preserve">
+    <value>Version {0} could not be installed; the old version is still in use. You can try again or install it from the download page.</value>
+    <comment>Sürüm {0} kurulamadı; eski sürümle devam ediliyor. Yeniden deneyebilir ya da indirme sayfasından kurabilirsiniz.</comment>
+  </data>
+  <data name="s440B5DD794A1B081" xml:space="preserve">
+    <value>Downloading version {0}…</value>
+    <comment>Sürüm {0} indiriliyor…</comment>
+  </data>
+  <data name="s746D59FD67C55399" xml:space="preserve">
+    <value>Version {0} was downloaded and verified. It is installed when the app is reopened.</value>
+    <comment>Sürüm {0} indirildi ve doğrulandı. Uygulama yeniden açılınca kurulur.</comment>
+  </data>
+  <data name="sB24F2518082C8651" xml:space="preserve">
+    <value>Could not get the update: </value>
+    <comment>Güncelleme alınamadı: </comment>
+  </data>
+  <data name="s2CFDA7E9A4C970D8" xml:space="preserve">
+    <value>New version ready: {0}. It is installed when the app is reopened.</value>
+    <comment>Yeni sürüm hazır: {0}. Uygulama yeniden açılınca kurulur.</comment>
+  </data>
+  <data name="s7A8DDF0BA5C7B80F" xml:space="preserve">
+    <value>Restart now</value>
+    <comment>Şimdi yeniden başlat</comment>
+  </data>
+  <data name="s054CD485F6A1C3F7" xml:space="preserve">
+    <value>Installing the new version…</value>
+    <comment>Yeni sürüm kuruluyor…</comment>
+  </data>
+  <data name="s446A571CFFC9C304" xml:space="preserve">
+    <value>The app will open in a moment.</value>
+    <comment>Uygulama birazdan açılacak.</comment>
+  </data>
+  <data name="sC8A12D9978DA97B0" xml:space="preserve">
+    <value>Check for updates</value>
+    <comment>Yeni sürüm ara</comment>
+  </data>
+  <data name="sF6F11A6F4F5D4867" xml:space="preserve">
+    <value>Updates</value>
+    <comment>Güncellemeler</comment>
+  </data>
+  <data name="sEE25ACC04A786533" xml:space="preserve">
+    <value>Update automatically</value>
+    <comment>Kendiliğinden güncelle</comment>
+  </data>
+  <data name="sC5D15C659E073831" xml:space="preserve">
+    <value>New versions are downloaded from GitHub in the background, verified against their checksum and installed the next time the app starts. Your settings and queue stay in place.</value>
+    <comment>Yeni sürüm GitHub'dan arka planda indirilir, sağlama toplamı doğrulanır ve uygulama bir sonraki açılışında kendini yeniler. Ayarlarınız ve kuyruğunuz yerinde kalır.</comment>
+  </data>
+  <data name="sA280D16AF040A2AD" xml:space="preserve">
+    <value>Update download progress</value>
+    <comment>Güncelleme indirme ilerlemesi</comment>
+  </data>
 </root>

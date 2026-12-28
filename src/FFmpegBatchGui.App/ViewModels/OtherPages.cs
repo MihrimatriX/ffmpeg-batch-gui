@@ -664,6 +664,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         _nav = nav;
         _ffmpegChanged = ffmpegChanged;
         _trayChanged = trayChanged ?? (() => { });
+        Update = new UpdateViewModel(services, nav);
         services.EncodersChanged += () => Application.Current?.Dispatcher.BeginInvoke(Refresh);
         _ = LoadVersionAsync();
     }
@@ -782,9 +783,10 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         ? Loc.T("Menü şu an başka bir kopyaya bağlı ({0}). Anahtarı açarsanız bu kopyaya bağlanır.", _services.Explorer.RegisteredExe)
         : "";
 
-    public string AppVersion { get; } = "FFmpeg Batch GUI " + (typeof(AppSettingsViewModel).Assembly
-        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
-        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? "");
+    public string AppVersion { get; } = "FFmpeg Batch GUI " + AppServices.Version;
+
+    /// <summary>Uygulamanın kendini yenilemesi ("Güncellemeler" kartı).</summary>
+    public UpdateViewModel Update { get; }
 
     // ---- sistem tepsisi
     public bool ShowTrayIcon

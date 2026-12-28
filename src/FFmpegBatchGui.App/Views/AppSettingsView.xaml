@@ -204,6 +204,38 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Güncellemeler -->
+                    <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
+                        <StackPanel DataContext="{Binding Update}">
+                            <Border Style="{StaticResource CardHead}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" l:Tr.Content="Şimdi yeniden başlat" Command="{Binding RestartToUpdateCommand}"
+                                            VerticalAlignment="Center" Margin="16,0,0,0" Visibility="{Binding IsReady, Converter={StaticResource BoolToVis}}" />
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" l:Tr.Content="Yeni sürüm ara" Command="{Binding CheckForUpdateCommand}" IsEnabled="{Binding CanCheck}"
+                                            VerticalAlignment="Center" Margin="16,0,0,0" Visibility="{Binding IsReady, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                    <StackPanel>
+                                        <TextBlock l:Tr.Text="Güncellemeler" Style="{StaticResource SectionTitleText}" />
+                                        <TextBlock Style="{StaticResource CaptionText}" Margin="0,2,0,0"><Run Text="{Binding DataContext.AppVersion, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}" /><Run Text=" · side project GAMES" /></TextBlock>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <DockPanel>
+                                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding AutoUpdate}" IsEnabled="{Binding Supported}" l:Tr.Name="Kendiliğinden güncelle" Margin="20,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock l:Tr.Text="Kendiliğinden güncelle" Style="{StaticResource RowLabelText}" />
+                                        <TextBlock l:Tr.Text="Yeni sürüm GitHub'dan arka planda indirilir, sağlama toplamı doğrulanır ve uygulama bir sonraki açılışında kendini yeniler. Ayarlarınız ve kuyruğunuz yerinde kalır." Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                                        <TextBlock Text="{Binding Status}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                                   Visibility="{Binding Status, Converter={StaticResource NullToVis}}" />
+                                        <ProgressBar Style="{StaticResource SlimProgress}" Maximum="100" Value="{Binding Percent, Mode=OneWay}" Margin="0,8,0,0"
+                                                     IsIndeterminate="{Binding SizeKnown, Converter={StaticResource Not}}" l:Tr.Name="Güncelleme indirme ilerlemesi"
+                                                     Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Veriler -->
                     <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">
                         <StackPanel>
@@ -224,7 +256,6 @@
                                                Style="{StaticResource CaptionText}" />
                                     <TextBlock Text="{Binding DataFolderNote}" Style="{StaticResource CaptionText}" Foreground="{DynamicResource WarningTextBrush}" Margin="0,6,0,0"
                                                Visibility="{Binding DataFolderNote, Converter={StaticResource NullToVis}}" />
-                                    <TextBlock Style="{StaticResource CaptionText}" Margin="0,10,0,0"><Run Text="{Binding AppVersion, Mode=OneWay}" /><Run Text=" · side project GAMES" /></TextBlock>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -26,6 +27,8 @@ public partial class App : Application
     private readonly List<string> _incoming = [];
     private DispatcherTimer? _incomingTimer;
     private bool _queueRestored;
+    private DispatcherTimer? _updateTimer;
+    private bool _restart;
 
     /// <summary>
     /// Açılış işleri yapılsın mı: dili ve ayarları okumak, tek kopya kilidini almak, ana pencereyi ve tepsi simgesini
@@ -40,6 +43,14 @@ public partial class App : Application
     {
         base.OnStartup(e);
         if (!RunStartup) return;
+
+        // Güncelleme: bu kopya yeni sürümün indirilen dosyalarıdır, onları asıl klasöre koyup uygulamayı oradan açar.
+        // Her şeyden önce bakılır: aşağıdakiler (AppPaths) verileri bu geçici klasörde arardı.
+        if (e.Args is [AppUpdater.ApplySwitch, var target, var oldProcess, .. var arguments])
+        {
+            await ApplyUpdateAsync(target, oldProcess, arguments);
+            return;
+        }
         DispatcherUnhandledException += OnUnhandled;
 
         // Eski sürümlerin %AppData% altında bıraktığı ayarlar ve indirilen FFmpeg, uygulamanın kendi klasörüne
@@ -76,6 +87,9 @@ public partial class App : Application
             }
         }
 
+        // İndirilmiş yeni sürüm varsa yerine o kurulup açılır.
+        if (_instance.IsOwner && StartReadyUpdate(startupFiles)) return;
+
         // Bu kopya tek sahip: önceki oturumdan (çökme, zorla kapatma) kalan geçici dosyalar silinir.
         if (_instance.IsOwner) AppPaths.CleanTemp();
 
@@ -98,8 +112,13 @@ public partial class App : Application
             _tray = null;
         }
 
-        // Uygulama taşındıysa sağ tık menüsü eski yeri gösterir; sessizce düzeltilir.
-        try { _services.Explorer.RepairIfMoved(); }
+        // Uygulama taşındıysa sağ tık menüsü eski yeri gösterir; sessizce düzeltilir. Kendini yenilediyse
+        // Windows'taki kayıtta eski sürüm yazar; o da düzeltilir.
+        try
+        {
+            _services.Explorer.RepairIfMoved();
+            InstalledCopy.SyncVersion(AppServices.Version);
+        }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException) { }
 
         // Öteki kopyalar hemen dinlenir (bekletilirlerse vazgeçip ayrı pencere açarlar); getirdikleri dosyalar,
@@ -120,6 +139,78 @@ public partial class App : Application
         // İzleme en son başlar: uygulama kapalıyken gelen dosyalar hemen dönüştürülmeye başlar ve o sırada ekran kartı
         // kodlayıcıları algılanmış olmalıdır; yoksa hepsi işlemciyle kodlanırdı.
         _services.Watch.Apply(_services.Settings.WatchFolders);
+
+        // Yeni sürüm açılışta ve (tepside günlerce açık kalan kopya için) günde bir kez aranır.
+        var update = _main.AppSettings.Update;
+        update.RestartRequested += () => { _restart = true; window.ExitFromTray(); };
+        _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromDays(1) };
+        _updateTimer.Tick += (_, _) => _ = update.CheckQuietlyAsync();
+        _updateTimer.Start();
+        await update.CheckQuietlyAsync();
+    }
+
+    /// <summary>
+    /// Kurulmayı bekleyen yeni sürümü (bkz. <see cref="AppUpdater"/>) başlatır ve bu kopyayı kapatır. Beklemede sürüm
+    /// yoksa ya da başlatılamıyorsa false: uygulama olağan biçimde açılır.
+    /// </summary>
+    private bool StartReadyUpdate(IReadOnlyList<string> files)
+    {
+        AppUpdater.CleanLeftovers(AppPaths.Root);
+        if (AppUpdater.ParseRelease(AppServices.Version) is not { } current
+            || AppUpdater.TakeReady(AppPaths.Updates, current) is not { } exe) return false;
+        try
+        {
+            WindowHelper.AllowForeground();
+            // Çalışma klasörü uygulamanınkidir; indirme klasöründe olsaydı o klasör sonradan silinemezdi.
+            Process.Start(new ProcessStartInfo(exe, [AppUpdater.ApplySwitch, AppPaths.Root, Environment.ProcessId.ToString(CultureInfo.InvariantCulture), .. files])
+                { WorkingDirectory = AppPaths.Root });
+        }
+        catch (System.ComponentModel.Win32Exception) { return false; }
+        Shutdown();
+        return true;
+    }
+
+    /// <summary>
+    /// İndirme klasöründen başlatılan yeni sürüm: eski kopyanın kapanmasını bekler, dosyaları yerine koyar ve uygulamayı
+    /// açar. Dosyalar konamazsa eski sürüm olduğu gibi açılır; nedeni hata.log'a yazılır.
+    /// </summary>
+    private async Task ApplyUpdateAsync(string target, string oldProcess, string[] arguments)
+    {
+        var exe = Path.Combine(target, AppUpdater.ExeName);
+        if (!File.Exists(exe)) { Shutdown(2); return; }
+
+        Loc.Use(JsonStore.ReadLanguage(Path.Combine(target, "data")));
+        new UpdateWindow().Show();
+        await Task.Run(() =>
+        {
+            try
+            {
+                WaitForExit(oldProcess);
+                // Kilit iş bitene kadar tutulur: bu sırada yeniden açılmak istenen uygulama yarım değişmiş dosyalarla
+                // çalışmaz, yeni sürümün penceresini bekler. Başka bir kopya çoktan açıldıysa güncelleme ertelenir.
+                using var gate = new SingleInstance(InstanceName);
+                if (gate.IsOwner) AppUpdater.Apply(AppPaths.Root, target);
+                else AppUpdater.Untake(AppPaths.Root);
+            }
+            catch (Exception ex)
+            {
+                try { File.AppendAllText(Path.Combine(target, "data", "hata.log"), $"[{DateTime.Now:u}] {ex}\n\n"); }
+                catch (Exception log) when (log is IOException or UnauthorizedAccessException) { }
+            }
+        });
+        WindowHelper.AllowForeground();
+        Process.Start(new ProcessStartInfo(exe, arguments) { WorkingDirectory = target });
+        Shutdown();
+    }
+
+    private static void WaitForExit(string processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(int.Parse(processId, CultureInfo.InvariantCulture));
+            process.WaitForExit(TimeSpan.FromSeconds(20));
+        }
+        catch (ArgumentException) { }    // çoktan kapanmış
     }
 
     /// <summary>
@@ -169,6 +260,8 @@ public partial class App : Application
             if (_instance?.IsOwner == true) AppPaths.CleanTemp();
         }
         catch (IOException) { }
+        // En son: yeni kopya, tek kopya kilidi bırakıldıktan sonra açılmalı.
+        if (_restart && Environment.ProcessPath is { } exe) Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = AppPaths.Root });
         base.OnExit(e);
     }
 
