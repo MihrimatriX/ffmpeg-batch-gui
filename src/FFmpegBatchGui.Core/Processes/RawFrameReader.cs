@@ -52,7 +52,9 @@ public static class RawFrameReader
         {
             // Süreç iptalde öldürülür: Windows'ta borudan okuma iptal belirtecini beklerken takılı kalabilir.
             using var kill = ct.Register(() => Kill(proc));
-            var stream = proc.StandardOutput.BaseStream;
+            // Process.Dispose bu akışı kapatmaz. Aracı program ("shim") öldürülürken ayakta kalan bir ffmpeg, kapanmayan
+            // boruya yazarken asılı kalır ve okuduğu dosyaları açık tutardı; boru kapanınca yazamaz ve kendisi çıkar.
+            using var stream = proc.StandardOutput.BaseStream;
             var buffer = new byte[frameBytes];
             while (await stream.ReadAtLeastAsync(buffer, frameBytes, throwOnEndOfStream: false, ct).ConfigureAwait(false) == frameBytes)
             {
@@ -76,6 +78,6 @@ public static class RawFrameReader
     private static void Kill(Process proc)
     {
         try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException or AggregateException) { }
     }
 }
