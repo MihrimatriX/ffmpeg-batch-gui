@@ -32,7 +32,7 @@
     <SolidColorBrush x:Key="TrackBrush" Color="#FFDAE0E9" />   <!-- ilerleme çubuğu zemini -->
     <SolidColorBrush x:Key="StrongTrackBrush" Color="#FFB2BBC9" />   <!-- kapalı anahtar, kesikli çerçeve -->
     <SolidColorBrush x:Key="ChipBrush" Color="#FFE9EDF3" />
-    <SolidColorBrush x:Key="PillBrush" Color="#FFE1E7EF" />
+    <SolidColorBrush x:Key="PillBrush" Color="#FFD3DCE8" />
     <SolidColorBrush x:Key="InputBrush" Color="#FFFFFFFF" />   <!-- arama kutusu -->
     <SolidColorBrush x:Key="InputBorderBrush" Color="#FFCFD7E2" />
     <SolidColorBrush x:Key="CodeBrush" Color="#FFF3F6FA" />   <!-- komut ve günlük kutusu -->

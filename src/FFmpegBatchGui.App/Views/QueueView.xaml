@@ -17,7 +17,7 @@
             <Setter Property="Height" Value="24" />
             <Setter Property="Padding" Value="9,0,10,0" />
             <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
+            <Setter Property="Background" Value="{DynamicResource PillBrush}" />
             <Setter Property="TextElement.Foreground" Value="{DynamicResource Text2Brush}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding StatusKind}" Value="run">
@@ -80,7 +80,7 @@
 
         <!-- Dar pencerede "Çıktı" sütunu gizlenir; yer dosya adına kalır (aynı bilgi yan panelde de var) -->
         <Style x:Key="OutputColumn" TargetType="ColumnDefinition">
-            <Setter Property="Width" Value="2*" />
+            <Setter Property="Width" Value="1.5*" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ActualWidth, ElementName=JobList, Converter={StaticResource LessThan}, ConverterParameter=700}" Value="True">
                     <Setter Property="Width" Value="0" />
@@ -301,9 +301,9 @@
                     </Grid.RowDefinitions>
                     <Grid Margin="16,11">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="3.1*" />
                             <ColumnDefinition Style="{StaticResource OutputColumn}" />
-                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="2.2*" />
                             <ColumnDefinition Width="146" />
                         </Grid.ColumnDefinitions>
                         <Button Style="{StaticResource SortHeaderButton}" Command="{Binding SortCommand}" CommandParameter="name" l:Tr.ToolTip="Ada göre sırala">
@@ -374,9 +374,9 @@
                                 <StackPanel>
                                     <Grid MinHeight="44">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="3*" />
+                                            <ColumnDefinition Width="3.1*" />
                                             <ColumnDefinition Style="{StaticResource OutputColumn}" />
-                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="2.2*" />
                                             <ColumnDefinition Width="146" />
                                         </Grid.ColumnDefinitions>
 
@@ -631,9 +631,9 @@
                     </Grid.RowDefinitions>
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="20,18,20,16" DataContext="{Binding}">
+                        <StackPanel Margin="20,16,20,14" DataContext="{Binding}">
                             <!-- Büyük küçük resim: videoya tıklayınca Önizle açılır -->
-                            <Grid Height="152" Margin="0,0,0,14" MouseLeftButtonUp="OnHeroClick">
+                            <Grid Height="124" Margin="0,0,0,12" MouseLeftButtonUp="OnHeroClick">
                                 <Grid.Style>
                                     <Style TargetType="Grid">
                                         <Style.Triggers>
@@ -922,7 +922,7 @@
                     </ScrollViewer>
 
                     <!-- Eylemler: panel kaydırılsa da hep görünür. Üstte araçlar, altta o an işe yarayan ana eylem -->
-                    <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,14,20,16">
+                    <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,12,20,14">
                         <StackPanel>
                             <UniformGrid Rows="1" Margin="-4,0">
                                 <Button Style="{StaticResource TileButton}" Margin="4,0" Command="{Binding OpenSettingsCommand}">
