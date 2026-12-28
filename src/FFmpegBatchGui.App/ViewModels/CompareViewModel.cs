@@ -151,8 +151,8 @@ public sealed partial class CompareViewModel : ObservableObject
         _scoreCts?.Cancel();
         _ = Task.Run(async () =>
         {
-            // Kapatılan ffmpeg dosyayı birkaç yüz milisaniye daha açık tutabilir.
-            for (var i = 0; i < 20 && Directory.Exists(_dir); i++)
+            // Kapatılan ffmpeg dosyayı biraz daha açık tutabilir: çoğunlukla birkaç yüz milisaniye, işlemci doluyken saniyeler.
+            for (var i = 0; i < 100 && Directory.Exists(_dir); i++)
             {
                 try { Directory.Delete(_dir, recursive: true); return; }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }

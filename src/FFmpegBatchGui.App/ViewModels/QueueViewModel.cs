@@ -22,6 +22,19 @@ public sealed record QualityLevel(string Name, string Hint, int Value)
     public string ScaleHint { get; init; } = "";
 }
 
+/// <summary>
+/// Seçili dosyaların toplamı. Adları <see cref="JobViewModel"/>'dekilerle aynıdır: ayrıntı panelindeki boyut kutusu
+/// tek dosyayı da toplamı da aynı şablonla çizer.
+/// </summary>
+public sealed record SelectionTotals(string DurationText, string SourceSizeText, string EstimatedText, string SizeDeltaText, double SizeRatio)
+{
+    public bool HasSizeDelta => SizeDeltaText.Length > 0;
+    public bool IsEstimateLarger { get; init; }
+}
+
+/// <summary>Seçili dosyalardan kaçının hangi ön ayarı kullandığı.</summary>
+public sealed record PresetCount(string Name, string CountText);
+
 /// <summary>Kuyruk ekranı: dosya ekleme, analiz, süzme, hızlı ayarlar ve başlat/duraklat/durdur.</summary>
 public sealed partial class QueueViewModel : ObservableObject, ISearchable
 {
@@ -44,6 +57,10 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             new("done", Loc.T("Bitti")), new("err", Loc.T("Sorunlu"))
         ];
         _selectedFilter = Filters[0];
+        DetailTabs = [new("summary", Loc.T("Özet")), new("info", Loc.T("Dosya bilgisi")), new("command", Loc.T("FFmpeg komutu")), new("log", Loc.T("Günlük"))];
+        _selectedDetailTab = DetailTabs[0];
+        _detailsOpen = services.Settings.QueueDetailsOpen;
+        DetailsHeight = services.Settings.QueueDetailsHeight;
         Presets = new ObservableCollection<Preset>(services.Presets.All);
         PresetsView = Grouping.ByGroup(Presets);
         Jobs.CollectionChanged += (_, _) =>
@@ -144,24 +161,92 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         : Loc.T("Değişiklik seçili {0} dosyaya uygulanır", _selection.Count);
     /// <summary>Ön ayar kutusunun ipucu: tek dosyada ön ayarın ne yaptığı, çoklu seçimde değişikliğin kaç dosyaya uygulanacağı.</summary>
     public string? PresetHint => IsMultiSelected ? MultiPresetHint : SelectedJob?.Job.Preset.Description;
-    public string MultiSelectionDetail
+    /// <summary>Çoklu seçimde çubuğun ikinci satırı: geniş pencerede boyut ve süre, darda yalnızca <see cref="MultiSelectionSize"/>.</summary>
+    public string MultiSelectionDetail => _selection.Count < 2 ? ""
+        : string.Join(" · ", new[] { MultiSelectionSize, SelectionTotals.DurationText }.Where(part => part.Length > 0));
+    public string MultiSelectionSize
     {
         get
         {
             if (_selection.Count < 2) return "";
-            var totalDuration = TimeSpan.FromSeconds(_selection.Sum(j => j.Job.Media?.Duration.TotalSeconds ?? 0));
+            var total = SelectionTotals;
+            return total.HasSizeDelta ? $"{total.SourceSizeText} → {total.EstimatedText} ({total.SizeDeltaText})" : total.SourceSizeText;
+        }
+    }
+
+    // ------------------------------------------------------------ ayrıntı paneli: seçim çubuğunun üstünde açılır
+
+    public IReadOnlyList<PageTab> DetailTabs { get; }
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(DetailView), nameof(CanOpenDetailPage))]
+    private PageTab _selectedDetailTab;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(DetailView), nameof(DetailsToggleText))]
+    private bool _detailsOpen;
+    /// <summary>Kullanıcının istediği yükseklik. Pencere alçaksa görünüm daha azını verir, pencere büyüyünce buna döner.</summary>
+    public double DetailsHeight { get; set; }
+    public string DetailsToggleText => DetailsOpen ? Loc.T("Ayrıntıları gizle") : Loc.T("Ayrıntıları göster");
+    /// <summary>
+    /// Panelde çizilecek bölüm. Panel kapalıyken hiçbiri çizilmez; canlı akan günlük boşuna bir metin kutusuna yazılmaz.
+    /// </summary>
+    public string DetailView => !DetailsOpen ? "closed" : IsMultiSelected ? "multi" : HasSelection ? SelectedDetailTab.Key : "none";
+    /// <summary>Dosya bilgisi ve günlük, dosyanın kendi sayfasında daha geniş açılabilir.</summary>
+    public bool CanOpenDetailPage => IsSingleSelected && SelectedDetailTab.Key is "info" or "log";
+
+    public SelectionTotals SelectionTotals
+    {
+        get
+        {
+            var duration = TimeSpan.FromSeconds(_selection.Sum(j => j.Job.Media?.Duration.TotalSeconds ?? 0));
             var src = _selection.Sum(j => j.SourceBytes);
             var est = _selection.Sum(j => j.EstimatedBytes);
-            var parts = new List<string>();
-            if (totalDuration > TimeSpan.Zero) parts.Add(Format.Duration(totalDuration));
-            if (est > 0 && src > 0)
-            {
-                var change = (est / (double)src - 1) * 100;
-                parts.Add($"{Format.Bytes(src)} → ≈ {Format.Bytes(est)} ({(change <= 0 ? "−" : "+")}{Math.Abs(change):0}%)");
-            }
-            else if (src > 0) parts.Add(Format.Bytes(src));
-            return string.Join(" · ", parts);
+            var known = src > 0 && est > 0;
+            var change = known ? (est / (double)src - 1) * 100 : 0;
+            return new SelectionTotals(
+                duration > TimeSpan.Zero ? Format.Duration(duration) : "",
+                src > 0 ? Format.Bytes(src) : "",
+                known ? "≈ " + Format.Bytes(est) : "—",
+                known ? $"{(change <= 0 ? "−" : "+")}{Math.Abs(change):0}%" : "",
+                known ? Math.Clamp(est / (double)src, 0.02, 1) : 0) { IsEstimateLarger = change > 0 };
         }
+    }
+
+    public IReadOnlyList<PresetCount> SelectionPresets => _selection
+        .GroupBy(j => j.PresetName)
+        .OrderByDescending(g => g.Count())
+        .Select(g => new PresetCount(g.Key, Loc.T("{0} dosya", g.Count())))
+        .ToList();
+
+    partial void OnDetailsOpenChanged(bool value)
+    {
+        _services.Settings.QueueDetailsOpen = value;
+        _services.SaveSettings();
+    }
+
+    /// <summary>Panelin kenarı bırakılınca çağrılır; sürüklerken her adımda diske yazılmaz.</summary>
+    public void SaveDetailsHeight()
+    {
+        _services.Settings.QueueDetailsHeight = DetailsHeight;
+        _services.SaveSettings();
+    }
+
+    [RelayCommand] private void ToggleDetails() => DetailsOpen = !DetailsOpen;
+
+    /// <summary>Paneldeki sekmeyi dosyanın sayfasında açar.</summary>
+    [RelayCommand]
+    private void OpenDetailPage()
+    {
+        if (SelectedJob is { } vm) OpenSettingsFor(vm, SelectedDetailTab.Key is "info" or "log" ? SelectedDetailTab.Key : "settings");
+    }
+
+    [RelayCommand]
+    private void CopyDetails()
+    {
+        if (SelectedJob is { } vm) _nav.Copy(vm.DetailsText, Loc.T("Dosya bilgisi panoya kopyalandı."));
+    }
+
+    [RelayCommand]
+    private void CopyLog()
+    {
+        if (SelectedJob is { } vm) _nav.Copy(vm.LogText, Loc.T("Günlük panoya kopyalandı."));
     }
 
     public event Action<BatchSummary>? QueueCompleted;
@@ -239,9 +324,14 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         OnPropertyChanged(nameof(MultiPresetHint));
         OnPropertyChanged(nameof(PresetHint));
         OnPropertyChanged(nameof(MultiSelectionDetail));
+        OnPropertyChanged(nameof(MultiSelectionSize));
         OnPropertyChanged(nameof(IsSingleSelected));
         OnPropertyChanged(nameof(CanEditSelection));
         OnPropertyChanged(nameof(SelectedPreset));
+        OnPropertyChanged(nameof(DetailView));
+        OnPropertyChanged(nameof(CanOpenDetailPage));
+        OnPropertyChanged(nameof(SelectionTotals));
+        OnPropertyChanged(nameof(SelectionPresets));
     }
 
     private IEnumerable<JobViewModel> Targets => _selection.Count > 0 ? _selection : SelectedJob is null ? [] : [SelectedJob];

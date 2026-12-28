@@ -1,8 +1,10 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using FFmpegBatchGui.App.ViewModels;
 
 namespace FFmpegBatchGui.App.Views;
@@ -26,9 +28,81 @@ public partial class QueueView : UserControl
     private void Bind(QueueViewModel? vm)
     {
         if (ReferenceEquals(vm, _bound)) return;
-        if (_bound is not null) _bound.ReselectRequested -= OnReselectRequested;
+        if (_bound is not null)
+        {
+            _bound.ReselectRequested -= OnReselectRequested;
+            _bound.PropertyChanged -= OnModelChanged;
+        }
         _bound = vm;
-        if (_bound is not null) _bound.ReselectRequested += OnReselectRequested;
+        if (_bound is not null)
+        {
+            _bound.ReselectRequested += OnReselectRequested;
+            _bound.PropertyChanged += OnModelChanged;
+            FitPanel();
+        }
+    }
+
+    // ------------------------------------------------------------ ayrıntı paneli
+
+    /// <summary>Panel açıkken listeye kalan en az yükseklik: üç satır.</summary>
+    private const double LeastList = 200;
+    /// <summary>Panelin en az yüksekliği: sekmeler ve birkaç satır metin.</summary>
+    private const double LeastPanel = 148;
+    private const double DefaultPanel = 240;
+    private const double PanelKeyStep = 24;
+
+    /// <summary>
+    /// Panele kullanıcının istediği yüksekliği verir, listeye üç satır bırakacak kadar. Pencere küçülünce panel daralır,
+    /// büyüyünce istenen yüksekliğe döner. Pencere ikisine birden yetmiyorsa panel en az yüksekliğinde kalır.
+    /// </summary>
+    private void FitPanel()
+    {
+        if (Vm is not { } vm || ListGrid.ActualHeight <= 0) return;
+        var rows = ListGrid.RowDefinitions;
+        var room = ListGrid.ActualHeight - rows[0].ActualHeight - rows[1].ActualHeight - rows[3].ActualHeight - rows[5].ActualHeight;
+        var height = Math.Round(Math.Clamp(vm.DetailsHeight, LeastPanel, Math.Max(LeastPanel, room - LeastList)));
+        if (DetailPanel.Height != height) DetailPanel.Height = height;
+    }
+
+    private void OnListSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.HeightChanged) FitPanel();
+    }
+
+    private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(QueueViewModel.DetailsOpen)) return;
+        FitPanel();
+        // Açılan panel listeyi kısaltır; ayrıntısı istenen satır panelin arkasında kalmasın.
+        if (Vm is { DetailsOpen: true, SelectedJob: { } job })
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (JobList.Items.Contains(job)) JobList.ScrollIntoView(job); });
+    }
+
+    private void ResizePanel(double height)
+    {
+        if (Vm is not { } vm) return;
+        vm.DetailsHeight = height;
+        FitPanel();
+        vm.DetailsHeight = DetailPanel.Height;   // sınırın ötesine sürüklenen pay birikmesin
+    }
+
+    private void OnPanelEdgeDrag(object sender, DragDeltaEventArgs e) => ResizePanel(DetailPanel.ActualHeight - e.VerticalChange);
+
+    private void OnPanelEdgeReleased(object sender, DragCompletedEventArgs e) => Vm?.SaveDetailsHeight();
+
+    private void OnPanelEdgeReset(object sender, MouseButtonEventArgs e)
+    {
+        ResizePanel(DefaultPanel);
+        Vm?.SaveDetailsHeight();
+    }
+
+    private void OnPanelEdgeKey(object sender, KeyEventArgs e)
+    {
+        var step = e.Key switch { Key.Up => PanelKeyStep, Key.Down => -PanelKeyStep, _ => 0 };
+        if (step == 0) return;
+        ResizePanel(DetailPanel.ActualHeight + step);
+        Vm?.SaveDetailsHeight();
+        e.Handled = true;
     }
 
     // ------------------------------------------------------------ sürükleyerek sıralama

@@ -239,6 +239,39 @@ public sealed class VideoComparisonTests : IAsyncLifetime
         Assert.Contains("yok.mp4", result.Error);
     }
 
+    /// <summary>
+    /// Chocolatey ve Scoop'ta asıl ffmpeg, başlattığımız aracının çocuğudur; aracı tam o sırada öldürülürse çocuk ayakta
+    /// kalabilir. Okuyucu borunun kendi ucunu kapatmazsa çocuk yazarken asılı kalır ve geçici dosyaları açık tutar.
+    /// </summary>
+    [FactIfFFmpeg]
+    public async Task Canceled_playback_releases_an_ffmpeg_that_outlived_its_launcher()
+    {
+        var ended = Path.Combine(_dir, "bitti.txt");
+        var ffmpeg = $"\"{_locator.FFmpeg}\" -nostdin -v error -f lavfi -i testsrc2=s=64x64:r=30 -f rawvideo -pix_fmt bgra pipe:1";
+        string launcher;
+        if (OperatingSystem.IsWindows())
+        {
+            launcher = Path.Combine(_dir, "araci.cmd");
+            await File.WriteAllTextAsync(Path.Combine(_dir, "asil.cmd"), $"@{ffmpeg}\r\n@echo x> \"%~dp0bitti.txt\"\r\n");
+            await File.WriteAllTextAsync(launcher, "@start \"\" /b cmd /c \"%~dp0asil.cmd\"\r\n");
+        }
+        else
+        {
+            launcher = Path.Combine(_dir, "araci.sh");
+            await File.WriteAllTextAsync(launcher, $"#!/bin/sh\n( {ffmpeg}; echo x > \"{ended}\" ) &\n");
+            File.SetUnixFileMode(launcher, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        using var cts = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RawFrameReader.ReadAsync(launcher, [], 64 * 64 * 4, async (n, _, _) =>
+        {
+            if (n == 3) await cts.CancelAsync();
+        }, cts.Token));
+
+        for (var i = 0; i < 100 && !File.Exists(ended); i++) await Task.Delay(100);
+        Assert.True(File.Exists(ended), "Okuma iptal edildi ama ffmpeg hâlâ çalışıyor.");
+    }
+
     [FactIfFFmpeg]
     public async Task Old_video_is_found_after_the_output_took_its_place()
     {

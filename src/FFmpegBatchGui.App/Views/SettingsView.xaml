@@ -459,7 +459,7 @@
                 </Grid>
             </DockPanel>
             <TextBox Style="{StaticResource CodeBox}" FontSize="13" Padding="14,12" VerticalContentAlignment="Top" Text="{Binding Job.LogText, Mode=OneWay}" l:Tr.Name="FFmpeg günlüğü"
-                     ScrollViewer.ScrollChanged="OnLogScrollChanged" Visibility="{Binding Job.HasLog, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                     l:FollowTail.IsEnabled="True" Visibility="{Binding Job.HasLog, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
         </DockPanel>
     </Grid>
 </UserControl>

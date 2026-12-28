@@ -30,6 +30,19 @@ public sealed record ResolvedEncoder(string Name, EncoderBackend Backend, VideoC
             _ => Name
         }
     };
+
+    /// <summary>
+    /// İşin kaydettiği kodlayıcının ("libsvtav1", hedef kalitede "libsvtav1 · CRF 28") arayüzde yazılan adı.
+    /// </summary>
+    public static string DisplayNameOf(string encoderUsed)
+    {
+        var name = encoderUsed.Split(" · ")[0];
+        var backend = name.EndsWith("_nvenc", StringComparison.Ordinal) ? EncoderBackend.Nvenc
+            : name.EndsWith("_qsv", StringComparison.Ordinal) ? EncoderBackend.Qsv
+            : name.EndsWith("_amf", StringComparison.Ordinal) ? EncoderBackend.Amf
+            : EncoderBackend.Cpu;
+        return new ResolvedEncoder(name, backend, VideoCodec.None).DisplayName + encoderUsed[name.Length..];
+    }
 }
 
 /// <summary>

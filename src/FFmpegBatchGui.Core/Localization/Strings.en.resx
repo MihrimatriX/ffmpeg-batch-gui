@@ -398,6 +398,38 @@
     <value>How many files at once, in what order</value>
     <comment>Aynı anda kaç dosya, hangi sırayla</comment>
   </data>
+  <data name="sC871C9599BA8DBB3" xml:space="preserve">
+    <value>Close the details panel</value>
+    <comment>Ayrıntı panelini kapat</comment>
+  </data>
+  <data name="s5C3E19D77756AFBD" xml:space="preserve">
+    <value>Details panel sections</value>
+    <comment>Ayrıntı panelinin bölümleri</comment>
+  </data>
+  <data name="s0E36ED26AFFA96DA" xml:space="preserve">
+    <value>Details panel height</value>
+    <comment>Ayrıntı panelinin yüksekliği</comment>
+  </data>
+  <data name="s70AAB7B9B7E313D2" xml:space="preserve">
+    <value>Details</value>
+    <comment>Ayrıntılar</comment>
+  </data>
+  <data name="s7EDFE5AC1C3EEA11" xml:space="preserve">
+    <value>Copies the details to the clipboard as plain text</value>
+    <comment>Ayrıntıları düz metin olarak panoya kopyalar</comment>
+  </data>
+  <data name="sD1A9E84682F1C5B4" xml:space="preserve">
+    <value>Hide details</value>
+    <comment>Ayrıntıları gizle</comment>
+  </data>
+  <data name="s60A6B60AFEEEDC49" xml:space="preserve">
+    <value>Show details</value>
+    <comment>Ayrıntıları göster</comment>
+  </data>
+  <data name="s683E30DB8C7A67BF" xml:space="preserve">
+    <value>Select a file in the list to see its details.</value>
+    <comment>Ayrıntılarını görmek için listeden bir dosya seçin.</comment>
+  </data>
   <data name="s69AC3E797F7C8EEB" xml:space="preserve">
     <value>Split</value>
     <comment>Ayır</comment>
@@ -618,6 +650,10 @@
     <value>Size</value>
     <comment>Boyut</comment>
   </data>
+  <data name="s481B69E46772197F" xml:space="preserve">
+    <value>Size comparison</value>
+    <comment>Boyut karşılaştırması</comment>
+  </data>
   <data name="s6D4F966C08CE970B" xml:space="preserve">
     <value>Size, frame rate, cropping and filters</value>
     <comment>Boyut, kare hızı, kırpma ve filtreler</comment>
@@ -645,6 +681,10 @@
   <data name="sDA8A630258E41634" xml:space="preserve">
     <value>This FFmpeg has no VMAF measurement (libvmaf): target quality cannot be searched and the “Quality level” value ({0}) is used. The build installed by the “Download FFmpeg” button in the app settings includes it.</value>
     <comment>Bu FFmpeg'de VMAF ölçümü (libvmaf) yok: hedef kalite aranamaz ve “Kalite seviyesi”ndeki değer ({0}) kullanılır. Uygulama ayarlarındaki “FFmpeg'i indir” düğmesinin kurduğu derlemede ölçüm vardır.</comment>
+  </data>
+  <data name="s5B9E3F53F25DE7B0" xml:space="preserve">
+    <value>Opens this section larger, on the file's page</value>
+    <comment>Bu bölümü dosyanın sayfasında, daha geniş açar</comment>
   </data>
   <data name="s25F7D1A35D358422" xml:space="preserve">
     <value>FFmpeg was not run for this file.</value>
@@ -810,6 +850,10 @@
     <value>The command appears here once the file has been analyzed.</value>
     <comment>Dosya analiz edilince komut burada görünür.</comment>
   </data>
+  <data name="s83E2E35DACF79781" xml:space="preserve">
+    <value>File info, command and log are shown when a single file is selected.</value>
+    <comment>Dosya bilgisi, komut ve günlük tek dosya seçiliyken görünür.</comment>
+  </data>
   <data name="s780AB18683546CC4" xml:space="preserve">
     <value>The file may be damaged or of an unsupported type.</value>
     <comment>Dosya bozuk olabilir ya da desteklenmeyen bir türde.</comment>
@@ -973,6 +1017,10 @@ Yine de çıkılsın mı?</comment>
   <data name="s89F0BF74C3E4CF78" xml:space="preserve">
     <value>Converting</value>
     <comment>Dönüştürülüyor</comment>
+  </data>
+  <data name="s4C4BADDEF68AD856" xml:space="preserve">
+    <value>After conversion</value>
+    <comment>Dönüşümden sonra</comment>
   </data>
   <data name="s41C6C8B51E2DEC91" xml:space="preserve">
     <value>Fix applied; the file is ready to start again.</value>
@@ -1293,6 +1341,10 @@ Yine de çıkılsın mı?</comment>
   <data name="s0F1322006DC96037" xml:space="preserve">
     <value>General</value>
     <comment>Genel</comment>
+  </data>
+  <data name="s88BA41C0712741A1" xml:space="preserve">
+    <value>Open larger</value>
+    <comment>Geniş aç</comment>
   </data>
   <data name="s7AA35248876E9A6D" xml:space="preserve">
     <value>Space needed (estimated)</value>
@@ -1874,6 +1926,10 @@ Yine de çıkılsın mı?</comment>
     <value>Add a file to the queue to preview the command.</value>
     <comment>Komut önizlemesi için kuyruğa bir dosya ekleyin.</comment>
   </data>
+  <data name="s27C9E1E88456A2C4" xml:space="preserve">
+    <value>Copy command to clipboard</value>
+    <comment>Komutu panoya kopyala</comment>
+  </data>
   <data name="sFAE3616581A97983" xml:space="preserve">
     <value>Select an entry on the left to see its command and log.</value>
     <comment>Komutu ve günlüğü görmek için soldan bir kayıt seçin.</comment>
@@ -1957,6 +2013,10 @@ Yine de çıkılsın mı?</comment>
   <data name="sD07759B5EB336A61" xml:space="preserve">
     <value>Search the queue</value>
     <comment>Kuyrukta ara</comment>
+  </data>
+  <data name="sB95761941BA3F14A" xml:space="preserve">
+    <value>Show or hide the details panel in the queue</value>
+    <comment>Kuyrukta ayrıntı panelini aç veya kapat</comment>
   </data>
   <data name="s51897E4AF2AEBDB6" xml:space="preserve">
     <value>Apply to the other files in the queue too</value>
@@ -2174,6 +2234,10 @@ Yine de çıkılsın mı?</comment>
     <value>Track selection, codec, quality, channels and volume</value>
     <comment>Parça seçimi, codec, kalite, kanallar ve ses düzeyi</comment>
   </data>
+  <data name="s0D17D5D8EFC69A90" xml:space="preserve">
+    <value>Parts</value>
+    <comment>Parçalar</comment>
+  </data>
   <data name="s304D60E267B2F113" xml:space="preserve">
     <value>The window also leaves the taskbar; click the icon to bring it back.</value>
     <comment>Pencere görev çubuğundan da kalkar; simgeye tıklayınca geri gelir.</comment>
@@ -2246,6 +2310,14 @@ Yine de çıkılsın mı?</comment>
     <value>{0} {0|file|files} being converted did not change.</value>
     <comment>Dönüştürülmekte olan {0} dosya değişmedi.</comment>
   </data>
+  <data name="sC90ED094C71FD319" xml:space="preserve">
+    <value>Presets of the selected files</value>
+    <comment>Seçilenlerin ön ayarları</comment>
+  </data>
+  <data name="s7437C89E53309D0B" xml:space="preserve">
+    <value>Shows or hides the details of the selected file below the list (Ctrl+D)</value>
+    <comment>Seçili dosyanın ayrıntılarını listenin altında açar ya da kapatır (Ctrl+D)</comment>
+  </data>
   <data name="sF1926415DA8E016A" xml:space="preserve">
     <value>Apply to all {0} selected files</value>
     <comment>Seçili {0} dosyanın hepsine uygula</comment>
@@ -2253,6 +2325,10 @@ Yine de çıkılsın mı?</comment>
   <data name="s3791A8D336208038" xml:space="preserve">
     <value>All encoding and output settings become the same. Each file keeps its own start and end point.</value>
     <comment>Kodlama ve çıktı ayarlarının tamamı aynı olur. Her dosyanın kendi başlangıç ve bitiş noktası korunur.</comment>
+  </data>
+  <data name="sE246A8012B7D1938" xml:space="preserve">
+    <value>Drag to change the height; double-click to restore the default</value>
+    <comment>Yüksekliği değiştirmek için sürükleyin; çift tıklayınca başlangıç boyuna döner</comment>
   </data>
   <data name="s0A1FB347246FDAF8" xml:space="preserve">
     <value>libaom-AV1 · CPU</value>
