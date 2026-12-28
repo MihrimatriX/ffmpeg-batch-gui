@@ -25,7 +25,7 @@ public sealed class MediaProbe(FFmpegLocator locator)
         return FFprobeParser.Parse(path, stdout);
     }
 
-    /// <summary>Videonun %15'inden 480 px genişlikte bir kare alır (liste satırında ve ayrıntı kartında gösterilir).</summary>
+    /// <summary>Videonun %15'inden 480 px genişlikte bir kare alır (liste satırında gösterilir).</summary>
     public async Task<string?> CreateThumbnailAsync(MediaInfo media, string cacheDir, CancellationToken ct)
     {
         var ffmpeg = locator.FFmpeg;

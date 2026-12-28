@@ -33,7 +33,7 @@ public sealed class JobViewModel : ObservableObject
         switch (e.PropertyName)
         {
             // Sık gelenler: yalnızca ilgili metinler yenilenir. Hepsini yenilemek her ilerleme satırında
-            // tüm satırı ve ayrıntı kartını (komut önizlemesi, boyut tahmini) baştan hesaplatır.
+            // tüm satırı ve dosyanın sayfasını (medya bilgisi, çıktı yolu) baştan hesaplatır.
             case nameof(ConversionJob.LogText):
                 OnPropertyChanged(nameof(LogText));
                 OnPropertyChanged(nameof(HasLog));
@@ -53,7 +53,6 @@ public sealed class JobViewModel : ObservableObject
             case nameof(ConversionJob.Command):
                 OnPropertyChanged(nameof(Command));
                 OnPropertyChanged(nameof(CommandText));
-                OnPropertyChanged(nameof(CommandLine));
                 break;
             case nameof(ConversionJob.Media):
             case nameof(ConversionJob.Settings):
@@ -148,9 +147,6 @@ public sealed class JobViewModel : ObservableObject
             return ArgSplitter.ToCommandLine("ffmpeg", args);
         }
     }
-
-    /// <summary>Aynı komut satır sonları olmadan: geniş ve alçak bir alanda (kuyruğun altındaki kart) kaydırmadan okunur.</summary>
-    public string CommandLine => CommandText.Replace("\n  ", " ");
 
     /// <summary>
     /// Bu dosyanın şimdiki ayarları ve seçilecek kodlayıcıyla oluşacak iş; analiz bitmediyse null. Önizleme gibi
@@ -310,7 +306,7 @@ public sealed class JobViewModel : ObservableObject
 
     public bool HasError => Job.Status == JobStatus.Failed && Job.Error is not null;
     /// <summary>Ne olduğu ve ne yapılabileceği, tek metin halinde.</summary>
-    public string? ErrorText => Job.SuggestedFix is { Length: > 0 } hint ? $"{Job.Error} {hint}" : Job.Error;
+    public string? ErrorText => Job.SuggestedFix is { Length: > 0 } hint ? $"{Job.Error?.TrimEnd().TrimEnd('.')}. {hint}" : Job.Error;
 
     /// <summary>Öneri tek tıkla uygulanabiliyorsa düğme gösterilir; yalnızca tavsiyeyse (disk dolu, dosya bozuk) gösterilmez.</summary>
     public bool HasFixButton => HasError && Job.FixAction != FixAction.None && (Job.FixAction != FixAction.OpenSettings || Job.Media is not null);
@@ -332,7 +328,6 @@ public sealed class JobViewModel : ObservableObject
         : 0;
 
     public string EstimatedText => Job.Status == JobStatus.Completed ? Format.Bytes(Job.OutputSize) + Loc.T(" (gerçek)") : EstimatedBytes > 0 ? "≈ " + Format.Bytes(EstimatedBytes) : "—";
-    public double SizeRatio => Job.Media?.SizeBytes is > 0 and var src ? Math.Clamp(EstimatedBytes / (double)src, 0.02, 1) : 0;
     public bool HasSizeDelta => Job.Media?.SizeBytes > 0 && EstimatedBytes > 0;
     public bool IsEstimateLarger => Job.Media?.SizeBytes is > 0 and var src && EstimatedBytes > src;
     public string SizeDeltaText
@@ -344,6 +339,23 @@ public sealed class JobViewModel : ObservableObject
             return $"{(change <= 0 ? "−" : "+")}{Math.Abs(change):0}%";
         }
     }
+
+    /// <summary>Seçim çubuğunun ikinci satırı: "1,6 GB → ≈ 36 MB"; tahmin yoksa yalnızca kaynağın boyutu.</summary>
+    public string SizeChangeText => HasSizeDelta ? $"{SourceSizeText} → {EstimatedText}" : SourceSizeText;
+    /// <summary>Çıktı kaynağın yerini alacaksa boyutun önüne yazılan uyarı.</summary>
+    public string ReplaceNote => ReplacesSource ? Loc.T("Orijinalin yerine yazılacak") + " · " : "";
+
+    /// <summary>Çubuktaki dosya adının ipucu: çubuğa sığmayan her şey (biçim, ön ayar, etkin düzenlemeler, çıktının yeri).</summary>
+    public string SummaryTooltip => string.Join(Environment.NewLine, new[]
+    {
+        FileName,
+        $"{FromText} → {ToText}",
+        PresetTooltip,
+        OutputLocation is { } path ? Loc.T("Çıktı: {0}", path) : ""
+    }.Where(line => line.Length > 0));
+
+    /// <summary>Satırdaki ön ayar adının ipucu: "özel" yazıyorsa nelerin değiştiği.</summary>
+    public string PresetTooltip => HasActiveBadges ? PresetName + Environment.NewLine + string.Join(" · ", ActiveBadges) : PresetName;
 
     /// <summary>Bu işte etkin olan öne çıkan dönüştürme / düzenleme etiketleri (kesim, kırpma, hız, filigran…).</summary>
     public IReadOnlyList<string> ActiveBadges => _badges ??= BuildActiveBadges();

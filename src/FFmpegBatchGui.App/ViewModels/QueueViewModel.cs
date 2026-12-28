@@ -44,9 +44,6 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             new("done", Loc.T("Bitti")), new("err", Loc.T("Sorunlu"))
         ];
         _selectedFilter = Filters[0];
-        PanelTabs = [new("summary", Loc.T("Özet")), new("media", Loc.T("Medya")), new("command", Loc.T("FFmpeg komutu")), new("log", Loc.T("Günlük"))];
-        _selectedPanelTab = PanelTabs[0];
-        _panelOpen = services.Settings.QueuePanelOpen;
         Presets = new ObservableCollection<Preset>(services.Presets.All);
         PresetsView = Grouping.ByGroup(Presets);
         Jobs.CollectionChanged += (_, _) =>
@@ -77,7 +74,6 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     public ObservableCollection<JobViewModel> Jobs { get; } = [];
     public ICollectionView View { get; }
     public IReadOnlyList<FilterOption> Filters { get; }
-    public IReadOnlyList<PanelTab> PanelTabs { get; }
     public ObservableCollection<Preset> Presets { get; }
     /// <summary>Ön ayarlar, gruplarına ayrılmış halde (açılır listenin kaynağı).</summary>
     public ICollectionView PresetsView { get; }
@@ -110,10 +106,6 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     [ObservableProperty] private JobViewModel? _selectedJob;
     [ObservableProperty] private bool _isRunning;
     [ObservableProperty] private bool _isPaused;
-    /// <summary>Ayrıntı kartının açık sekmesi. Seçim değişse de aynı kalır: dosyaları sırayla incelemek için.</summary>
-    [ObservableProperty] private PanelTab _selectedPanelTab;
-    /// <summary>Ayrıntı kartı açık mı? Kapalıyken yalnızca dosyanın adı ve eylemler kalır, yer listeye geçer.</summary>
-    [ObservableProperty] private bool _panelOpen;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HeaderSubtitle))]
     private string _summaryText = Loc.T("Dosya ekleyerek başlayın.");
     [ObservableProperty] private double _overallProgress;
@@ -135,14 +127,10 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     public bool HasSelection => SelectedJob is not null;
     public bool IsMultiSelected => _selection.Count > 1;
     public string SelectionText => _selection.Count > 1 ? Loc.T("{0} dosya seçili", _selection.Count) : Loc.T("Seçili dosya");
-    // Birden çok dosya seçiliyken sekme yoktur: komut, günlük ve medya bilgisi tek bir dosyaya aittir.
-    public bool ShowPanelTabs => PanelOpen && !IsMultiSelected;
-    public bool ShowPanelFile => !PanelOpen && !IsMultiSelected;
-    public bool ShowSummaryTab => IsMultiSelected || SelectedPanelTab.Key == "summary";
-    public bool ShowMediaTab => !IsMultiSelected && SelectedPanelTab.Key == "media";
-    public bool ShowCommandTab => !IsMultiSelected && SelectedPanelTab.Key == "command";
-    public bool ShowLogTab => !IsMultiSelected && SelectedPanelTab.Key == "log";
-    /// <summary>Birden çok satır seçiliyken ayrıntı kartında "birleştir" düğmesi görünür.</summary>
+    public bool IsSingleSelected => HasSelection && !IsMultiSelected;
+    /// <summary>Seçilenlerden en az birinin ayarı değiştirilebilir mi? Dönüştürülmekte olan dosyanınki değiştirilemez.</summary>
+    public bool CanEditSelection => Targets.Any(j => j.CanEdit);
+    /// <summary>Birden çok satır seçiliyken seçim çubuğunda "birleştir" düğmesi görünür.</summary>
     public bool CanMerge => _selection.Count > 1;
     public string MergeLabel => Loc.T("{0} dosyayı tek dosyada birleştir", _selection.Count);
     public bool IsMergedSelected => !IsMultiSelected && SelectedJob?.Job.IsMerged == true;
@@ -154,6 +142,8 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     public string MultiPresetHint => HasMixedPresets
         ? Loc.T("Seçili dosyalarda farklı ön ayarlar var · değişiklik seçili {0} dosyaya uygulanır", _selection.Count)
         : Loc.T("Değişiklik seçili {0} dosyaya uygulanır", _selection.Count);
+    /// <summary>Ön ayar kutusunun ipucu: tek dosyada ön ayarın ne yaptığı, çoklu seçimde değişikliğin kaç dosyaya uygulanacağı.</summary>
+    public string? PresetHint => IsMultiSelected ? MultiPresetHint : SelectedJob?.Job.Preset.Description;
     public string MultiSelectionDetail
     {
         get
@@ -184,25 +174,6 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         OnPropertyChanged(nameof(HasNoMatches));
         OnPropertyChanged(nameof(HasActiveFilter));
         OnPropertyChanged(nameof(NoMatchesText));
-    }
-
-    partial void OnSelectedPanelTabChanged(PanelTab value) => NotifyPanel();
-
-    partial void OnPanelOpenChanged(bool value)
-    {
-        _services.Settings.QueuePanelOpen = value;
-        _services.SaveSettings();
-        NotifyPanel();
-    }
-
-    private void NotifyPanel()
-    {
-        OnPropertyChanged(nameof(ShowPanelTabs));
-        OnPropertyChanged(nameof(ShowPanelFile));
-        OnPropertyChanged(nameof(ShowSummaryTab));
-        OnPropertyChanged(nameof(ShowMediaTab));
-        OnPropertyChanged(nameof(ShowCommandTab));
-        OnPropertyChanged(nameof(ShowLogTab));
     }
 
     partial void OnSearchTextChanged(string value)
@@ -236,8 +207,11 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
 
     public void SetSelection(IEnumerable<JobViewModel> selection)
     {
+        var mixed = HasMixedPresets;
         _selection = selection.ToList();
         NotifySelection();
+        // Kalite basamakları tek bir codec'e göredir: ön ayarlar karışınca gizlenir, yeniden aynı olunca kurulur.
+        if (mixed != HasMixedPresets) BuildQualityLevels();
     }
 
     public void RefreshAfterReturn()
@@ -263,8 +237,11 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         OnPropertyChanged(nameof(ShowResetPreset));
         OnPropertyChanged(nameof(HasMixedPresets));
         OnPropertyChanged(nameof(MultiPresetHint));
+        OnPropertyChanged(nameof(PresetHint));
         OnPropertyChanged(nameof(MultiSelectionDetail));
-        NotifyPanel();
+        OnPropertyChanged(nameof(IsSingleSelected));
+        OnPropertyChanged(nameof(CanEditSelection));
+        OnPropertyChanged(nameof(SelectedPreset));
     }
 
     private IEnumerable<JobViewModel> Targets => _selection.Count > 0 ? _selection : SelectedJob is null ? [] : [SelectedJob];
@@ -300,8 +277,11 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         RetryFailedLabel = failedCount == 1 ? Loc.T("Sorunluyu yeniden dene") : Loc.T("Sorunluları yeniden dene ({0})", failedCount);
         // Görünümü yalnızca süzgeç sonucu değişebilecekse yenile (sürekli yenileme çoklu seçimi bozar)
         var signature = HashCode.Combine(Jobs.Count, string.Join(',', Jobs.Select(j => (int)j.Job.Status)));
-        if (signature != _statusSignature && (SelectedFilter.Key != "all" || !string.IsNullOrWhiteSpace(SearchText)))
-            View.Refresh();
+        if (signature != _statusSignature)
+        {
+            if (SelectedFilter.Key != "all" || !string.IsNullOrWhiteSpace(SearchText)) View.Refresh();
+            NotifySelection();   // seçili dosya başladıysa çubukta "Şimdi dönüştür" yerine "Durdur" görünür
+        }
         _statusSignature = signature;
         OnPropertyChanged(nameof(HasNoMatches));
     }
@@ -655,9 +635,10 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
 
     // ------------------------------------------------------------ hızlı ayarlar
 
+    /// <summary>Seçilenlerin ortak ön ayarı; ön ayarları farklıysa null (kutuda "Farklı ön ayarlar" yazar).</summary>
     public Preset? SelectedPreset
     {
-        get => SelectedJob?.Job.Preset;
+        get => HasMixedPresets ? null : SelectedJob?.Job.Preset;
         set
         {
             if (value is null) return;
@@ -733,13 +714,13 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         _ => [28, 23, 19, 16]
     };
 
-    public bool ShowQuality => SelectedJob?.Job is { } j
+    public bool ShowQuality => !HasMixedPresets && SelectedJob?.Job is { } j
         && j.Settings.Video.RateControl == RateControl.ConstantQuality
         && j.Settings.Video.Codec is VideoCodec.H264 or VideoCodec.Hevc or VideoCodec.Av1 or VideoCodec.Vp9
         && !EncodeSettings.IsAudioOnly(j.Settings.Container);
 
-    /// <summary>Kaliteyi program kendisi belirliyorsa (hedef boyut, hedef kalite) kalite kartları yerine bir açıklama gösterilir.</summary>
-    public bool ShowTargetSizeNote => TargetSizeNote.Length > 0;
+    /// <summary>Kaliteyi program kendisi belirliyorsa (hedef boyut, hedef kalite) kalite seçimi yerine "otomatik" yazar; nedeni ipucundadır.</summary>
+    public bool ShowTargetSizeNote => !HasMixedPresets && TargetSizeNote.Length > 0;
     public string TargetSizeNote => SelectedJob?.Job.Settings switch
     {
         { Video.RateControl: RateControl.TargetSize } s =>
@@ -813,15 +794,14 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         if (SelectedJob is { } vm) OpenSettingsFor(vm);
     }
 
-    public void OpenSettingsFor(JobViewModel vm)
+    /// <summary>
+    /// Dosyanın kendi sayfasını açar: ayarlar, dosya bilgisi ve günlük. Dönüştürülmekte olan dosyanın ayarları
+    /// salt okunurdur, bu yüzden sayfası günlükle açılır.
+    /// </summary>
+    public void OpenSettingsFor(JobViewModel vm, string? tab = null)
     {
-        if (!vm.CanEdit)
-        {
-            _nav.ShowBanner(Loc.T("Dönüştürülmekte olan dosyanın ayarları değiştirilemez. Önce durdurun ya da bitmesini bekleyin."), BannerKind.Info);
-            return;
-        }
         var selected = _selection.ToList();
-        var page = new SettingsViewModel(_services, _nav, Loc.T("{0} için ayarlar", vm.FileName),
+        var page = new SettingsViewModel(_services, _nav, vm.FileName,
             Loc.T("Ön ayar: {0} · değişiklikler yalnızca bu dosyaya uygulanır", vm.Job.Preset.Name),
             () => vm.Job.Settings, vm.Job.Media,
             () => { if (vm.CanEdit) vm.MarkEdited(); ScheduleSave(); },
@@ -830,6 +810,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             applyToSelected: selected.Count > 1 && selected.Contains(vm) ? () => CopySettings(vm, selected.Where(Jobs.Contains)) : null,
             selectedCount: selected.Count,
             openPreview: vm.Job.Media is { HasVideo: true } ? () => OpenPreviewFor(vm, fromSettings: true) : null);
+        page.OpenTab(tab ?? (vm.CanEdit ? "settings" : "log"));
         _nav.Navigate(page);
     }
 
@@ -912,38 +893,11 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         _ = page.StartAsync();
     }
 
-    [RelayCommand] private void TogglePanel() => PanelOpen = !PanelOpen;
-
-    [RelayCommand]
-    private void CopyDetails()
-    {
-        if (SelectedJob is not { HasDetails: true } vm) return;
-        CopyToClipboard(vm.DetailsText, Loc.T("Medya ayrıntıları panoya kopyalandı."));
-    }
-
     [RelayCommand]
     private void CopyCommand()
     {
         if (SelectedJob is not { } vm) return;
-        CopyToClipboard(vm.CommandText, Loc.T("Komut panoya kopyalandı."));
-    }
-
-    [RelayCommand]
-    private void CopyLog()
-    {
-        if (SelectedJob is not { HasLog: true } vm) return;
-        CopyToClipboard(vm.LogText, Loc.T("Günlük panoya kopyalandı."));
-    }
-
-    private void CopyToClipboard(string text, string successMessage)
-    {
-        try
-        {
-            Clipboard.SetText(text);
-            _nav.ShowBanner(successMessage, BannerKind.Success);
-        }
-        // Pano o anda başka bir uygulamada açıksa Windows reddeder; kullanıcı yeniden deneyebilir.
-        catch (System.Runtime.InteropServices.COMException) { _nav.ShowBanner(Loc.T("Pano şu anda kullanılamıyor; yeniden deneyin."), BannerKind.Warning); }
+        _nav.Copy(vm.CommandText, Loc.T("Komut panoya kopyalandı."));
     }
 
     // ------------------------------------------------------------ satır içi hızlı işlemler
@@ -954,6 +908,22 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         if (row is not JobViewModel vm) return;
         SelectedJob = vm;
         OpenSettingsFor(vm);
+    }
+
+    /// <summary>Dosyanın sayfasını medya bilgisi açık olarak gösterir.</summary>
+    [RelayCommand]
+    private void OpenInfo()
+    {
+        if (SelectedJob is { } vm) OpenSettingsFor(vm, "info");
+    }
+
+    /// <summary>Dosyanın sayfasını günlük açık olarak gösterir. Satırdaki düğme satırı seçmediğinden satır parametreyle gelir.</summary>
+    [RelayCommand]
+    private void OpenLog(object? row)
+    {
+        if ((row as JobViewModel ?? SelectedJob) is not { } vm) return;
+        SelectedJob = vm;
+        OpenSettingsFor(vm, "log");
     }
 
     [RelayCommand]

@@ -83,34 +83,21 @@ public class SingleInstanceTests
 
         var files = Enumerable.Range(1, 20).Select(i => $@"C:\Videolar\bölüm {i:00}.mkv").ToArray();
 
-        // Gerçekte her kopya ayrı bir süreçtir; burada 20'si tek süreçte, tek iş parçacığı havuzunda çalışır.
-        // NamedPipeClientStream.ConnectAsync bağlanana dek bir havuz iş parçacığını meşgul eder ve havuz yeni iş
-        // parçacığını yavaş ekler. Öteki testlerin paralel koştuğu kalabalık bir CI makinesinde sahibin dinleme işi
-        // (Listen → Task.Run) bu 20 göndericinin arkasında sıraya girip 10 sn'yi aşabiliyordu: 20 göndericinin
-        // hepsi false dönüyordu. Test süresince havuzun alt sınırı, her "kopyaya" ve dinleyiciye hemen bir iş
-        // parçacığı verecek kadar yükseltilir.
-        ThreadPool.GetMinThreads(out var minWorkers, out var minIo);
-        ThreadPool.SetMinThreads(Math.Max(minWorkers, files.Length * 2 + 16), minIo);
-        try
+        // Gerçekte her kopya ayrı bir süreçtir; burada 20'si tek süreçte koşar ve bağlanana dek birer havuz iş
+        // parçacığını meşgul eder. Havuzun buna yetecek genişlikte olmasını TestThreadPool sağlar.
+        var senders = files.Select(async file =>
         {
-            var senders = files.Select(async file =>
-            {
-                using var copy = new SingleInstance(name);
-                return await copy.SendAsync([file], Wait);
-            }).ToArray();
+            using var copy = new SingleInstance(name);
+            return await copy.SendAsync([file], Wait);
+        }).ToArray();
 
-            // Sahip, göndericiler çoktan sıraya girdikten sonra dinlemeye başlar (iki kopya aynı anda açıldığında olan budur)
-            await Task.Delay(150);
-            owner.Listen();
+        // Sahip, göndericiler çoktan sıraya girdikten sonra dinlemeye başlar (iki kopya aynı anda açıldığında olan budur)
+        await Task.Delay(150);
+        owner.Listen();
 
-            Assert.All(await Task.WhenAll(senders), Assert.True);
-            await Until(() => received.Count == files.Length, "20 dosya");
-            Assert.Equal(files, received.Order());
-        }
-        finally
-        {
-            ThreadPool.SetMinThreads(minWorkers, minIo);
-        }
+        Assert.All(await Task.WhenAll(senders), Assert.True);
+        await Until(() => received.Count == files.Length, "20 dosya");
+        Assert.Equal(files, received.Order());
     }
 
     [Fact]

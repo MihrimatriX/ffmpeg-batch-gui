@@ -7,7 +7,7 @@ FFmpeg tabanlı, Windows için toplu video / ses dönüştürücü. Sade bir kuy
 - **WPF + .NET 10**, MVVM (CommunityToolkit.Mvvm), kendi tasarım sistemi (koyu ve açık tema), uygulamaya gömülü başlık çubuğu, Mica, Snap Layouts
 - **FFmpeg ayrı süreç olarak** çalışır: FFmpeg çökse de uygulama çökmez, FFmpeg sürümü exe değiştirilerek güncellenir, GPL kod uygulamaya bağlanmaz
 
-![Kuyruk ekranı: üstte dosyalar, altta seçili dosyanın ön ayarı, kalitesi ve tahmini boyutu](docs/ekran/kuyruk.png)
+![Kuyruk ekranı: dosya listesi, altında seçili dosyanın ön ayar ve kalite çubuğu](docs/ekran/kuyruk.png)
 
 | Tüm ayarlar | Önizleme |
 |---|---|
@@ -37,10 +37,11 @@ Uygulamanın asıl kullanım amacı: eldeki bir video arşivini **en çok sıkı
 ## Arayüz
 
 - **Gezinme şeridi** solda, dardır (simge ve adı); yer dosya listesine kalır. Ayarlar şeridin en altındadır. Arama başlık çubuğundadır (`Ctrl+K`) ve açık olan sayfayı arar: kuyrukta dosya, “Tüm ayarlar”da ayar, geçmişte kayıt.
-- **Kuyruk** iki bölümdür: üstte tam genişlikte dosya listesi (küçük resim, kaynak, çıktı, ilerleme, durum), altında aynı genişlikte seçili dosyanın kartı. Kartın üst şeridi hep görünür: solda sekmeler (**Özet**, **Medya**, **FFmpeg komutu**, **Günlük**), sağda araçlar (Tüm ayarlar, Önizle, Karşılaştır) ve o an yapılabilecek iş (Şimdi dönüştür; dönüştürülürken Durdur; bitince Çıktıyı göster). “Özet”te dosya, ön ayar ile kalite ve boyut karşılaştırması yan yana durur. Kartın yüksekliği sekmeye göre değişmez; sağ üstündeki okla kapatılınca yer listeye geçer ve bu tercih hatırlanır. Boş kuyrukta bütün alan bırakma bölgesidir; dışarıdan dosya sürüklenirken ekranın tamamı “buraya bırakın” diye işaretlenir.
+- **Kuyruk** sayfası dosya listesinindir: küçük resim, kaynak, çıktı, ilerleme ve durum sütunlarıyla liste, sayfada kalan bütün yeri kullanır. Altındaki tek satırlık **seçim çubuğu** seçili dosyanın en sık değişen iki ayarını (ön ayar, kalite) ve eylemlerini taşır: Tüm ayarlar, Önizle, Karşılaştır, Şimdi dönüştür (dönüştürülürken Durdur, bitince Çıktıyı göster). Birden çok dosya seçiliyse aynı çubuk hepsine uygulanır; birleştirme ve kaldırma da oradadır. Boş kuyrukta bütün alan bırakma bölgesidir; dışarıdan dosya sürüklenirken ekranın tamamı “buraya bırakın” diye işaretlenir.
+- **Dosyanın sayfası** satıra çift tıklayınca ya da “Tüm ayarlar” ile açılır ve üç sekmesi vardır: **Ayarlar** (yanında sonuç özeti ve FFmpeg komutu), **Dosya bilgisi** ve **Günlük** (sayfanın bütün yüksekliğinde, dönüştürme sürerken canlı akar). Dönüştürülmekte olan dosyanın ayarları okunur ama değiştirilemez.
 - **Ayar ekranları** aynı düzendedir: solda ayarın adı ve bir satırlık açıklaması, sağda denetimi. Seçenek sayısı azsa hepsi yan yana görünür (tek tıkla seçilir), çoksa açılır listedir.
 - **Bildirimler** altta, ortada belirir; sayfanın düğmelerini örtmez.
-- **Çıktının yeri** “Özet” sekmesinde, dosya adının hemen altında yazar: başlatmadan önce dosyanın nereye ve hangi adla gideceği görülür; orijinalin yerine yazılacaksa ayrıca belirtilir.
+- **Çıktının yeri** başlatmadan önce görülür: dosyanın sayfasında “Sonuç” kartında ve “Dosya bilgisi” sekmesinde, kuyrukta ise seçim çubuğundaki adın ipucunda yazar. Orijinalin yerine yazılacaksa çubukta ayrıca uyarılır.
 - **Sırala** düğmesi kuyruğu ada, klasöre, boyuta, süreye ya da duruma göre dizer. Liste işlem sırasıdır: sıralamak dönüştürme sırasını da değiştirir. Adlardaki sayılar Dosya Gezgini'ndeki gibi sayı olarak sıralanır (“Bölüm 2”, “Bölüm 10”dan önce).
 - **Kesim anları** saniye olarak (`90`) ya da `1:30` / `1:02:03` biçiminde yazılabilir.
 - **Klavye**: her denetime `Tab` ile ulaşılır ve odak halkası görünür; kuyruktaki kısayollar sağ tık menüsünde yazar.
@@ -56,7 +57,7 @@ Uygulamanın asıl kullanım amacı: eldeki bir video arşivini **en çok sıkı
 | Kodlayıcılar | NVENC, Quick Sync, AMF, x264, x265, SVT-AV1 (yoksa libaom), libvpx-VP9, ProRes, **DNxHR**, FFV1, kopyalama. Donanım kodlayıcıları açılışta **tek karelik deneme kodlamasıyla doğrulanır** |
 | Kalite | Sabit kalite (CRF/CQ), ortalama bit hızı, **hedef boyut** (iki geçiş), **hedef kalite** (VMAF), 10-bit, HDR koruma, HDR → SDR ton eşleme |
 | Hedef kalite | CRF sayısı yerine görmek istediğiniz kaliteyi (VMAF 80–99) söylersiniz. Videodan kısa örnekler farklı değerlerle kodlanıp kaynakla karşılaştırılır ve o puanı tutturan **en küçük dosyayı veren değer** bulunur (çoğu videoda 3–4 deneme); asıl kodlama onunla yapılır. İşlemci ve ekran kartı kodlayıcılarının hepsinde çalışır. FFmpeg'de `libvmaf` yoksa ya da ölçüm başarısız olursa iş durmaz, “Kalite seviyesi” kullanılır |
-| Medya ayrıntıları | Seçili dosyanın “Medya” sekmesinde: dosya (kapsayıcı, süre, boyut), video (codec ve profil, çözünürlük, kare hızı, bit derinliği, **SDR / HDR**, geçmeli tarama, telefon videolarında döndürme), **her ses parçası** (codec, kanal, bit hızı, dil, başlık) ve **her altyazı** (biçim, metin mi resim mi, dil, zorunlu) ayrı satırda; bölüm işaretleri, kapak resmi ve ekler de görünür. Birleştirilmiş işte parçalar tek tek listelenir. Düz metin olarak panoya kopyalanır |
+| Medya ayrıntıları | Dosyanın sayfasındaki “Dosya bilgisi” sekmesinde: dosya (kapsayıcı, süre, boyut), video (codec ve profil, çözünürlük, kare hızı, bit derinliği, **SDR / HDR**, geçmeli tarama, telefon videolarında döndürme), **her ses parçası** (codec, kanal, bit hızı, dil, başlık) ve **her altyazı** (biçim, metin mi resim mi, dil, zorunlu) ayrı satırda; bölüm işaretleri, kapak resmi ve ekler de görünür. Birleştirilmiş işte parçalar tek tek listelenir. Düz metin olarak panoya kopyalanır |
 | Önizleme | Dönüştürmeden önce sonucu görürsünüz (`Ctrl+P`): videonun seçtiğiniz anından **iki saniyelik bir örnek asıl ayarlarla kodlanır**, kaynak karesi ile kodlanmış kare **aynı kadrajda üst üste** gösterilir ve aradaki çizgi sürüklenerek karşılaştırılır. Kırpma, ölçek ve döndürme iki yarıda da aynıdır; gürültü azaltma, filigran, yakılan altyazı ve kodlamanın etkisi yalnızca “Çıktı” yarısında görünür. **Gerçek boyut (1:1)** görünümü bir resim pikselini bir ekran pikseline oturtur. Kaydırıcıyla başka bir ana geçilir; o sahnenin bit hızı da yazar |
 | Karşılaştırma | Eski ve yeni video **yan yana, aynı karede oynar** (`Ctrl+E`; bölme çizgili görünüm de var). Bitmiş dosyada yeni taraf çıktının kendisidir. Bitmemiş dosyada 8 saniyelik bölüm şimdiki ayarlarla o an kodlanıp döngüde oynar; dönüştürme sürüyorsa **kodlamanın geldiği yeri izler**. Duraklatınca kareler tam çözünürlükte gelir, kare kare ilerlenir. **Kaliteyi ölç** videoyu bölüm bölüm VMAF ile puanlar: puanlar ölçüldükçe görünür, en kötü yere tıklayıp gidilir. Ses çalınmaz |
 | Görüntü | Ölçekleme, kare hızı sınırı, **otomatik siyah bant kırpma** (5 noktadan cropdetect), **orana göre kırpma** (9:16, 1:1, 4:5…), elle kırpma, döndürme, ayna / baş aşağı çevirme, deinterlace, gürültü azaltma. Telefonun yan sakladığı dikey videolar göründüğü boyutla hesaplanır |
@@ -197,7 +198,7 @@ Testler Microsoft Testing Platform üzerinde çalışır (`global.json`); eski `
 - [x] Uygulama içinden FFmpeg indirme (sağlama toplamı denetimiyle)
 - [x] Dosyaları birleştirme (aynı biçimde kopyalayarak, farklı biçimde ortak tuvale getirerek)
 - [x] VMAF hedefli kalite (ab-av1 benzeri örnek kodlamayla CRF arama)
-- [x] Medya ayrıntıları paneli (her ses ve altyazı parçası ayrı satırda)
+- [x] Dosya bilgisi sekmesi (her ses ve altyazı parçası ayrı satırda)
 - [x] Yan yana önizleme (kaynak / çıktı karesi, kaydırıcıyla)
 - [x] Eski ve yeni videoyu yan yana, eş zamanlı oynatma; bölüm bölüm canlı VMAF puanı
 - [x] Kuyrukta sürükleyerek sıralama

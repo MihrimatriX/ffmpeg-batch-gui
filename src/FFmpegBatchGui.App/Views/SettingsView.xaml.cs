@@ -20,6 +20,15 @@ public partial class SettingsView : UserControl
         }
     }
 
+    private bool _followLog = true;
+
+    /// <summary>Günlük uzadıkça sonu görünür kalır; kullanıcı yukarı kaydırıp okuyorsa yerinde durur.</summary>
+    private void OnLogScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.ExtentHeightChange == 0 && e.ViewportHeightChange == 0) _followLog = e.VerticalOffset >= e.ExtentHeight - e.ViewportHeight - 8;
+        else if (_followLog) ((TextBox)sender).ScrollToEnd();
+    }
+
     /// <summary>Kaydırıldıkça ekranda en üstte duran bölümü sol menüde vurgular.</summary>
     private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
     {

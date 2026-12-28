@@ -64,6 +64,21 @@ public interface INavigator
     void ShowBanner(string message, BannerKind kind = BannerKind.Info, string? actionLabel = null, Action? action = null);
 }
 
+public static class NavigatorExtensions
+{
+    /// <summary>Metni panoya kopyalar ve sonucu bildirimle söyler.</summary>
+    public static void Copy(this INavigator nav, string text, string successMessage)
+    {
+        try
+        {
+            System.Windows.Clipboard.SetText(text);
+            nav.ShowBanner(successMessage, BannerKind.Success);
+        }
+        // Pano o anda başka bir uygulamada açıksa Windows reddeder; kullanıcı yeniden deneyebilir.
+        catch (System.Runtime.InteropServices.COMException) { nav.ShowBanner(Loc.T("Pano şu anda kullanılamıyor; yeniden deneyin."), BannerKind.Warning); }
+    }
+}
+
 public enum BannerKind { Info, Success, Warning }
 
 /// <summary>Tepsi menüsünün bir satırı; <see cref="Run"/> yoksa ayırıcı çizgidir.</summary>
@@ -85,7 +100,7 @@ public sealed partial class FilterOption(string key, string label) : ObservableO
     [ObservableProperty] private int _count;
 }
 
-/// <summary>Kuyruğun altındaki ayrıntı kartının bir sekmesi.</summary>
-public sealed record PanelTab(string Key, string Label);
+/// <summary>Bir sayfanın içindeki sekme (dosyanın sayfası: ayarlar, dosya bilgisi, günlük).</summary>
+public sealed record PageTab(string Key, string Label);
 
 public sealed record NavItem(string Key, string Label, string Glyph, string? ToolTip = null);
