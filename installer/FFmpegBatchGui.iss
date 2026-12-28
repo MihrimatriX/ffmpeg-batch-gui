@@ -76,7 +76,33 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Filename: "{app}\{#AppExe}"; Parameters: "--explorer-menu on"; Tasks: explorermenu; Flags: runhidden
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
+[Code]
+// C:\ altında açılan klasör, o bilgisayardaki her kullanıcıya yazma izni devralır: başka bir hesap programın
+// dosyalarını değiştirip kendi kodunu çalıştırabilirdi. Yazma izni yalnızca kuran kullanıcıya (ve yöneticilere)
+// bırakılır; ötekiler programı çalıştırabilir, verileri kendi %AppData% klasörlerinde durur (bkz. AppPaths).
+// Kullanıcının kendi izni verilemezse ortak izin de kaldırılmaz; yoksa program kendi klasörüne yazamazdı.
+function Icacls(Arguments: String): Boolean;
+var
+  Code: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\icacls.exe'), '"' + ExpandConstant('{app}') + '" ' + Arguments, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep <> ssPostInstall then Exit;
+  // Devralınan izin silinemez: önce klasörün kendi iznine çevrilir. Üçü tek komutta verilirse silme etkisiz kalıyor.
+  if Icacls('/grant "' + GetEnv('USERDOMAIN') + '\' + GetUserNameString + ':(OI)(CI)M"') then
+    if Icacls('/inheritance:d') then
+      Icacls('/remove:g *S-1-5-11');
+end;
+
 [UninstallDelete]
+; Program kendini güncelledikçe kurulum paketinin bilmediği dosyalar kalabilir: .NET'in yeni bir WPF kitaplığı ya da
+; yarım kalmış bir güncelleme. Desenler bilerek dardır; klasörü kullanıcı seçer, içinde başka programın dosyası olabilir.
+Type: files; Name: "{app}\*_cor3.dll"
+Type: files; Name: "{app}\*.update-old"
+Type: files; Name: "{app}\*.update-new"
 ; Uygulama yalnızca kendi klasörüne yazar (ayarlar, kuyruk, indirilen FFmpeg). Kaldırınca geride hiçbir şey kalmaz.
 Type: filesandordirs; Name: "{app}\data"
 Type: filesandordirs; Name: "{app}\ffmpeg"

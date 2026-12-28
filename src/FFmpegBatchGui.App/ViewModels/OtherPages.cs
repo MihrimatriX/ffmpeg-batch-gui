@@ -595,7 +595,7 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
     {
         var path = Selected?.Entry.OutputPath;
         if (path is not null && File.Exists(path))
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            Shell.Reveal(path);
         else if (path is not null && Path.GetDirectoryName(path) is { } dir && Directory.Exists(dir))
             Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
         else
@@ -607,7 +607,7 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
     {
         var path = Selected?.Entry.SourcePath;
         if (path is not null && File.Exists(path))
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            Shell.Reveal(path);
         else if (path is not null && Path.GetDirectoryName(path) is { } dir && Directory.Exists(dir))
             Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
         else

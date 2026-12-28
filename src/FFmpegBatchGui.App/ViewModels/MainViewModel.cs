@@ -241,14 +241,14 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
                 ToastRequested?.Invoke(new TrayToast(Loc.T("Kuyruk bitti"), result, s.Failed > 0));
             }
             if (o.OpenOutputFolder && Queue.Jobs.Select(j => j.Job.OutputPath).LastOrDefault(p => p is not null && File.Exists(p)) is { } last)
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{last}\"") { UseShellExecute = true });
+                Shell.Reveal(last);
 
             switch (o.Power)
             {
                 case PowerAction.Shutdown:
-                    Process.Start(new ProcessStartInfo("shutdown", "/s /t 60") { CreateNoWindow = true, UseShellExecute = false });
+                    Shell.Shutdown("/s /t 60");
                     ShowBanner(Loc.T("Bilgisayar 60 saniye içinde kapanacak."), BannerKind.Warning, Loc.T("Vazgeç"),
-                        () => Process.Start(new ProcessStartInfo("shutdown", "/a") { CreateNoWindow = true, UseShellExecute = false }));
+                        () => Shell.Shutdown("/a"));
                     break;
                 case PowerAction.Sleep:
                     WindowHelper.Sleep();
