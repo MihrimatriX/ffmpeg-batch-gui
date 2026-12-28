@@ -33,7 +33,7 @@
                         <ListBox.Template>
                             <ControlTemplate TargetType="ListBox">
                                 <ScrollViewer Focusable="False">
-                                    <ItemsPresenter Margin="0,0,4,8" />
+                                    <ItemsPresenter Margin="0,0,13,8" />
                                 </ScrollViewer>
                             </ControlTemplate>
                         </ListBox.Template>
@@ -93,7 +93,7 @@
             </StackPanel>
 
             <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
-                <StackPanel Margin="28,20,28,32" MaxWidth="820" HorizontalAlignment="Left">
+                <StackPanel Margin="28,20,28,32" MaxWidth="1100">
                     <TextBlock Text="{Binding Selected.Group}" Style="{StaticResource OverlineText}" />
                     <TextBlock Text="{Binding Selected.Name}" Style="{StaticResource TitleText}" TextWrapping="Wrap" Margin="0,2,0,0" />
                     <TextBlock Text="{Binding Selected.Description}" Style="{StaticResource BodyText}" Margin="0,4,0,0"

@@ -4,40 +4,40 @@
     <!-- Açık palet.
          İki palet aynı anahtarları taşır (Colors.Dark.xaml / Colors.Light.xaml); stiller ve ekranlar renge
          yalnızca bu fırçalar üzerinden ulaşır. Yeni bir renk gerektiğinde iki dosyaya da eklenir. -->
-    <SolidColorBrush x:Key="ShellBrush" Color="#FFF3F3F6" />   <!-- pencere kabuğu: başlık çubuğu ve menü -->
-    <SolidColorBrush x:Key="ContentBrush" Color="#FFFAFAFC" />   <!-- sayfa zemini -->
+    <SolidColorBrush x:Key="ShellBrush" Color="#FFEDF0F5" />   <!-- pencere kabuğu: başlık çubuğu ve menü -->
+    <SolidColorBrush x:Key="ContentBrush" Color="#FFF6F8FB" />   <!-- sayfa zemini -->
     <SolidColorBrush x:Key="CardBrush" Color="#FFFFFFFF" />   <!-- kart -->
     <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFFFF" />   <!-- liste ve yan panel zemini -->
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFF1F1F4" />   <!-- düğme ve giriş kutusu -->
-    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#FFE5E5EA" />
-    <SolidColorBrush x:Key="SunkenBrush" Color="#FFECECF0" />   <!-- içe gömük alan (segment zemini, önizleme alanı) -->
-    <SolidColorBrush x:Key="InsetBrush" Color="#FFF3F3F6" />   <!-- kart içindeki gömük satır -->
-    <SolidColorBrush x:Key="BorderBrush" Color="#FFE3E3E8" />
-    <SolidColorBrush x:Key="BorderStrongBrush" Color="#FFCDCDD5" />
-    <SolidColorBrush x:Key="SeparatorBrush" Color="#FFECECF0" />   <!-- liste satırları arasındaki çizgi -->
-    <SolidColorBrush x:Key="TextBrush" Color="#FF1A1A1E" />
-    <SolidColorBrush x:Key="SoftTextBrush" Color="#FF25252A" />
-    <SolidColorBrush x:Key="Text2Brush" Color="#FF44444C" />
-    <SolidColorBrush x:Key="Text3Brush" Color="#FF62626B" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFFFF" />   <!-- düğme ve giriş kutusu -->
+    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#FFEBEFF5" />
+    <SolidColorBrush x:Key="SunkenBrush" Color="#FFE9EDF3" />   <!-- içe gömük alan (segment zemini, önizleme alanı) -->
+    <SolidColorBrush x:Key="InsetBrush" Color="#FFF3F6FA" />   <!-- kart içindeki gömük satır -->
+    <SolidColorBrush x:Key="BorderBrush" Color="#FFDFE4EC" />
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="#FFC8D0DC" />
+    <SolidColorBrush x:Key="SeparatorBrush" Color="#FFE9EDF3" />   <!-- liste satırları arasındaki çizgi -->
+    <SolidColorBrush x:Key="TextBrush" Color="#FF151A21" />
+    <SolidColorBrush x:Key="SoftTextBrush" Color="#FF222831" />
+    <SolidColorBrush x:Key="Text2Brush" Color="#FF414A57" />
+    <SolidColorBrush x:Key="Text3Brush" Color="#FF5B6573" />
     <SolidColorBrush x:Key="AccentBrush" Color="#FF0067C0" />
     <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF005BA8" />
     <SolidColorBrush x:Key="AccentTextBrush" Color="#FFFFFFFF" />   <!-- vurgu rengi üstündeki metin -->
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#FFDCEBFA" />
     <SolidColorBrush x:Key="AccentSoftTextBrush" Color="#FF004E92" />
-    <SolidColorBrush x:Key="SelectedRowBrush" Color="#FFE2EEFA" />
-    <SolidColorBrush x:Key="SegmentSelectedBrush" Color="#FFD5E6F8" />
-    <SolidColorBrush x:Key="NavSelectedBrush" Color="#FFE4E4EA" />
-    <SolidColorBrush x:Key="HoverBrush" Color="#FFECECF0" />   <!-- saydam zeminli öğelerin üstüne gelince -->
-    <SolidColorBrush x:Key="RowHoverBrush" Color="#FFF4F4F7" />
-    <SolidColorBrush x:Key="TrackBrush" Color="#FFDCDCE2" />   <!-- ilerleme çubuğu zemini -->
-    <SolidColorBrush x:Key="StrongTrackBrush" Color="#FFB8B8C2" />   <!-- kapalı anahtar, kesikli çerçeve -->
-    <SolidColorBrush x:Key="ChipBrush" Color="#FFE9E9EE" />
-    <SolidColorBrush x:Key="PillBrush" Color="#FFE3E3E9" />
+    <SolidColorBrush x:Key="SelectedRowBrush" Color="#FFE3EFFB" />
+    <SolidColorBrush x:Key="SegmentSelectedBrush" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="NavSelectedBrush" Color="#FFD3E6F9" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#FFEEF2F7" />   <!-- saydam zeminli öğelerin üstüne gelince -->
+    <SolidColorBrush x:Key="RowHoverBrush" Color="#FFF3F6FA" />
+    <SolidColorBrush x:Key="TrackBrush" Color="#FFDAE0E9" />   <!-- ilerleme çubuğu zemini -->
+    <SolidColorBrush x:Key="StrongTrackBrush" Color="#FFB2BBC9" />   <!-- kapalı anahtar, kesikli çerçeve -->
+    <SolidColorBrush x:Key="ChipBrush" Color="#FFE9EDF3" />
+    <SolidColorBrush x:Key="PillBrush" Color="#FFD3DCE8" />
     <SolidColorBrush x:Key="InputBrush" Color="#FFFFFFFF" />   <!-- arama kutusu -->
-    <SolidColorBrush x:Key="InputBorderBrush" Color="#FFD3D3DA" />
-    <SolidColorBrush x:Key="CodeBrush" Color="#FFF3F3F6" />   <!-- komut ve günlük kutusu -->
-    <SolidColorBrush x:Key="CodeTextBrush" Color="#FF2A2A30" />
-    <SolidColorBrush x:Key="FlagBrush" Color="#FFF1F1F4" />   <!-- ayar satırındaki FFmpeg bayrağı -->
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#FFCFD7E2" />
+    <SolidColorBrush x:Key="CodeBrush" Color="#FFF3F6FA" />   <!-- komut ve günlük kutusu -->
+    <SolidColorBrush x:Key="CodeTextBrush" Color="#FF262D37" />
+    <SolidColorBrush x:Key="FlagBrush" Color="#FFF3F6FA" />   <!-- ayar satırındaki FFmpeg bayrağı -->
     <SolidColorBrush x:Key="SuccessBrush" Color="#FF2E8B34" />
     <SolidColorBrush x:Key="SuccessSoftBrush" Color="#FFDFF3DE" />
     <SolidColorBrush x:Key="SuccessTextBrush" Color="#FF17621C" />
@@ -59,5 +59,5 @@
     <SolidColorBrush x:Key="BannerWarningBrush" Color="#FFFCEBE0" />
     <SolidColorBrush x:Key="BannerWarningBorderBrush" Color="#FFEBC4AA" />
     <SolidColorBrush x:Key="CloseHoverBrush" Color="#FFC42B1C" />
-    <SolidColorBrush x:Key="ShellGlassBrush" Color="#B8F3F3F6" />   <!-- Mica açıkken kabuğun yarı saydam hali -->
+    <SolidColorBrush x:Key="ShellGlassBrush" Color="#B8EDF0F5" />   <!-- Mica açıkken kabuğun yarı saydam hali -->
 </ResourceDictionary>

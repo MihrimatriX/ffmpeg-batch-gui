@@ -141,7 +141,7 @@
 
             <!-- Ayarlar -->
             <ScrollViewer x:Name="Scroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" ScrollChanged="OnScrollChanged">
-                <StackPanel Margin="12,16,8,32">
+                <StackPanel Margin="12,16,16,32">
                     <Border Style="{StaticResource Card}" Visibility="{Binding NoResults, Converter={StaticResource BoolToVis}}" Margin="0,0,0,16">
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0" VerticalAlignment="Center"

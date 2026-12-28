@@ -97,7 +97,7 @@ public class ThemePaletteTests
         ("Text3Brush", ["ShellBrush", "ContentBrush", "CardBrush", "PanelBrush", "SunkenBrush", "InsetBrush", "SurfaceBrush", "InputBrush"]),
         ("AccentBrush", ["ShellBrush", "ContentBrush", "CardBrush", "PanelBrush"]),
         ("AccentTextBrush", ["AccentBrush", "AccentHoverBrush"]),
-        ("AccentSoftTextBrush", ["AccentSoftBrush"]),
+        ("AccentSoftTextBrush", ["AccentSoftBrush", "PillBrush"]),
         ("CodeTextBrush", ["CodeBrush", "FlagBrush", "CardBrush", "PanelBrush"]),
         ("SuccessTextBrush", ["SuccessSoftBrush"]),
         ("WarningTextBrush", ["WarningSoftBrush"]),

@@ -42,7 +42,7 @@
             </Grid.ColumnDefinitions>
 
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="24,16,12,32" MaxWidth="980" HorizontalAlignment="Left">
+                <StackPanel Margin="24,16,16,32" MaxWidth="1200">
 
                     <!-- Nereye -->
                     <Border Style="{StaticResource GroupCard}" Margin="0,0,0,16">

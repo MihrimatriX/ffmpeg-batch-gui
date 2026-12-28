@@ -1596,7 +1596,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
 
                 var root = Assert.IsType<Grid>(window.FindName("Root"));
                 var settings = main.AppSettings;
-                var (darkText, lightText) = (Color.FromRgb(0xF2, 0xF2, 0xF4), Color.FromRgb(0x1A, 0x1A, 0x1E));
+                var (darkText, lightText) = (Color.FromRgb(0xF3, 0xF5, 0xF8), Color.FromRgb(0x15, 0x1A, 0x21));
 
                 // Açılış: koyu
                 Assert.True(AppTheme.IsDark);
@@ -1619,7 +1619,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.EndsWith("Colors.Light.xaml", Assert.Single(Palettes()));
                 Assert.Equal(lightText, ColorOf(window.Foreground));
                 Assert.NotEqual(darkShell, ColorOf(root.Background));
-                Assert.Equal(Color.FromRgb(0xF3, 0xF3, 0xF6), ColorOf(root.Background) with { A = 0xFF });   // Mica varsa yarı saydamdır
+                Assert.Equal(Color.FromRgb(0xED, 0xF0, 0xF5), ColorOf(root.Background) with { A = 0xFF });   // Mica varsa yarı saydamdır
                 Assert.Equal(ThemeChoice.Light, services.Settings.Theme);
                 Assert.Equal(ThemeChoice.Light, services.Store.Load("settings.json", () => new AppSettings()).Theme);
                 // Sayfadaki bir başlık da (şablonun içinden okunan renk) değişti
@@ -2139,6 +2139,8 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
 
             var main = new MainViewModel(services);
             var window = Show(main);
+            // Görüntü iki kat çözünürlükte çizilir; yazı da pencerenin %200 ölçekte kullandığı kiple yerleşsin.
+            TextOptions.SetTextFormattingMode(window, TextFormattingMode.Ideal);
             // Windows pencereyi ekrandan büyük yapmaz ve derleme makinesinin ekranı küçüktür. İçerik, boyutu
             // sınırlamayan bir tuvale alınır; görüntüler her makinede uygulamanın varsayılan boyutunda çıkar.
             var content = (FrameworkElement)window.Content;
@@ -2317,7 +2319,18 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 {
                     sv.ScrollToEnd();
                     Snap("ayarlar-kisayollar.png");
+                    sv.ScrollToHome();
                 }
+
+                // En küçük pencere: "Çıktı" sütunu gizlenir, süzgeç çubuğu ikiye bölünür, Ayarlar tek sütuna iner.
+                // Seçili satır dönüştürülüyor: panelde "Durdur" görünür.
+                (content.Width, content.Height) = (window.MinWidth, window.MinHeight);
+                Snap("ayarlar-dar.png");
+                main.NavigateByKey("queue");
+                main.Queue.SelectedJob = main.Queue.Jobs.First(j => j.Job.Status == JobStatus.Running);
+                Snap("kuyruk-dar.png");
+                (content.Width, content.Height) = (1440, 900);
+                WpfHost.Pump();
 
                 // 8. Önizleme (gerçek FFmpeg Mandelbrot klibi ile)
                 if (services.Locator.FFmpeg is { } ffmpeg)
