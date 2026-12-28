@@ -347,7 +347,8 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
+                        <!-- Alt şerit gizliyken de satırlar kartın yuvarlak köşelerine değmez -->
+                        <RowDefinition Height="Auto" MinHeight="6" />
                     </Grid.RowDefinitions>
                     <Grid>
                         <Grid.Style>

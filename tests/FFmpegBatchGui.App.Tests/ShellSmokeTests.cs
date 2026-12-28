@@ -94,6 +94,14 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
         return rows;
     }
 
+    /// <summary>Görünen satırlar listenin genişliğine sığar: sağdan taşan satırın sütunları başlıklarla hizasını kaybeder.</summary>
+    private static void AssertRowsFit(ListBox list, string where)
+    {
+        var items = FindAll<ListBoxItem>(list).Where(x => x.IsVisible).ToList();
+        Assert.NotEmpty(items);
+        Assert.All(items, x => Assert.True(x.ActualWidth <= list.ActualWidth + 0.5, $"{where}: satır {x.ActualWidth:0}, liste {list.ActualWidth:0} piksel geniş."));
+    }
+
     private static T? Find<T>(DependencyObject root) where T : DependencyObject => FindAll<T>(root).FirstOrDefault();
 
     private static IEnumerable<T> FindAll<T>(DependencyObject root) where T : DependencyObject
@@ -724,9 +732,9 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 FrameworkElement card = null!;
                 Rect Bounds(FrameworkElement e) => e.TransformToAncestor(view).TransformBounds(new Rect(e.RenderSize));
 
-                foreach (var (width, height, leastRows) in new[] { (1440d, 900d, 5), (1280d, 720d, 3), (window.MinWidth, window.MinHeight, 2), (2560d, 1400d, 5) })
+                foreach (var (width, height, leastRows) in new[] { (1440d, 900d, 5), (1280d, 720d, 3), (2560d, 1400d, 5), (window.MinWidth, window.MinHeight, 2) })
                 {
-                    // Sayfa her açılışta baştan kurulur: o boyutta açılan ekran da denenmiş olur
+                    // Pencere başka sayfadayken boyut değiştirir. Kuyruğun ekranı saklandığı için satırların eski ölçüsü kalmış olabilir.
                     main.NavigateByKey("settings");
                     (content.Width, content.Height) = (width, height);
                     WpfHost.Pump();
@@ -748,7 +756,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                             Assert.True(cardBox.Bottom <= view.ActualHeight, $"{where}: kart pencereden taşıyor.");
                             Assert.True(Math.Abs(cardBox.Width - listBox.Width) < 4, $"{where}: kart listeyle aynı genişlikte değil.");
                             Assert.True(listBox.Height >= (main.Queue.FFmpegMissing ? leastRows - 1 : leastRows) * 58, $"{where}: listeye {listBox.Height:0} piksel kaldı.");
-                            Assert.All(FindAll<ListBoxItem>(list).Select(Bounds), r => Assert.True(r.Right <= listBox.Right + 0.5, $"{where}: satır listeden {r.Right - listBox.Right:0} piksel taşıyor."));
+                            AssertRowsFit(list, where);
                             // "Özet" kaydırmadan okunur
                             if (tab.Key == "summary")
                             {
@@ -2456,6 +2464,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 main.NavigateByKey("queue");
                 main.Queue.SelectedJob = main.Queue.Jobs.First(j => j.Job.Status == JobStatus.Running);
                 Snap("kuyruk-dar.png");
+                AssertRowsFit(rowList, "En küçük pencere");
                 (content.Width, content.Height) = (1440, 900);
                 WpfHost.Pump();
 
