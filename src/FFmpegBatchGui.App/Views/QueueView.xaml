@@ -1147,7 +1147,19 @@
                                         </Button>
                                         <StackPanel Background="Transparent" ToolTip="{Binding MultiSelectionDetail}">
                                             <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding MultiSelectionDetail}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                            <TextBlock TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0">
+                                                <TextBlock.Style>
+                                                    <!-- Süre yarım yazılacağına hiç yazılmaz; ipucunda ve ayrıntı panelinde vardır -->
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                                        <Setter Property="Text" Value="{Binding MultiSelectionDetail}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding ActualWidth, ElementName=SelectionBar, Converter={StaticResource LessThan}, ConverterParameter=1480}" Value="True">
+                                                                <Setter Property="Text" Value="{Binding MultiSelectionSize}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                         </StackPanel>
                                     </DockPanel>
                                 </Grid>

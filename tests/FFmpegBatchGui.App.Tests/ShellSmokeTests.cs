@@ -825,7 +825,15 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                     list.SelectedItems.Clear();
                     foreach (var row in rows.Take(3)) list.SelectedItems.Add(row);
                     CheckBar($"{width}×{height}, çoklu seçim");
-                    Assert.Contains(FindAll<TextBlock>(bar), x => x.IsVisible && x.Text == main.Queue.MultiSelectionDetail);
+                    // Süre ancak sığdığı genişlikte yazar; yazan metin de yarım kalmaz
+                    var totals = bar.ActualWidth < 1480 ? main.Queue.MultiSelectionSize : main.Queue.MultiSelectionDetail;
+                    var detail = Assert.Single(FindAll<TextBlock>(bar), x => x.IsVisible && x.Text == totals);
+                    if (width >= 1440)
+                    {
+                        var whole = new TextBlock { Text = detail.Text, FontFamily = detail.FontFamily, FontSize = detail.FontSize, FontWeight = detail.FontWeight };
+                        whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                        Assert.True(whole.DesiredSize.Width <= detail.ActualWidth + 1, $"{width}×{height}: \"{detail.Text}\" {detail.ActualWidth:0} piksele sığmıyor.");
+                    }
                     list.SelectedItems.Clear();
                 }
 

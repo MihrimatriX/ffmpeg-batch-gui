@@ -161,14 +161,16 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         : Loc.T("Değişiklik seçili {0} dosyaya uygulanır", _selection.Count);
     /// <summary>Ön ayar kutusunun ipucu: tek dosyada ön ayarın ne yaptığı, çoklu seçimde değişikliğin kaç dosyaya uygulanacağı.</summary>
     public string? PresetHint => IsMultiSelected ? MultiPresetHint : SelectedJob?.Job.Preset.Description;
-    public string MultiSelectionDetail
+    /// <summary>Çoklu seçimde çubuğun ikinci satırı: geniş pencerede boyut ve süre, darda yalnızca <see cref="MultiSelectionSize"/>.</summary>
+    public string MultiSelectionDetail => _selection.Count < 2 ? ""
+        : string.Join(" · ", new[] { MultiSelectionSize, SelectionTotals.DurationText }.Where(part => part.Length > 0));
+    public string MultiSelectionSize
     {
         get
         {
             if (_selection.Count < 2) return "";
             var total = SelectionTotals;
-            var size = total.HasSizeDelta ? $"{total.SourceSizeText} → {total.EstimatedText} ({total.SizeDeltaText})" : total.SourceSizeText;
-            return string.Join(" · ", new[] { size, total.DurationText }.Where(part => part.Length > 0));
+            return total.HasSizeDelta ? $"{total.SourceSizeText} → {total.EstimatedText} ({total.SizeDeltaText})" : total.SourceSizeText;
         }
     }
 
@@ -322,6 +324,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
         OnPropertyChanged(nameof(MultiPresetHint));
         OnPropertyChanged(nameof(PresetHint));
         OnPropertyChanged(nameof(MultiSelectionDetail));
+        OnPropertyChanged(nameof(MultiSelectionSize));
         OnPropertyChanged(nameof(IsSingleSelected));
         OnPropertyChanged(nameof(CanEditSelection));
         OnPropertyChanged(nameof(SelectedPreset));
