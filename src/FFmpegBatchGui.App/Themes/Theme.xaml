@@ -660,9 +660,20 @@
     </Style>
 
     <!-- JobRow listesi (kuyruk, geçmiş). Kaydırma çubuğu içeriğin üstünde durur; göründüğünde satırlar daralır ki köşeleri altında kalmasın.
-         Tag="scrolling": sütun başlığı olan liste, başlığını buna bakarak satırlarla hizalar. -->
+         Tag="scrolling": sütun başlığı olan liste, başlığını buna bakarak satırlarla hizalar.
+         Kaydırma alanının şablonu tek hücrelidir: hazır şablonda çubuğun ayrı bir sütunu vardır ve kısa listede satırlar o sütun kadar geniş
+         ölçülüp sağdan taşıyordu. -->
     <ControlTemplate x:Key="RowListTemplate" TargetType="ListBox">
         <ScrollViewer x:Name="Scroller" Focusable="False" Padding="0">
+            <ScrollViewer.Template>
+                <ControlTemplate TargetType="ScrollViewer">
+                    <Grid Background="{TemplateBinding Background}">
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" CanContentScroll="{TemplateBinding CanContentScroll}" />
+                        <ScrollBar x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Minimum="0" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                                   Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+                    </Grid>
+                </ControlTemplate>
+            </ScrollViewer.Template>
             <ItemsPresenter x:Name="Rows" Margin="0,6" />
         </ScrollViewer>
         <ControlTemplate.Triggers>

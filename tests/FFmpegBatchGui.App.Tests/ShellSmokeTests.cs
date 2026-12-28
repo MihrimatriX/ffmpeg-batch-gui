@@ -719,14 +719,22 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
             {
                 (content.Width, content.Height) = (1440, 900);
                 WpfHost.Pump();
-                var view = Find<QueueView>(window)!;
-                var list = FindAll<ListBox>(view).Single(l => l.ContextMenu is not null);
-                var card = (FrameworkElement)view.FindName("DetailPanel");
+                QueueView view = null!;
+                ListBox list = null!;
+                FrameworkElement card = null!;
                 Rect Bounds(FrameworkElement e) => e.TransformToAncestor(view).TransformBounds(new Rect(e.RenderSize));
 
-                foreach (var (width, height, leastRows) in new[] { (1440d, 900d, 4), (1280d, 720d, 2), (window.MinWidth, window.MinHeight, 2), (2560d, 1400d, 5) })
+                foreach (var (width, height, leastRows) in new[] { (1440d, 900d, 5), (1280d, 720d, 3), (window.MinWidth, window.MinHeight, 2), (2560d, 1400d, 5) })
                 {
+                    // Sayfa her açılışta baştan kurulur: o boyutta açılan ekran da denenmiş olur
+                    main.NavigateByKey("settings");
                     (content.Width, content.Height) = (width, height);
+                    WpfHost.Pump();
+                    main.NavigateByKey("queue");
+                    WpfHost.Pump();
+                    view = Find<QueueView>(window)!;
+                    list = FindAll<ListBox>(view).Single(l => l.ContextMenu is not null);
+                    card = (FrameworkElement)view.FindName("DetailPanel");
                     foreach (var tab in main.Queue.PanelTabs)
                     {
                         main.Queue.SelectedPanelTab = tab;
@@ -740,6 +748,13 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                             Assert.True(cardBox.Bottom <= view.ActualHeight, $"{where}: kart pencereden taşıyor.");
                             Assert.True(Math.Abs(cardBox.Width - listBox.Width) < 4, $"{where}: kart listeyle aynı genişlikte değil.");
                             Assert.True(listBox.Height >= (main.Queue.FFmpegMissing ? leastRows - 1 : leastRows) * 58, $"{where}: listeye {listBox.Height:0} piksel kaldı.");
+                            Assert.All(FindAll<ListBoxItem>(list).Select(Bounds), r => Assert.True(r.Right <= listBox.Right + 0.5, $"{where}: satır listeden {r.Right - listBox.Right:0} piksel taşıyor."));
+                            // "Özet" kaydırmadan okunur
+                            if (tab.Key == "summary")
+                            {
+                                var summary = FindAll<ScrollViewer>(card).First(s => s.IsVisible && s.Content is Grid);
+                                Assert.True(summary.ScrollableHeight < 1, $"{where}: özet {summary.ScrollableHeight:0} piksel kaydırma istiyor.");
+                            }
                             // Eylemler sekmelerin üstüne binmez, kartın dışına taşmaz
                             var tabs = FindAll<ListBox>(card).Single(l => ReferenceEquals(l.ItemsSource, main.Queue.PanelTabs));
                             Assert.True(tabs.ActualHeight < 44, $"{where}: sekmeler ikinci satıra taştı.");
@@ -790,6 +805,8 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
         host.Run(() =>
         {
             using var services = NewServices("surukle");
+            // Ayrıntı kartı kapalı: derleme makinesinin küçük ekranında da bütün satırlar kurulsun
+            services.Settings.QueuePanelOpen = false;
             var main = new MainViewModel(services);
             var rows = Fill(main.Queue, services);
             var window = Show(main);
@@ -1987,12 +2004,12 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
 
         Assert.Equal(["Queue", "Export", "Presets", "History", "Settings"], nav);
         Assert.True(shown.Count > 200, $"Yalnızca {shown.Count} yazı toplandı; tarama bozulmuş olabilir.");
-        // Her yoldan gelen yazıdan birer örnek: XAML'deki metin, düğme içeriği, ipucu, ekran okuyucu adı, başlık,
+        // Her yoldan gelen yazıdan birer örnek: XAML'deki metin, düğme içeriği, ipucu, ekran okuyucu adı,
         // sağ tık menüsü, görünüm modeli ve çekirdekteki tablo
         foreach (var expected in new[]
                  {
                      "Appearance", "Language", "Same as Windows", "Dark", "Light", "Add files", "Start all", "Convert now", "Back",
-                     "Add to the right-click menu", "Media details", "Remove from the queue", "Clear history", "Ready", "Expert", "Show window"
+                     "Add to the right-click menu", "Details of the selected file", "Remove from the queue", "Clear history", "Ready", "Expert", "Show window"
                  })
             Assert.True(shown.Contains(expected), $"“{expected}” yazısı İngilizce arayüzde hiçbir sayfada görünmedi.");
 

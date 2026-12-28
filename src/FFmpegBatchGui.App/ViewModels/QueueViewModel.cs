@@ -164,12 +164,12 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
             var est = _selection.Sum(j => j.EstimatedBytes);
             var parts = new List<string>();
             if (totalDuration > TimeSpan.Zero) parts.Add(Format.Duration(totalDuration));
-            if (src > 0) parts.Add(Format.Bytes(src));
             if (est > 0 && src > 0)
             {
                 var change = (est / (double)src - 1) * 100;
-                parts.Add($"→ ≈ {Format.Bytes(est)} ({(change <= 0 ? "−" : "+")}{Math.Abs(change):0}%)");
+                parts.Add($"{Format.Bytes(src)} → ≈ {Format.Bytes(est)} ({(change <= 0 ? "−" : "+")}{Math.Abs(change):0}%)");
             }
+            else if (src > 0) parts.Add(Format.Bytes(src));
             return string.Join(" · ", parts);
         }
     }
