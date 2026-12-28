@@ -1369,7 +1369,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     private void OpenOutputPath(string? path)
     {
         if (path is null) return;
-        if (File.Exists(path)) Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+        if (File.Exists(path)) Shell.Reveal(path);
         else if (Path.GetDirectoryName(path) is { } dir && Directory.Exists(dir)) Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
         else _nav.ShowBanner(Loc.T("Çıktı dosyası artık yerinde değil."), BannerKind.Info);
     }
@@ -1379,7 +1379,7 @@ public sealed partial class QueueViewModel : ObservableObject, ISearchable
     {
         var path = SelectedJob?.SourcePath;
         if (path is not null && File.Exists(path))
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            Shell.Reveal(path);
     }
 
     [RelayCommand]

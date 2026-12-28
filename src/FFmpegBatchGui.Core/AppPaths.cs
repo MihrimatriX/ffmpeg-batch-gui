@@ -38,6 +38,9 @@ public static class AppPaths
     /// <summary>Kodlama sırasındaki geçici dosyalar. Açılışta ve kapanışta temizlenir.</summary>
     public static string Temp => Path.Combine(Data, "temp");
 
+    /// <summary>İndirilmiş, kurulmayı bekleyen yeni sürüm (bkz. <see cref="Processes.AppUpdater"/>).</summary>
+    public static string Updates => Path.Combine(Data, "update");
+
     /// <summary>"FFmpeg'i indir" düğmesinin kurduğu kopya (<c>ffmpeg\bin\ffmpeg.exe</c>).</summary>
     public static string FFmpeg => IsPortable ? Path.Combine(Root, "ffmpeg") : LegacyFFmpeg;
 

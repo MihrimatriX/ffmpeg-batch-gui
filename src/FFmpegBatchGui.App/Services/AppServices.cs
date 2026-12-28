@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Reflection;
 using FFmpegBatchGui.App.Infrastructure;
 using FFmpegBatchGui.Core.Models;
 using FFmpegBatchGui.Core.Presets;
@@ -28,6 +29,10 @@ public sealed class AppServices : IDisposable
     public bool EncodersDetected { get; private set; }
 
     public event Action? EncodersChanged;
+
+    /// <summary>Çalışan sürüm (0.1.80); elle derlenen kopyada 0.1.0.</summary>
+    public static string Version { get; } = typeof(AppServices).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "";
 
     /// <param name="store">Testler için: veriler %AppData% yerine verilen klasöre yazılır.</param>
     public AppServices(JsonStore? store = null)

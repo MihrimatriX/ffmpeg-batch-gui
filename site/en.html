@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FFmpeg Batch GUI: batch video converter for Windows</title>
+<meta name="description" content="A batch video and audio converter for Windows. It measures the quality of every video and finds the smallest file you cannot tell from the source.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="FFmpeg Batch GUI">
+<meta property="og:description" content="A batch video and audio converter for Windows. It measures the quality of every video and finds the smallest file you cannot tell from the source.">
+<meta property="og:url" content="{{SITE}}en.html">
+<meta property="og:image" content="{{SITE}}ekran/kuyruk.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="app.ico">
+<!-- index.html şablonunun İngilizcesi; birinde değişen öbüründe de değişmelidir. -->
+<link rel="canonical" href="{{SITE}}en.html">
+<link rel="alternate" hreflang="tr" href="{{SITE}}">
+<link rel="alternate" hreflang="en" href="{{SITE}}en.html">
+<link rel="alternate" hreflang="x-default" href="{{SITE}}en.html">
+<meta name="theme-color" content="#0067c0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#4cc2ff" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="site.css?v={{SURUM}}">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"FFmpeg Batch GUI","operatingSystem":"Windows 10, Windows 11","applicationCategory":"MultimediaApplication","softwareVersion":"{{SURUM}}","license":"https://opensource.org/license/mit","url":"{{SITE}}","downloadUrl":"{{KURULUM_ADRESI}}","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <nav aria-label="Page">
+      <a class="brand" href="#ust" id="ust">
+        <svg width="34" height="26" viewBox="0 0 34 26" fill="none" aria-hidden="true"><rect x="1.5" y="1.5" width="31" height="23" rx="7" stroke="currentColor" stroke-width="3"/><path d="M13.5 8v10l8-5z" fill="currentColor"/></svg>
+        FFmpeg Batch GUI
+      </a>
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#questions">Questions</a>
+      <a href="#download">Download</a>
+      <a href="{{DEPO}}">GitHub</a>
+      <a href="./" lang="tr" hreflang="tr">Türkçe</a>
+    </nav>
+    <div class="pitch">
+      <h1>Shrink your video archive, keep the picture</h1>
+      <div>
+        <p>A batch video and audio converter for Windows. It measures the quality of every video and finds the smallest file you cannot tell from the source.</p>
+        <div class="buttons">
+          <a class="button main" href="{{KURULUM_ADRESI}}">Download installer ({{KURULUM_MB}} MB)</a>
+          <a class="button" href="{{ZIP_ADRESI}}">Portable zip</a>
+        </div>
+        <p class="meta">Version {{SURUM}}, {{TARIH_EN}}. Windows 10 and 11, 64-bit. The interface is in English and Turkish; the screenshots show the Turkish one.</p>
+      </div>
+    </div>
+    <picture>
+      <source media="(prefers-color-scheme: light)" srcset="ekran/kuyruk-acik-tema.png">
+      <img class="shot" src="ekran/kuyruk.png" width="2880" height="1800" alt="Queue screen: the files to convert and their progress, with the preset and quality bar of the selected file below">
+    </picture>
+  </div>
+</header>
+
+<main>
+  <section class="band wrap" id="how">
+    <h2>It measures quality instead of guessing</h2>
+    <p class="lead">A fixed quality number gives needlessly large files for some videos and visible damage for others. The archive presets search for the right value for each video.</p>
+    <ol class="steps">
+      <li>
+        <div class="pic" aria-hidden="true">
+          <span>Short samples of the video</span>
+          <div class="bar"><i style="left:12%;width:7%"></i><i style="left:46%;width:7%"></i><i style="left:80%;width:7%"></i></div>
+        </div>
+        <h3>Takes samples</h3>
+        <p>Short pieces from different parts of the video are encoded at several quality values.</p>
+      </li>
+      <li>
+        <div class="pic tries" aria-hidden="true">
+          <span>98<i style="height:78px"></i></span>
+          <span>97<i style="height:58px"></i></span>
+          <span class="pick">95<i style="height:42px"></i></span>
+          <span>91<i style="height:29px"></i></span>
+        </div>
+        <h3>Scores and picks</h3>
+        <p>The pieces are compared with the source (VMAF). The smallest file that still scores 95 wins.</p>
+      </li>
+      <li>
+        <div class="pic" aria-hidden="true">
+          <div class="file"><span>Source</span></div>
+          <div class="bar"><i style="left:0;width:100%;background:var(--track)"></i></div>
+          <div class="file"><span>Output</span><span class="bad">only 6% smaller, skipped</span></div>
+          <div class="bar" style="width:94%"><i style="left:0;width:100%"></i></div>
+        </div>
+        <h3>Leaves what is not worth it</h3>
+        <p>A file that would not shrink enough is skipped before hours of encoding begin. You set the limit.</p>
+      </li>
+      <li>
+        <div class="pic" aria-hidden="true">
+          <div class="file"><span>movie.mkv</span><span class="good">verified</span></div>
+          <div class="bar" style="width:48%"><i style="left:0;width:100%"></i></div>
+          <div class="file"><span>Original</span><span>Recycle Bin</span></div>
+        </div>
+        <h3>Verifies, then replaces</h3>
+        <p>The original is not touched until the output has been checked, and it is never deleted permanently.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="band sunken">
+    <div class="wrap">
+      <div class="split">
+        <div class="text">
+          <h2>Old and new play side by side</h2>
+          <p class="lead">Both videos stay on the same frame. Quality is measured section by section, and one click takes you to the worst spot. You can watch the encode even while it is running.</p>
+        </div>
+        <img class="shot" src="ekran/karsilastirma.jpg" width="2880" height="1800" loading="lazy" alt="Comparison screen: source video on the left, output on the right, quality score by section below">
+      </div>
+      <div class="split flip">
+        <div class="text">
+          <h2>Every FFmpeg setting, explained</h2>
+          <p class="lead">More than 70 settings, each with a note on what it does. You can also search by FFmpeg names such as <code>loudnorm</code> or <code>keyint</code>, and the generated command is always visible.</p>
+        </div>
+        <img class="shot" src="ekran/tum-ayarlar.png" width="2880" height="1800" loading="lazy" alt="All settings screen: sections on the left, explained settings in the middle, estimated size and FFmpeg command on the right">
+      </div>
+    </div>
+  </section>
+
+  <section class="band wrap" id="features">
+    <h2>Drop files in the queue, it does the rest</h2>
+    <dl class="list">
+      <div><dt>Live queue</dt><dd>Add files, change the order and edit waiting files while it runs. The queue comes back when you reopen the app.</dd></div>
+      <div><dt>GPU encoding</dt><dd>NVENC, Quick Sync and AMF, each tried at startup to see that it really works. On the CPU: x264, x265, SVT-AV1 and VP9.</dd></div>
+      <div><dt>Audio and subtitles</dt><dd>Tracks are picked by language. Loudness is normalised in two passes. Subtitles are kept, added or burned in.</dd></div>
+      <div><dt>Merge and trim</dt><dd>Recordings in the same format are joined without re-encoding. Trim, crop, speed, watermark and GIF are there too.</dd></div>
+      <div><dt>Watched folders</dt><dd>A video that lands in the folder is converted by itself. Each folder can have its own preset and output location.</dd></div>
+      <div><dt>Errors you can read</dt><dd>FFmpeg errors are explained in a plain sentence, and most are fixed with one click.</dd></div>
+      <div><dt>Updates itself</dt><dd>New versions download in the background, are verified and take over the next time you open the app. You can turn this off.</dd></div>
+      <div><dt>Leaves no trace</dt><dd>Settings, queue and temporary files live in the app’s own folder. Move the folder and everything comes along.</dd></div>
+      <div><dt>Two languages, two themes</dt><dd>The interface is in English and Turkish, in dark or light colours, or following Windows.</dd></div>
+    </dl>
+  </section>
+
+  <section class="band sunken" id="questions">
+    <div class="wrap faq">
+      <h2>Common questions</h2>
+      <div>
+        <details open>
+          <summary>Which preset should I choose?</summary>
+          <ul>
+            <li><b>AV1</b> saves the most space but is slow. Older TVs and phones may not play it.</li>
+            <li><b>HEVC</b> gives slightly larger files that play on almost every device.</li>
+            <li><b>GPU encoding</b> is many times faster; at the same quality the file is somewhat larger. It suits very large archives.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>What happens to my original files?</summary>
+          <p>Nothing, unless you ask for it: the output goes to a separate folder. If you choose to replace the original, the output is verified first, then the original goes to the Recycle Bin or to the archive folder you picked.</p>
+        </details>
+        <details>
+          <summary>Are my videos sent anywhere?</summary>
+          <p>No, all converting happens on your computer. The app connects to GitHub only to look for a new version (you can turn that off) and when you ask it to download FFmpeg.</p>
+        </details>
+        <details>
+          <summary>Why does Windows show a warning?</summary>
+          <p>The files are not signed with a paid certificate, so SmartScreen may warn on first launch: choose “More info”, then “Run anyway”. You can check your download against the <a href="{{SHA_ADRESI}}">SHA-256 list</a>.</p>
+        </details>
+        <details>
+          <summary>Is there a Mac or Linux version?</summary>
+          <p>No. The app is for Windows 10 and 11 (64-bit).</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="band get" id="download">
+    <div class="wrap cols">
+      <div>
+        <h2>Version {{SURUM}}</h2>
+        <div class="buttons">
+          <a class="button main" href="{{KURULUM_ADRESI}}">Download installer ({{KURULUM_MB}} MB)</a>
+          <a class="button" href="{{ZIP_ADRESI}}">Portable zip ({{ZIP_MB}} MB)</a>
+        </div>
+        <p class="meta"><a href="{{SURUM_ADRESI}}">What changed</a>, <a href="{{SHA_ADRESI}}">SHA-256 list</a>, <a href="{{DEPO}}/releases">all versions</a></p>
+      </div>
+      <ul>
+        <li>No administrator rights and no .NET install needed.</li>
+        <li>If you do not have FFmpeg, Settings downloads it with one click.</li>
+        <li>Both the installer and the zip version update themselves.</li>
+        <li>Free and open source (MIT license).</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="{{DEPO}}">Source code</a>
+    <a href="{{DEPO}}#readme">Documentation (Turkish)</a>
+    <a href="{{DEPO}}/issues">Report a problem</a>
+    <p>It runs FFmpeg as a separate program and contains no FFmpeg code. It is not an official product of the FFmpeg project.</p>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -595,7 +595,7 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
     {
         var path = Selected?.Entry.OutputPath;
         if (path is not null && File.Exists(path))
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            Shell.Reveal(path);
         else if (path is not null && Path.GetDirectoryName(path) is { } dir && Directory.Exists(dir))
             Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
         else
@@ -607,7 +607,7 @@ public sealed partial class HistoryViewModel : ObservableObject, ISearchable
     {
         var path = Selected?.Entry.SourcePath;
         if (path is not null && File.Exists(path))
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            Shell.Reveal(path);
         else if (path is not null && Path.GetDirectoryName(path) is { } dir && Directory.Exists(dir))
             Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
         else
@@ -664,6 +664,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         _nav = nav;
         _ffmpegChanged = ffmpegChanged;
         _trayChanged = trayChanged ?? (() => { });
+        Update = new UpdateViewModel(services, nav);
         services.EncodersChanged += () => Application.Current?.Dispatcher.BeginInvoke(Refresh);
         _ = LoadVersionAsync();
     }
@@ -782,9 +783,10 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         ? Loc.T("Menü şu an başka bir kopyaya bağlı ({0}). Anahtarı açarsanız bu kopyaya bağlanır.", _services.Explorer.RegisteredExe)
         : "";
 
-    public string AppVersion { get; } = "FFmpeg Batch GUI " + (typeof(AppSettingsViewModel).Assembly
-        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
-        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? "");
+    public string AppVersion { get; } = "FFmpeg Batch GUI " + AppServices.Version;
+
+    /// <summary>Uygulamanın kendini yenilemesi ("Güncellemeler" kartı).</summary>
+    public UpdateViewModel Update { get; }
 
     // ---- sistem tepsisi
     public bool ShowTrayIcon

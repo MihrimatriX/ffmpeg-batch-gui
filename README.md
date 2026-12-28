@@ -1,6 +1,6 @@
 # FFmpeg Batch GUI
 
-**[Tanıtım ve indirme sayfası](https://mihrimatrix.github.io/ffmpeg-batch-gui/)**
+**[Tanıtım ve indirme sayfası](https://mihrimatrix.github.io/ffmpeg-batch-gui/)** · **[English](https://mihrimatrix.github.io/ffmpeg-batch-gui/en.html)**
 
 FFmpeg tabanlı, Windows için toplu video / ses dönüştürücü. Sade bir kuyruk ekranı; ihtiyaç olduğunda **her FFmpeg ayarına** ulaşılan “Tüm ayarlar” ekranı.
 
@@ -79,15 +79,18 @@ Uygulamanın asıl kullanım amacı: eldeki bir video arşivini **en çok sıkı
 | Bitince | Ses + görev çubuğu bildirimi, görev çubuğunda ilerleme, çıktı klasörünü aç, CSV rapor, kaynağı arşive taşı / Geri Dönüşüm Kutusu, uyku / kapat (kuyruğu siz durdurursanız uygulanmaz). Kuyruk çalışırken Windows bilgisayarı kendiliğinden uyutmaz |
 | İzlenen klasörler | Klasöre düşen yeni video (ya da taşınan klasörün içindekiler), kopyalanması bitince kendiliğinden kuyruğa eklenip dönüştürülür. Her klasörün ön ayarı ve istenirse **kendi çıktı klasörü** vardır. Uygulama kapalıyken gelen dosyalar bir sonraki açılışta bulunur (klasör ilk kez izlenirken içinde duranlar sayılmaz). Çıktı izlenen klasörün içine düşse de yeniden dönüştürülmez; takılı olmayan disk ya da kopan ağ klasörü geri gelince izleme kendiliğinden sürer |
 | FFmpeg kurulumu | FFmpeg yoksa **Ayarlar'dan tek tıkla indirilir**: dosya geçici klasöre iner, SHA-256'sı yayımlanan listeyle karşılaştırılır, `ffmpeg -version` ile denenir ve ancak ondan sonra yerine konur. Yönetici izni ve `PATH` değişikliği gerekmez |
+| Kendini güncelleme | Yeni sürüm açılışta (ve açık kaldıkça günde bir kez) aranır, arka planda iner, SHA-256'sı yayımlanan listeyle karşılaştırılır ve uygulama bir sonraki açılışında yenilenir; “Şimdi yeniden başlat” ile beklemeden de kurulur. Süren dönüştürme kesilmez, ayarlar ve kuyruk yerinde kalır. Dosyalar yerine konamazsa eski sürüm açılmayı sürdürür. Ayarlar › Güncellemeler'den kapatılır |
 
 ## Kurulum ve çalıştırma
 
 **Hazır sürüm.** [Releases sayfasında](https://github.com/MihrimatriX/ffmpeg-batch-gui/releases/latest) iki dosya bulunur; ikisi de .NET kurulumu gerektirmez (çalışma zamanı içindedir):
 
-- `FFmpegBatchGui-<sürüm>-win-x64-setup.exe`: kurulum paketi. Yönetici izni istemez; program varsayılan olarak `C:\FFmpeg Batch GUI` klasörüne kurulur (kurulumda değiştirilebilir), istenirse Başlat menüsüne ve Dosya Gezgini'nin sağ tık menüsüne eklenir. Denetim Masası'ndan kaldırılır; kaldırınca klasör, içindeki ayarlar ve indirilen FFmpeg ile birlikte silinir.
+- `FFmpegBatchGui-<sürüm>-win-x64-setup.exe`: kurulum paketi. Yönetici izni istemez; program varsayılan olarak `C:\FFmpeg Batch GUI` klasörüne kurulur (kurulumda değiştirilebilir), istenirse Başlat menüsüne ve Dosya Gezgini'nin sağ tık menüsüne eklenir. Denetim Masası'ndan kaldırılır; kaldırınca klasör, içindeki ayarlar ve indirilen FFmpeg ile birlikte silinir. Klasöre yalnızca kuran kullanıcı ve yöneticiler yazabilir.
 - `FFmpegBatchGui-<sürüm>-win-x64-portable.zip`: taşınabilir sürüm. İçinden `FFmpeg Batch GUI` klasörü çıkar; istediğiniz yere koyup `FFmpegBatchGui.exe`'yi çalıştırırsınız. Kayıt defterine, Başlat menüsüne ya da başka bir klasöre hiçbir şey yazmaz.
 
 **Uygulama yalnızca kendi klasörüne yazar.** Ayarlar, ön ayarlar, kuyruk, geçmiş ve küçük resimler `data` klasöründe; kodlama sırasındaki geçici dosyalar `data\temp` içinde (açılışta ve kapanışta temizlenir); “FFmpeg'i indir” düğmesinin kurduğu kopya `ffmpeg` klasöründe durur. `%AppData%`, `%LocalAppData%` ve `%TEMP%` kullanılmaz: klasörü silmek uygulamayı iz bırakmadan kaldırır, başka bir diske ya da bilgisayara taşımak her şeyi onunla götürür. Eski sürümlerin `%AppData%\FFmpegBatchGui` ve `%LocalAppData%\FFmpegBatchGui` altında bıraktıkları ilk açılışta uygulamanın klasörüne taşınır ve eski klasörler silinir. Klasörün dışına yazılan şeyler yalnızca sizin açtığınız seçeneklerdir: sağ tık menüsü (kayıt defteri, yalnızca sizin kullanıcınız) ve kurulum paketinin eklediği kısayollar (Windows, Başlat menüsünü `%AppData%` altında saklar; taşınabilir sürümde ya da kurulumda kutuyu boşaltınca o da olmaz). Uygulama yazılamayan bir klasöre konmuşsa açılabilsin diye `%AppData%`'ya döner ve Ayarlar ekranı bunu söyler. FFmpeg ve ffprobe arka planda, penceresiz çalışır; ekranda konsol penceresi açılmaz.
+
+**Güncelleme.** Kurulu kopya da taşınabilir kopya da kendini günceller. Uygulama son yayının `SHA256SUMS.txt` dosyasını okur; yeni sürüm varsa taşınabilir zip'i `data\update` içine indirip doğrular. Sonraki açılışta yeni exe oradan başlatılır, eski kopyanın kapanmasını bekler, dosyaları yerine koyar ve uygulamayı açar (`AppUpdater`). Bir dosya bile değiştirilemezse hepsi geri alınır. Bu özellik olmayan sürümler (0.1.73 ve öncesi) bir kez elle güncellenmelidir. Elle derlenen kopyalar (`0.1.0`) ve PR paketleri kendini güncellemez.
 
 `SHA256SUMS.txt` indirilen dosyayı doğrulamak içindir (`Get-FileHash dosya -Algorithm SHA256`). Dosyalar imzalı değildir; Windows SmartScreen ilk çalıştırmada uyarabilir (“Ek bilgi → Yine de çalıştır”).
 
@@ -139,6 +142,7 @@ src/
                                 # FileLedger (kendi dosyaları ve küçülmeyen kaynaklar, oturumlar arası)
     Processes/                  # ProcessRunner (iptal, takılma bekçisi), Job Object, duraklat/devam,
                                 # FFmpegInstaller (indir, sağlama toplamını denetle, dene, yerine koy)
+                                # AppUpdater (uygulamanın kendini yenilemesi)
                                 # SingleInstance (tek kopya: sonraki kopyalar dosyalarını ilkine yollar)
     Presets/                    # Yerleşik ön ayarlar, JSON deposu
     Localization/               # Loc (arayüz dili: Türkçe metin anahtardır), Strings.en.resx (İngilizce karşılıklar)
@@ -162,14 +166,14 @@ tools/test-installer.ps1        # Paketi derleme makinesinde kurar, denetler, ka
 tools/get-ffmpeg.ps1            # FFmpeg'i elle indirmek için
 tools/make-icon.py              # Uygulama simgesini çizer (Python + Pillow)
 tools/build-site.ps1            # Tanıtım sitesini üretir (sürüm, indirme adresleri, testlerin ekran görüntüleri)
-site/index.html                 # Tanıtım sitesinin şablonu
+site/                           # Tanıtım sitesinin şablonları: index.html (Türkçe), en.html (İngilizce), site.css
 .github/workflows/build.yml     # PR'da ve yayından önce: derle, test et, paketle, kurulum paketini dene, siteyi hazırla
 .github/workflows/release.yml   # main'e giren her commit'te: build.yml + GitHub Release + GitHub Pages
 ```
 
 **Akış:** dosya eklenir → `MediaProbe` ffprobe JSON'unu `MediaInfo`'ya çevirir → kullanıcı ayarları `SettingsNormalizer` ile kapsayıcıya uygun hale getirilir (ör. WebM'de AAC → Opus, uyarıyla) → `EncoderCatalog` doğrulanmış en iyi kodlayıcıyı seçer → `BatchEngine` işi ekran kartı ya da işlemci kapısından geçirir (kapı, sıradaki işi listedeki yerine göre seçer; sıra çalışırken değişebilir) → ölçüm geçişleri (kırpma, loudnorm, hedef kalite araması) → `ArgumentBuilder` argüman listesini üretir (asla kabuk dizesi değil) → `ProcessRunner` FFmpeg'i `-progress pipe:1` ile çalıştırır → `ProgressParser` ilerlemeyi okur → `.part` dosyası doğrulanıp adlandırılır.
 
-**Bağımlılıklar.** Uygulamanın tek NuGet paketi `CommunityToolkit.Mvvm`, testlerinki `xunit.v3`'tür. Doğrudan ya da dolaylı bir pakette bilinen bir güvenlik açığı varsa derleme durur (`NuGetAudit`, bkz. `Directory.Build.props`); Dependabot her hafta güncelleme önerir.
+**Bağımlılıklar.** Uygulamanın tek NuGet paketi `CommunityToolkit.Mvvm`, testlerinki `xunit.v3`'tür. Doğrudan ya da dolaylı bir pakette bilinen bir güvenlik açığı varsa derleme durur (`NuGetAudit`, bkz. `Directory.Build.props`); Dependabot her hafta güncelleme önerir. İş akışlarındaki eylemler etikete değil commit'e sabitlenmiştir: her yayın kullanıcılara kendiliğinden ulaştığı için, etiketi değiştirilen bir eylem hepsine ulaşırdı. Açık bildirmek için: [SECURITY.md](SECURITY.md).
 
 **Yeni ayar eklemek:** `EncodeSettings`'e alan → `ArgumentBuilder`'da karşılığı → `SettingsSchema.Build()`'e bir satır. “Tüm ayarlar” ekranı, arama ve Basit/Uzman ayrımı kendiliğinden gelir.
 
@@ -211,6 +215,9 @@ Testler Microsoft Testing Platform üzerinde çalışır (`global.json`); eski `
 - [x] Kuyruğu sıralama, çıktının yerini önceden gösterme, kesim anını dk:sn olarak yazma
 - [x] Yalnızca kendi klasörüne yazma (taşınabilir): veriler, geçici dosyalar ve indirilen FFmpeg uygulamanın klasöründe
 - [x] İngilizce arayüz (Türkçe metin anahtar, karşılıklar `Strings.en.resx` içinde; dil Ayarlar'dan seçilir)
+- [x] Kendini güncelleme (kurulu ve taşınabilir kopya)
+- [ ] Kod imzalama (SmartScreen uyarısı kalksın; sertifika gerekir)
+- [ ] winget paketi
 
 ## Lisans
 
