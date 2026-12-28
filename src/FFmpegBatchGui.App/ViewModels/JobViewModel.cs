@@ -306,7 +306,7 @@ public sealed class JobViewModel : ObservableObject
 
     public bool HasError => Job.Status == JobStatus.Failed && Job.Error is not null;
     /// <summary>Ne olduğu ve ne yapılabileceği, tek metin halinde.</summary>
-    public string? ErrorText => Job.SuggestedFix is { Length: > 0 } hint ? $"{Job.Error} {hint}" : Job.Error;
+    public string? ErrorText => Job.SuggestedFix is { Length: > 0 } hint ? $"{Job.Error?.TrimEnd().TrimEnd('.')}. {hint}" : Job.Error;
 
     /// <summary>Öneri tek tıkla uygulanabiliyorsa düğme gösterilir; yalnızca tavsiyeyse (disk dolu, dosya bozuk) gösterilmez.</summary>
     public bool HasFixButton => HasError && Job.FixAction != FixAction.None && (Job.FixAction != FixAction.OpenSettings || Job.Media is not null);

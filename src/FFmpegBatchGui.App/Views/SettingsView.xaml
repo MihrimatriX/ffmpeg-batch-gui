@@ -86,14 +86,15 @@
         <!-- ===== Ayarlar ===== -->
         <Grid Grid.Row="1" Visibility="{Binding ShowSettings, Converter={StaticResource BoolToVis}}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="200" />
+                <ColumnDefinition Width="208" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="350" />
             </Grid.ColumnDefinitions>
 
             <!-- Bölüm menüsü -->
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="16,16,4,16">
+                <!-- Sağdaki boşluk kaydırma çubuğunundur: çubuk içeriğin üstünde çizilir -->
+                <StackPanel Margin="16,16,14,16">
                     <!-- Basit / Uzman: aşağıdaki bölümlerde kaç ayar görüneceğini belirler -->
                     <ListBox x:Name="ModeSwitch" Style="{StaticResource SegmentedList}" HorizontalAlignment="Stretch" Margin="0,0,0,12" SelectedIndex="{Binding ModeIndex}" l:Tr.Name="Ayar kipi">
                         <ListBox.ItemsPanel>

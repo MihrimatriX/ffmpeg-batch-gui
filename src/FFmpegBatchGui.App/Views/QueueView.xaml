@@ -86,12 +86,12 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Seçim çubuğunun eylemleri; yer daraldıkça önce yan eylemlerin, sonra "Tüm ayarlar"ın adı gizlenir (adları ipucunda) -->
+        <!-- Seçim çubuğunun eylemleri; yer daraldıkça önce seyrek, sonra sık kullanılanların adı gizlenir (adları ipucunda) -->
         <Style x:Key="BarTool" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="Margin" Value="0,0,8,0" />
             <Setter Property="Padding" Value="11,0" />
         </Style>
-        <Style x:Key="BarToolText" TargetType="TextBlock">
+        <Style x:Key="BarExtraText" TargetType="TextBlock">
             <Setter Property="Margin" Value="8,0,0,0" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ActualWidth, ElementName=SelectionBar, Converter={StaticResource LessThan}, ConverterParameter=1480}" Value="True">
@@ -99,7 +99,7 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="BarSettingsText" TargetType="TextBlock">
+        <Style x:Key="BarToolText" TargetType="TextBlock">
             <Setter Property="Margin" Value="8,0,0,0" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ActualWidth, ElementName=SelectionBar, Converter={StaticResource LessThan}, ConverterParameter=1240}" Value="True">
@@ -563,8 +563,10 @@
                                                 <TextBlock Text="{Binding FixLabel}" FontWeight="SemiBold" FontSize="13" />
                                             </Button>
                                             <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" MinHeight="28" Padding="10,0" Foreground="{DynamicResource ErrorTextBrush}" Margin="12,0,-6,0" VerticalAlignment="Center"
-                                                    l:Tr.Content="Günlük" l:Tr.ToolTip="FFmpeg'in bu dosya için yazdıklarını açar" Visibility="{Binding HasLog, Converter={StaticResource BoolToVis}}"
-                                                    Command="{Binding DataContext.OpenLogCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" />
+                                                    l:Tr.Name="Günlük" l:Tr.ToolTip="FFmpeg'in bu dosya için yazdıklarını açar" Visibility="{Binding HasLog, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.OpenLogCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}">
+                                                <TextBlock l:Tr.Text="Günlük" FontSize="13" />
+                                            </Button>
                                             <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource ErrorTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13" Margin="0,2" />
                                         </DockPanel>
                                     </Border>
@@ -619,14 +621,14 @@
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                                     <Button Style="{StaticResource BarTool}" Command="{Binding OpenSettingsCommand}" l:Tr.Name="Tüm ayarlar"
                                             l:Tr.ToolTip="Dosyanın sayfasını açar: bütün ayarlar, dosya bilgisi ve günlük (çift tıklama)">
-                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9E9;" Style="{StaticResource Icon}" FontSize="13" /><TextBlock l:Tr.Text="Tüm ayarlar" Style="{StaticResource BarSettingsText}" /></StackPanel>
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9E9;" Style="{StaticResource Icon}" FontSize="13" /><TextBlock l:Tr.Text="Tüm ayarlar" Style="{StaticResource BarToolText}" /></StackPanel>
                                     </Button>
 
                                     <!-- Tek dosya -->
                                     <StackPanel Orientation="Horizontal" Visibility="{Binding IsSingleSelected, Converter={StaticResource BoolToVis}}">
                                         <Button Style="{StaticResource BarTool}" Command="{Binding SplitSelectedCommand}" l:Tr.Name="Ayır" l:Tr.ToolTip="Birleştirmeyi geri alır; dosyalar yeniden ayrı satırlar olur"
                                                 Visibility="{Binding IsMergedSelected, Converter={StaticResource BoolToVis}}">
-                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C6;" Style="{StaticResource Icon}" FontSize="13" /><TextBlock l:Tr.Text="Ayır" Style="{StaticResource BarToolText}" /></StackPanel>
+                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C6;" Style="{StaticResource Icon}" FontSize="13" /><TextBlock l:Tr.Text="Ayır" Style="{StaticResource BarExtraText}" /></StackPanel>
                                         </Button>
                                         <Button Style="{StaticResource BarTool}" Command="{Binding OpenPreviewCommand}" l:Tr.Name="Önizle"
                                                 l:Tr.ToolTip="Videodan kısa bir örneği şimdiki ayarlarla kodlar; kaynak ile çıktıyı yan yana gösterir (Ctrl+P)">
@@ -639,7 +641,7 @@
                                         <Button Style="{StaticResource BarTool}" Command="{Binding OpenOutputCommand}" l:Tr.Name="Çıktıyı göster"
                                                 Visibility="{Binding ShowOpenOutputAction, Converter={StaticResource BoolToVis}}"
                                                 l:Tr.ToolTip="Oluşturulan çıktıyı Dosya Gezgini'nde gösterir">
-                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource SuccessBrush}" /><TextBlock l:Tr.Text="Çıktıyı göster" Style="{StaticResource BarToolText}" /></StackPanel>
+                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource SuccessBrush}" /><TextBlock l:Tr.Text="Çıktıyı göster" Style="{StaticResource BarExtraText}" /></StackPanel>
                                         </Button>
                                     </StackPanel>
 
@@ -647,11 +649,11 @@
                                     <StackPanel Orientation="Horizontal" Visibility="{Binding IsMultiSelected, Converter={StaticResource BoolToVis}}">
                                         <Button Style="{StaticResource BarTool}" Command="{Binding MergeSelectedCommand}" AutomationProperties.Name="{Binding MergeLabel}"
                                                 l:Tr.ToolTip="Seçili dosyaları listedeki sırayla uç uca ekler (Ctrl+M)">
-                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE71B;" Style="{StaticResource Icon}" FontSize="13" /><TextBlock l:Tr.Text="Birleştir" Style="{StaticResource BarToolText}" /></StackPanel>
+                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE71B;" Style="{StaticResource Icon}" FontSize="13" /><TextBlock l:Tr.Text="Birleştir" Style="{StaticResource BarExtraText}" /></StackPanel>
                                         </Button>
                                         <Button Style="{StaticResource BarTool}" Command="{Binding RemoveSelectedCommand}" l:Tr.Name="Kaldır"
                                                 l:Tr.ToolTip="Seçili dosyaları kuyruktan kaldırır (Del)">
-                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="13" /><TextBlock l:Tr.Text="Kaldır" Style="{StaticResource BarToolText}" /></StackPanel>
+                                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="13" /><TextBlock l:Tr.Text="Kaldır" Style="{StaticResource BarExtraText}" /></StackPanel>
                                         </Button>
                                     </StackPanel>
 
@@ -675,7 +677,7 @@
                                         <TextBlock Text="&#xE7A7;" Style="{StaticResource Icon}" FontSize="13" />
                                     </Button>
                                     <Grid>
-                                        <ComboBox x:Name="PresetBox" Style="{StaticResource BarPreset}" ItemsSource="{Binding PresetsView}" SelectedItem="{Binding SelectedPreset}"
+                                        <ComboBox x:Name="PresetBox" Style="{StaticResource BarPreset}" IsSynchronizedWithCurrentItem="False" ItemsSource="{Binding PresetsView}" SelectedItem="{Binding SelectedPreset}"
                                                   ItemTemplateSelector="{StaticResource PresetTemplates}" ItemContainerStyle="{StaticResource NamedComboItem}" TextSearch.TextPath="Name"
                                                   MaxDropDownHeight="460" l:Tr.Name="Ön ayar" ToolTip="{Binding PresetHint}">
                                             <ComboBox.GroupStyle>

@@ -583,7 +583,7 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
     }
 
     [Fact]
-    public void Detail_card_shows_where_the_output_will_be_written()
+    public void Output_location_is_shown_before_the_conversion_starts()
     {
         host.Run(() =>
         {
@@ -602,9 +602,26 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.Equal(Path.Combine("C:\\Videolar", o.BesideSourceFolderName), row.OutputFolder);
                 Assert.StartsWith("hazir_", row.OutputFileName);
                 Assert.False(row.ReplacesSource);
-                Assert.Contains(FindAll<TextBlock>(Find<QueueView>(window)!), t => t.Text == row.OutputFileName && t.IsVisible);
 
-                // Dışa aktarma sayfasında düzen değişir; kuyruğa dönünce kart yenisini gösterir
+                // Çıktının yeri dosyanın sayfasındadır: "Sonuç" kartında adı, "Dosya bilgisi"nde tam yolu
+                string Bar() => string.Join('|', FindAll<TextBlock>((DependencyObject)Find<QueueView>(window)!.FindName("SelectionBar"))
+                    .Where(t => t.IsVisible).Select(t => new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text));
+                void PageShows(params string[] texts)
+                {
+                    OpenEveryTab(main, row, page =>
+                    {
+                        WpfHost.Pump();
+                        var expected = page.ShowSettings ? row.OutputFileName : page.ShowInfo ? row.OutputLocation : null;
+                        foreach (var text in expected is null ? [] : texts.Prepend(expected))
+                            Assert.Contains(FindAll<TextBlock>(Find<SettingsView>(window)!), t => t.Text == text && t.IsVisible);
+                    });
+                }
+                PageShows();
+                Assert.Contains(row.SizeChangeText, Bar());
+                Assert.DoesNotContain("Orijinalin yerine", Bar());
+                Assert.Contains(row.OutputLocation!, row.SummaryTooltip);
+
+                // Dışa aktarma sayfasında düzen değişir; kuyruğa dönünce seçim çubuğu uyarır, dosyanın sayfası yenisini gösterir
                 main.SelectedNav = main.NavItems.First(n => n.Key == "export");
                 WpfHost.Pump();
                 main.Export.SelectedDestination = main.Export.DestinationOptions.First(x => Equals(x.Value, DestinationMode.ReplaceSource));
@@ -617,7 +634,8 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.Equal("hazir" + ext, row.OutputFileName);
                 Assert.Equal("C:\\Videolar", row.OutputFolder);
                 Assert.True(row.ReplacesSource);
-                Assert.Contains(FindAll<TextBlock>(Find<QueueView>(window)!), t => t.Text == "Orijinalin yerine yazılacak" && t.IsVisible);
+                Assert.Contains("Orijinalin yerine yazılacak", Bar());
+                PageShows("Orijinalin yerine yazılacak");
 
                 // Biten işte gerçek çıktı yolu gösterilir
                 var done = rows.First(r => r.Job.Status == JobStatus.Completed);
@@ -878,6 +896,17 @@ public sealed class ShellSmokeTests(WpfHost host) : IClassFixture<WpfHost>
                 Assert.False(log.IsVisible);
                 Assert.True(sections.IsVisible);
                 Assert.False(sections.IsEnabled);
+
+                // En küçük pencerede bölüm menüsü kayar; kaydırma çubuğu Basit / Uzman düğmesinin üstüne binmez
+                (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
+                WpfHost.Pump();
+                var modes = (FrameworkElement)view.FindName("ModeSwitch");
+                DependencyObject menu = modes;
+                while (menu is not ScrollViewer) menu = VisualTreeHelper.GetParent(menu);
+                foreach (var scroll in FindAll<System.Windows.Controls.Primitives.ScrollBar>(menu).Where(b => b.IsVisible && b.Orientation == Orientation.Vertical))
+                    Assert.True(modes.TransformToAncestor(view).Transform(new Point(modes.ActualWidth, 0)).X <= scroll.TransformToAncestor(view).Transform(new Point(0, 0)).X,
+                        "Kaydırma çubuğu Basit / Uzman düğmesinin üstüne biniyor.");
+
                 rows[1].Job.Status = JobStatus.Completed;
                 WpfHost.Pump();
                 Assert.True(sections.IsEnabled);
