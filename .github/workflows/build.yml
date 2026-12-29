@@ -46,8 +46,12 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
+      # Uygulamanın kullanıcıya indirdiği derlemenin aynısı (BtbN, günlük). Chocolatey'deki kararlı sürümle testler geçerken
+      # iki geçişli kodlama kullanıcıda düşüyordu. FFmpeg'de bir şey bozulursa yayın burada durur: kullanıcıda da bozuktur.
       - name: FFmpeg (entegrasyon testleri için)
-        run: choco install ffmpeg -y --no-progress
+        run: |
+          ./tools/get-ffmpeg.ps1 -Target "$env:RUNNER_TEMP\ffmpeg"
+          "$env:RUNNER_TEMP\ffmpeg\bin" >> $env:GITHUB_PATH
       - run: dotnet build -c Release "-p:Version=$env:VERSION"
       - name: Testler ve ekran görüntüleri
         env:
