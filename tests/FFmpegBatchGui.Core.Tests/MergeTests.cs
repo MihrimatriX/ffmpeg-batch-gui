@@ -321,7 +321,7 @@ public class MergeTests
         Assert.DoesNotContain("[a0]", a);
         Assert.DoesNotContain("[aout]", a);
         Assert.Contains("-an", a);
-        Assert.Contains("-pass 1", a);
+        Assert.Contains("-pass:v 1", a);
     }
 
     [Fact]
