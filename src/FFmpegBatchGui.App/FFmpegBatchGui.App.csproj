@@ -31,6 +31,7 @@
   <ItemGroup>
     <!-- Lisans metni exe'nin yanında durur: kurulum paketi de taşınabilir zip de yayın klasöründen üretilir. -->
     <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <ItemGroup>
