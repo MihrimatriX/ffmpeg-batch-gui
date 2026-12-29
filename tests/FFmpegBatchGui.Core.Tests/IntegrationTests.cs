@@ -128,6 +128,9 @@ public sealed class IntegrationTests : IAsyncLifetime
         // gyan.dev "essentials" derlemesi böyledir: SVT-AV1 yok, libaom var. Varsayılan ön ayar orada da çalışmalı.
         var detected = await EncoderCatalog.DetectAsync(_locator.FFmpeg!, CancellationToken.None);
         if (!detected.Has("libaom-av1")) Assert.Skip("Bu ffmpeg'de libaom-av1 yok");
+        // BtbN derlemesindeki libaom (2026-12-28'de görüldü) 10 bit kodlarken AVX2 kodunda çöküyor. Uygulama o derlemede SVT-AV1
+        // kullandığı için kullanıcıyı etkilemiyor; burada denenen bizim seçeneklerimiz. libaom bu değişkenle en çok AVX kullanır.
+        Environment.SetEnvironmentVariable("AOM_SIMD_CAPS", "0x7f");
         var small = new EncoderCatalog(detected.Available.Where(e => e is not ("libsvtav1" or "av1_nvenc" or "av1_qsv" or "av1_amf")));
         var probe = new MediaProbe(_locator);
         var engine = new BatchEngine(_locator, probe, () => small);
