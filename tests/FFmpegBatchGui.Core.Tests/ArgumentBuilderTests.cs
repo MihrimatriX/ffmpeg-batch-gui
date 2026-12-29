@@ -56,11 +56,11 @@ public class ArgumentBuilderTests
         var pass2 = TestData.Join(Build(m, s, pass: 2));
 
         var kbps = TargetSizeCalculator.VideoKbps(SettingsNormalizer.Normalize(s, m).Settings, m);
-        Assert.Contains($"-c:v libx264 -preset slow -b:v {kbps}k -pass 1 -passlogfile log", pass1);
+        Assert.Contains($"-c:v libx264 -preset slow -b:v {kbps}k -pass:v 1 -passlogfile:v log", pass1);
         Assert.Contains("-an", pass1);
         Assert.Contains("-f null", pass1);
         Assert.Contains("-vf scale=-2:720:flags=lanczos", pass2);
-        Assert.Contains("-pass 2", pass2);
+        Assert.Contains("-pass:v 2", pass2);
         Assert.Contains("-ac 2", pass2);
         Assert.DoesNotContain("-maxrate", pass2);
     }

@@ -437,7 +437,7 @@ public static class ArgumentBuilder
                         if (name == "libx264")
                         {
                             if (r.Pass > 0 && r.PassLogFile is not null)
-                                a.AddRange(["-pass", r.Pass.ToString(CultureInfo.InvariantCulture), "-passlogfile", r.PassLogFile]);
+                                a.AddRange(PassArgs(r.Pass, r.PassLogFile));
                             if (vs.Lookahead is int xla) a.AddRange(["-rc-lookahead", xla.ToString(CultureInfo.InvariantCulture)]);
                             if (!vs.AdaptiveQuantization) a.AddRange(["-aq-mode", "0"]);
                         }
@@ -470,7 +470,7 @@ public static class ArgumentBuilder
                         if (usesBitrate) a.AddRange(["-b:v", K(bitrateKbps)]);
                         else a.AddRange(["-crf", q, "-b:v", "0"]);
                         if (r.Pass > 0 && r.PassLogFile is not null)
-                            a.AddRange(["-pass", r.Pass.ToString(CultureInfo.InvariantCulture), "-passlogfile", r.PassLogFile]);
+                            a.AddRange(PassArgs(r.Pass, r.PassLogFile));
                         break;
 
                     case "prores_ks":
@@ -703,6 +703,13 @@ public static class ArgumentBuilder
         var option = path.Replace("\\", "/").Replace(":", "\\:").Replace("'", "\\'");
         return "'" + option.Replace("'", "'\\''") + "'";
     }
+
+    /// <summary>
+    /// İki geçişin bayrakları yalnızca görüntüye verilir. Düz "-pass 2" güncel FFmpeg'de ses kodlayıcısına da uygulanır;
+    /// o da 1. geçişte (-an) hiç yazılmamış "…-1.log" dosyasını arar ve iş "I/O error" ile düşer.
+    /// </summary>
+    private static string[] PassArgs(int pass, string logFile) =>
+        ["-pass:v", pass.ToString(CultureInfo.InvariantCulture), "-passlogfile:v", logFile];
 
     private static string X265Path(string path) => path.Replace("\\", "/").Replace(":", "\\:");
 
