@@ -27,176 +27,76 @@
 </head>
 <body>
 
-<header class="hero">
-  <div class="wrap">
-    <nav aria-label="Sayfa">
-      <a class="brand" href="#ust" id="ust">
-        <svg width="34" height="26" viewBox="0 0 34 26" fill="none" aria-hidden="true"><rect x="1.5" y="1.5" width="31" height="23" rx="7" stroke="currentColor" stroke-width="3"/><path d="M13.5 8v10l8-5z" fill="currentColor"/></svg>
-        FFmpeg Batch GUI
-      </a>
-      <a href="#nasil">Nasıl çalışır</a>
-      <a href="#ozellikler">Özellikler</a>
-      <a href="#sorular">Sorular</a>
-      <a href="#indir">İndir</a>
-      <a href="{{DEPO}}">GitHub</a>
-      <a href="en.html" lang="en" hreflang="en">English</a>
-    </nav>
-    <div class="pitch">
-      <h1>Video arşiviniz küçülsün, görüntüsü aynı kalsın</h1>
-      <div>
-        <p>Windows için toplu video ve ses dönüştürücü. Her videonun kalitesini ölçer ve kaynaktan ayırt edilemeyen en küçük dosyayı bulur.</p>
-        <div class="buttons">
-          <a class="button main" href="{{KURULUM_ADRESI}}">Kurulumu indir ({{KURULUM_MB}} MB)</a>
-          <a class="button" href="{{ZIP_ADRESI}}">Kurulumsuz zip</a>
-        </div>
-        <p class="meta">Sürüm {{SURUM}}, {{TARIH}}. Windows 10 ve 11, 64 bit.</p>
+<header class="wrap">
+  <nav aria-label="Sayfa">
+    <a class="brand" href="./">
+      <svg width="34" height="26" viewBox="0 0 34 26" fill="none" aria-hidden="true"><rect x="1.5" y="1.5" width="31" height="23" rx="7" stroke="currentColor" stroke-width="3"/><path d="M13.5 8v10l8-5z" fill="currentColor"/></svg>
+      FFmpeg Batch GUI
+    </a>
+    <a href="{{DEPO}}">Kaynak kodu</a>
+    <a href="en.html" lang="en" hreflang="en">English</a>
+  </nav>
+  <h1>Video arşiviniz küçülsün, görüntüsü aynı&nbsp;kalsın</h1>
+  <div class="pitch">
+    <p>Windows için toplu video ve ses dönüştürücü. Her videonun kalitesini ölçer ve kaynaktan ayırt edilemeyen en küçük dosyayı bulur.</p>
+    <div>
+      <div class="buttons">
+        <a class="button main" href="{{KURULUM_ADRESI}}">Kurulumu indir ({{KURULUM_MB}} MB)</a>
+        <a class="button" href="{{ZIP_ADRESI}}">Kurulumsuz zip</a>
       </div>
+      <p class="meta">Sürüm {{SURUM}}, {{TARIH}}. Windows 10 ve 11, 64 bit.</p>
     </div>
-    <picture>
-      <source media="(prefers-color-scheme: light)" srcset="ekran/kuyruk-acik-tema.png">
-      <img class="shot" src="ekran/kuyruk.png" width="2880" height="1800" alt="Kuyruk ekranı: dönüştürülecek dosyaların listesi ve ilerlemeleri, altında seçili dosyanın ön ayar ve kalite çubuğu">
-    </picture>
   </div>
 </header>
 
 <main>
-  <section class="band wrap" id="nasil">
-    <h2>Kaliteyi tahmin etmez, ölçer</h2>
-    <p class="lead">Sabit bir kalite sayısı kimi videoda gereksiz büyük dosya, kimi videoda gözle görülür bozulma verir. “Arşiv küçültme” ön ayarları her video için doğru değeri kendisi arar.</p>
-    <ol class="steps">
-      <li>
-        <div class="pic" aria-hidden="true">
-          <span>Videodan kısa örnekler</span>
-          <div class="bar"><i style="left:12%;width:7%"></i><i style="left:46%;width:7%"></i><i style="left:80%;width:7%"></i></div>
-        </div>
-        <h3>Örnek alır</h3>
-        <p>Videonun farklı yerlerinden kısa parçalar ayrı ayrı kalite değerleriyle kodlanır.</p>
-      </li>
-      <li>
-        <div class="pic tries" aria-hidden="true">
-          <span>98<i style="height:78px"></i></span>
-          <span>97<i style="height:58px"></i></span>
-          <span class="pick">95<i style="height:42px"></i></span>
-          <span>91<i style="height:29px"></i></span>
-        </div>
-        <h3>Puanlar ve seçer</h3>
-        <p>Parçalar kaynakla karşılaştırılır (VMAF). 95 puanı tutturan en küçük dosya seçilir.</p>
-      </li>
-      <li>
-        <div class="pic" aria-hidden="true">
-          <div class="file"><span>Kaynak</span></div>
-          <div class="bar"><i style="left:0;width:100%;background:var(--track)"></i></div>
-          <div class="file"><span>Çıktı</span><span class="bad">yalnızca %6 küçük, atlandı</span></div>
-          <div class="bar" style="width:94%"><i style="left:0;width:100%"></i></div>
-        </div>
-        <h3>Değmeyeni bırakır</h3>
-        <p>Yeterince küçülmeyecek dosya, saatler sürecek kodlama başlamadan atlanır. Sınırı siz seçersiniz.</p>
-      </li>
-      <li>
-        <div class="pic" aria-hidden="true">
-          <div class="file"><span>film.mkv</span><span class="good">doğrulandı</span></div>
-          <div class="bar" style="width:48%"><i style="left:0;width:100%"></i></div>
-          <div class="file"><span>Orijinal</span><span>Geri Dönüşüm Kutusu</span></div>
-        </div>
-        <h3>Doğrular, sonra yerine koyar</h3>
-        <p>Çıktı denetlenmeden orijinale dokunulmaz. Orijinal hiçbir durumda kalıcı olarak silinmez.</p>
-      </li>
-    </ol>
-  </section>
+<!-- Üç çubuk, uygulamanın bir dosya için verdiği üç karardır: küçült, atla, yerine koy. -->
+<section class="bars">
+  <article class="w1">
+    <div class="track" aria-hidden="true"><div class="fill"><b>tatil.mp4</b> <small>çıktı</small></div><span>kaynak</span></div>
+    <div class="wrap note"><h2>Kaliteyi ölçer</h2><p>“Arşiv küçültme” ön ayarları videodan kısa örnekler alır, farklı değerlerle kodlayıp kaynakla karşılaştırır (VMAF). 95 puanı tutturan en küçük dosyayı seçer.</p></div>
+  </article>
+  <article class="w2">
+    <div class="track" aria-hidden="true"><div class="fill"><b>düğün.mkv</b></div></div>
+    <div class="wrap note"><h2>Değmeyeni atlar</h2><p>Dosya yeterince küçülmeyecekse saatler sürecek kodlamaya başlamadan bırakır. Sınırı siz seçersiniz.</p></div>
+  </article>
+  <article class="w3">
+    <div class="track" aria-hidden="true"><div class="fill"><b>konser.mov</b></div></div>
+    <div class="wrap note"><h2>Orijinali silmez</h2><p>Çıktıyı orijinalin yerine koymasını isterseniz önce denetler, sonra eskisini Geri Dönüşüm Kutusu'na ya da seçtiğiniz klasöre taşır.</p></div>
+  </article>
+  <p class="wrap meta">Dosya adları ve oranlar örnektir.</p>
+</section>
 
-  <section class="band sunken">
-    <div class="wrap">
-      <div class="split">
-        <div class="text">
-          <h2>Eskisi ve yenisi yan yana oynar</h2>
-          <p class="lead">İki video aynı karede ilerler. Kaliteyi bölüm bölüm ölçer, en kötü yere tıklayıp gidersiniz. Dönüştürme sürerken bile, kodlamanın geldiği yeri izleyebilirsiniz.</p>
-        </div>
-        <img class="shot" src="ekran/karsilastirma.jpg" width="2880" height="1800" loading="lazy" alt="Karşılaştırma ekranı: solda kaynak video, sağda çıktı, altta bölüm bölüm kalite puanı">
-      </div>
-      <div class="split flip">
-        <div class="text">
-          <h2>FFmpeg ayarları, Türkçe açıklamasıyla</h2>
-          <p class="lead">70'ten çok ayar, her birinin ne işe yaradığı yanında yazar. <code>loudnorm</code> ya da <code>keyint</code> gibi FFmpeg adlarıyla da aranır; üretilen komut hep görünür.</p>
-        </div>
-        <img class="shot" src="ekran/tum-ayarlar.png" width="2880" height="1800" loading="lazy" alt="Tüm ayarlar ekranı: solda bölümler, ortada açıklamalı ayarlar, sağda tahmini boyut ve FFmpeg komutu">
-      </div>
-    </div>
-  </section>
+<section class="wrap screen">
+  <h2>Kuyruk çalışırken de değişir</h2>
+  <p>Dosya ekleyin, sırayı değiştirin, bekleyen dosyanın ayarıyla oynayın. Uygulamayı kapatıp açınca kuyruk geri gelir.</p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="ekran/kuyruk-acik-tema.png">
+    <img class="shot" src="ekran/kuyruk.png" width="2880" height="1800" alt="Kuyruk ekranı: dönüştürülecek dosyaların listesi ve ilerlemeleri, altında seçili dosyanın ön ayar ve kalite çubuğu">
+  </picture>
+</section>
 
-  <section class="band wrap" id="ozellikler">
-    <h2>Kuyruğa bırakın, gerisini halleder</h2>
-    <dl class="list">
-      <div><dt>Canlı kuyruk</dt><dd>Çalışırken dosya eklenir, sıra değiştirilir, bekleyen dosyanın ayarı değiştirilir. Uygulama kapanıp açılınca kuyruk geri gelir.</dd></div>
-      <div><dt>Ekran kartıyla kodlama</dt><dd>NVENC, Quick Sync ve AMF; açılışta gerçekten çalışıp çalışmadıkları denenir. İşlemciyle x264, x265, SVT-AV1 ve VP9.</dd></div>
-      <div><dt>Ses ve altyazı</dt><dd>Parçalar dile göre seçilir. Ses düzeyi iki geçişte eşitlenir. Altyazı korunur, eklenir ya da görüntüye yazılır.</dd></div>
-      <div><dt>Birleştirme ve kesme</dt><dd>Aynı biçimdeki kayıtlar yeniden kodlanmadan uç uca eklenir. Kesme, kırpma, hız, filigran ve GIF de var.</dd></div>
-      <div><dt>İzlenen klasörler</dt><dd>Klasöre düşen video kendiliğinden dönüştürülür. Her klasörün kendi ön ayarı ve çıktı yeri olabilir.</dd></div>
-      <div><dt>Anlaşılır hatalar</dt><dd>FFmpeg'in hatası düz bir cümleyle açıklanır; çoğu tek tıkla düzeltilir.</dd></div>
-      <div><dt>Kendini günceller</dt><dd>Yeni sürüm arka planda iner, doğrulanır ve uygulama bir sonraki açılışında yenilenir. İstemezseniz kapatırsınız.</dd></div>
-      <div><dt>İz bırakmaz</dt><dd>Ayarlar, kuyruk ve geçici dosyalar uygulamanın kendi klasöründe durur. Klasörü taşırsanız her şey onunla gelir.</dd></div>
-      <div><dt>İki dil, iki tema</dt><dd>Arayüz Türkçe ve İngilizcedir; koyu ya da açık renklerle, isterseniz Windows ile birlikte değişir.</dd></div>
-    </dl>
-  </section>
-
-  <section class="band sunken" id="sorular">
-    <div class="wrap faq">
-      <h2>Sık sorulanlar</h2>
-      <div>
-        <details open>
-          <summary>Hangi ön ayarı seçmeliyim?</summary>
-          <ul>
-            <li><b>AV1</b> en çok yer kazandırır ama yavaştır. Eski televizyon ve telefonlarda açılmayabilir.</li>
-            <li><b>HEVC</b> biraz daha büyük dosya verir, hemen her cihazda oynar.</li>
-            <li><b>Ekran kartıyla</b> kat kat hızlıdır; aynı kalitede dosya biraz daha büyük olur. Çok büyük arşivler için uygundur.</li>
-          </ul>
-        </details>
-        <details>
-          <summary>Orijinal dosyalarıma ne olur?</summary>
-          <p>Siz istemedikçe hiçbir şey: çıktı ayrı bir klasöre yazılır. “Orijinalin yerine” seçerseniz önce çıktı doğrulanır, sonra orijinal Geri Dönüşüm Kutusu'na ya da seçtiğiniz arşiv klasörüne gider.</p>
-        </details>
-        <details>
-          <summary>Videolarım internete gönderiliyor mu?</summary>
-          <p>Hayır, bütün dönüştürme bilgisayarınızda yapılır. Uygulama yalnızca yeni sürüm ararken (kapatılabilir) ve siz FFmpeg'i indirmek istediğinizde GitHub'a bağlanır.</p>
-        </details>
-        <details>
-          <summary>Windows neden uyarı gösteriyor?</summary>
-          <p>Dosyalar ücretli bir sertifikayla imzalanmadığı için SmartScreen ilk açılışta uyarabilir: “Ek bilgi”, sonra “Yine de çalıştır”. İndirdiğiniz dosyayı <a href="{{SHA_ADRESI}}">SHA-256 listesiyle</a> karşılaştırabilirsiniz.</p>
-        </details>
-        <details>
-          <summary>Mac ya da Linux sürümü var mı?</summary>
-          <p>Yok. Uygulama Windows 10 ve 11 (64 bit) içindir.</p>
-        </details>
-      </div>
-    </div>
-  </section>
-
-  <section class="band get" id="indir">
-    <div class="wrap cols">
-      <div>
-        <h2>Sürüm {{SURUM}}</h2>
-        <div class="buttons">
-          <a class="button main" href="{{KURULUM_ADRESI}}">Kurulumu indir ({{KURULUM_MB}} MB)</a>
-          <a class="button" href="{{ZIP_ADRESI}}">Kurulumsuz zip ({{ZIP_MB}} MB)</a>
-        </div>
-        <p class="meta"><a href="{{SURUM_ADRESI}}">Bu sürümde değişenler</a>, <a href="{{SHA_ADRESI}}">SHA-256 listesi</a>, <a href="{{DEPO}}/releases">bütün sürümler</a></p>
-      </div>
-      <ul>
-        <li>Yönetici izni ve .NET kurulumu gerekmez.</li>
-        <li>FFmpeg bilgisayarınızda yoksa Ayarlar'dan tek tıkla indirilir.</li>
-        <li>Kurulum da zip de kendini günceller.</li>
-        <li>Ücretsiz ve açık kaynaktır (MIT lisansı).</li>
-      </ul>
-    </div>
-  </section>
+<section class="wrap screen">
+  <h2>Eskisi ve yenisi aynı karede oynar</h2>
+  <p>Kaliteyi bölüm bölüm ölçer. En kötü yere tıklayıp gider, farkı kendiniz görürsünüz.</p>
+  <img class="shot" src="ekran/karsilastirma.jpg" width="2880" height="1800" loading="lazy" alt="Karşılaştırma ekranı: solda kaynak video, sağda çıktı, altta bölüm bölüm kalite puanı">
+</section>
 </main>
 
-<footer>
-  <div class="wrap">
-    <a href="{{DEPO}}">Kaynak kodu</a>
+<footer class="wrap">
+  <div class="know">
+    <p>Bütün dönüştürme bilgisayarınızda yapılır. Uygulama yalnızca yeni sürüm ararken (kapatılabilir) ve siz FFmpeg'i indirmek istediğinizde GitHub'a bağlanır.</p>
+    <p>Yönetici izni ve .NET kurulumu gerekmez. FFmpeg bilgisayarınızda yoksa Ayarlar'dan tek tıkla indirilir.</p>
+    <p>Dosyalar ücretli bir sertifikayla imzalanmadı, bu yüzden Windows uyarabilir: “Ek bilgi”, sonra “Yine de çalıştır”. İndirdiğinizi <a href="{{SHA_ADRESI}}">SHA-256 listesiyle</a> karşılaştırabilirsiniz.</p>
+  </div>
+  <div class="links">
+    <a href="{{SURUM_ADRESI}}">Bu sürümde değişenler</a>
+    <a href="{{DEPO}}/releases">Bütün sürümler</a>
     <a href="{{DEPO}}#readme">Belgeler</a>
     <a href="{{DEPO}}/issues">Sorun bildir</a>
-    <p>FFmpeg'i ayrı bir program olarak çağırır, FFmpeg kodu içermez. FFmpeg projesinin resmî bir ürünü değildir.</p>
+    <a href="{{DEPO}}/blob/main/LICENSE">MIT lisansı</a>
   </div>
+  <p class="meta">FFmpeg'i ayrı bir program olarak çağırır, FFmpeg kodu içermez. FFmpeg projesinin resmî bir ürünü değildir.</p>
 </footer>
 
 </body>

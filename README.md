@@ -223,6 +223,6 @@ GitHub'daki derleme testleri, uygulamanın kullanıcıya indirdiği FFmpeg derle
 
 ## Lisans
 
-Kaynak kodu [MIT lisansı](LICENSE) ile yayımlanır: telif ve lisans metni korunarak serbestçe kullanılabilir, değiştirilebilir ve dağıtılabilir. Metin, kurulum paketinde ve taşınabilir zip'te de `LICENSE.txt` adıyla bulunur.
+Kaynak kodu [MIT lisansı](LICENSE) ile yayımlanır: telif ve lisans metni korunarak serbestçe kullanılabilir, değiştirilebilir ve dağıtılabilir. Metin, kurulum paketinde ve taşınabilir zip'te de `LICENSE.txt` adıyla bulunur. Pakete giren .NET bileşenlerinin bildirimleri yanındaki `THIRD-PARTY-NOTICES.txt` dosyasındadır.
 
 MIT lisansı FFmpeg'i kapsamaz. Uygulama FFmpeg'i ayrı bir program olarak çağırır, FFmpeg kodunu içermez. GPL FFmpeg derlemesini uygulamayla birlikte dağıtacaksanız FFmpeg lisansına uyun (kaynak kodu bağlantısı vb.).
